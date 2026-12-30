@@ -1057,18 +1057,25 @@ function Mod.tookIt(r)
 	Mod.takeBox(r)
 end
 
--- N: rideId, reason
+-- N: rideId, reason, (3.0.3) "closed" when the driver pressed Stop after inviting this rider (reason is "busy" then, for older versions)
 -- (rideFrom: only this ride's driver; in the group still counts, as the driver's rideGone
 -- sends N up to the summon; once it is cast a late N is not believed)
 local function heardDecline(key, f)
 	local r = rideFrom(key, rideId(f[1]))
 	if not r then lateAnswer(key) end
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
-	local reason = f[2]
+	-- (3.0.3) the driver pressed Stop with their invite at mine: the ride is over, but never one that is paid. Their box would keep the next
+	-- driver's invite away, so it goes; taken already, the ride comes back with their group (revive)
+	local stop = f[3] == "closed"
+	if stop and (r.paid or (num(r.paidSoFar) or 0) > 0) then return end
+	local reason = stop and "closed" or f[2]
 	W.Log("myride.no", REASONS[reason] and reason or "other", key)
 	-- a driver who closes or pauses keeps the riders it has already invited or has in its group (closing tells only the
 	-- queue): "closed" or "paused" for a ride that far on is a late answer to a request, never the ride's end
-	if (reason == "closed" or reason == "paused") and ((RANK[r.state] or 0) >= RANK.invited or rideGroup(r)) then return end
+	if stop and rideGroup(r) then return end
+	if not stop and (reason == "closed" or reason == "paused") and ((RANK[r.state] or 0) >= RANK.invited or rideGroup(r)) then return end
+	-- (3.0.3) their own word: not offered or asked again until something newer is heard of them
+	if reason == "closed" then W.Mod("Net.Beacons").answeredClosed(key, r.addr or r.driver, r.changed or r.at) end
 	-- one this version does not know: the plain words, never another reason's
 	-- (3.0.0) nor "their price has just changed" to a ride asked again: its own fare was an old one, a rest, or none
 	if not (reason and REASONS[reason]) or reason == "price" and r.askedOver then reason = "other" end
@@ -1081,6 +1088,7 @@ local function heardDecline(key, f)
 	-- what the rider reads (an older driver says busy when the game told it we are in a group)
 	if (reason == "busy" or reason == "other") and r.outOf and not rideGroup(r) then reason = r.outOf
 	elseif (reason == "busy" or reason == "other") and W.InGroup() and not rideGroup(r) then reason = "group" end
+	if stop then Mod.turnDownRide(r) end
 	if booking.active and r.id == booking.rideId then
 		bookingAdvanceOrEnd(r, "declined", reason)
 		return
@@ -1482,6 +1490,11 @@ end
 -- (3.0.0) Turns down the open invite of a driver whose yes was not taken (heardAccept), as the handler below does for one who comes late.
 function Mod.turnDown(key)
 	if box and box.key == key and decline() then hideInvitePopup() end
+end
+
+-- (3.0.3) The same for the ride's invite, whoever of the driver's crew sent it (heardDecline)
+function Mod.turnDownRide(r)
+	if box and ofRide(r, box.key) then Mod.turnDown(box.key) end
 end
 
 -- Somebody else's box while the ride waits: r.otherInvite, for the screens. Returns whether that is new. (Not for a request

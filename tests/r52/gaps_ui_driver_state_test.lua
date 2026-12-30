@@ -120,13 +120,13 @@ test("ui.driver.state: a Warlock who never set up driving sees the setup; set up
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.state: Close with a rider listed asks first: Cancel stays open, Yes closes (FAB-02)", function()
+test("ui.driver.state: raid summons with a rider listed asks first: Cancel stays open, Yes closes (FAB-02; 3.0.3: Stop asks nothing)", function()
 	local w, a, DR = openWithDan()
 	local D = a.W.Driver
 	w:botWhisper(DAN, a, "summon pls")
 	w:advance(1)
 	ok(DR.customers[key(DAN)], "Dan is queued")
-	eq(D.SetOnline(false), false, "the close waits for the answer") -- State.lua:311-317
+	eq(D.SetMode("raid"), false, "the switch waits for the answer")
 	ok(a.env.StaticPopup_FindVisible(CLOSE_ASK), "the question is on screen")
 	local dlg = a.env.StaticPopupDialogs[CLOSE_ASK]
 	eq(dlg.text, "1 rider is still with you. Stop anyway?")
@@ -139,7 +139,7 @@ test("ui.driver.state: Close with a rider listed asks first: Cancel stays open, 
 	eq(DR.IsOpen(), true, "Cancel: still open")
 	ok(DR.customers[key(DAN)], "and Dan is still listed")
 	-- Yes
-	eq(D.SetOnline(false), false)
+	eq(D.SetMode("raid"), false)
 	dlg = a.env.StaticPopupDialogs[CLOSE_ASK]
 	a.env.StaticPopup_Hide(CLOSE_ASK)
 	dlg.OnAlt()

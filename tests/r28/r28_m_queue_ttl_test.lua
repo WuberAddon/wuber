@@ -18,7 +18,7 @@ test("r28 AUD-66: a rider who asked 20 minutes before the driver closed gets no 
 	local w, a, A = scene()
 	local c = A.customers["dan miller"]
 	ok(c and c.state == "queued", "Dan waits in the queue, state " .. tostring(c and c.state))
-	A.SetOpen(false)
+	A.SetOpen(false, nil, true) -- (3.0.3: closed by Wuber itself; a press on Stop turns them away: tests/drive/stop_at_once_303_test.lua)
 	w:advance(1200) -- twenty minutes closed: the queue's clock (DR.QUEUE_TTL = 900 s) does not run while closed
 	A.opts().autoInvite = true
 	A.SetOpen(true)
@@ -31,7 +31,7 @@ test("r28 AUD-66: a rider who asked 2 minutes before the driver closed is invite
 	local w, a, A = scene()
 	local c = A.customers["dan miller"]
 	ok(c and c.state == "queued", "Dan waits in the queue")
-	A.SetOpen(false)
+	A.SetOpen(false, nil, true) -- (3.0.3: closed by Wuber itself; a press on Stop turns them away: tests/drive/stop_at_once_303_test.lua)
 	w:advance(120)
 	A.opts().autoInvite = true
 	A.SetOpen(true)

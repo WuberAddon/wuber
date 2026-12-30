@@ -1206,7 +1206,7 @@ end
 
 refreshNow = function()
 	if not ui or not ui.root:IsVisible() then return end
-	ui.dirty = false
+	ui.dirty, ui.calm = false, nil
 	ui.at = now()
 	local mode = D.Mode()
 	ui.mode = mode
@@ -1242,6 +1242,12 @@ function D.Refresh(soon)
 	if soon then ui.at = 0 end
 end
 
+-- (3.0.3) Something changed that only the numbers of the page follow (a driver heard, a rider asking somewhere): with the next redraw,
+-- a second after the last one at most.
+function D.RefreshCalm()
+	if ui then ui.calm = true end
+end
+
 -- (a redraw only reads the driver's settings: they are looked up once for it, DR.CharOnce)
 do
 	local draw = refreshNow
@@ -1272,7 +1278,7 @@ local function onUpdate()
 			ui.dirty = true
 		end
 	end
-	if (ui.dirty and t - (ui.at or 0) >= 0.25) or t - (ui.at or 0) >= idleRefreshGap() then
+	if (ui.dirty and t - (ui.at or 0) >= 0.25) or (ui.calm and t - (ui.at or 0) >= 1) or t - (ui.at or 0) >= idleRefreshGap() then
 		W.Safe("drive refresh", refreshNow)
 	end
 end

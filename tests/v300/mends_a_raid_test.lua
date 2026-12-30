@@ -25,7 +25,7 @@ local function answer(d, what)
 	dlg[what]()
 end
 
-test("v300 raid: going over to raid summons with a rider under way asks first, as Close does", function()
+test("v300 raid: going over to raid summons with a rider under way asks first", function()
 	local w, d, _, DR = sent()
 	eq(d.W.Driver.SetMode("raid"), false)
 	ok(d.popups.WUBER_CLOSE_RIDERS, "the question is up")

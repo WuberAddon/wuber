@@ -73,12 +73,13 @@ return function(Hunt)
 			if card(ctx) then ctx:fail("You close after a shift with no ride and a Shift complete card shows.") end
 		end }
 	P{ id = "w4shift.riders_listed_asks", needs = { role = "warlock", phone = "drive_direct", ride = { "summoning", "arrived" }, combat = "no" },
-		text = "Close with a rider still on your queue asks first and stays open; no shift card shows yet.",
+		text = "Stop with a rider still with you closes at once, without a question, and the rider stays on your list.",
 		check = function(ctx)
+			local n = ctx.W.Drive.UnfinishedCount()
 			close(ctx)
-			if not (ctx.me.popups or {}).WUBER_CLOSE_RIDERS then ctx:fail("You click Close with a rider still with you and Wuber does not ask first.") end
-			if not ctx.W.Drive.IsOpen() then ctx:fail("You click Close with a rider still with you and you are closed before answering.") end
-			if card(ctx) then ctx:fail("You click Close with a rider still with you and the shift card shows before you answer.") end
+			if (ctx.me.popups or {}).WUBER_CLOSE_RIDERS then ctx:fail("You click Stop with a rider still with you and Wuber asks a question.") end
+			if ctx.W.Drive.IsOpen() then ctx:fail("You click Stop with a rider still with you and you are still open.") end
+			if n > 0 and ctx.W.Drive.UnfinishedCount() == 0 then ctx:fail("You click Stop and the rider with you is off your list.") end
 		end }
 	P{ id = "w4shift.slash_close_summary", needs = NEEDS, source = "State.lua D.ShiftEnded comment: the shift that ends when a seller closes is shown as a card",
 		text = "Closing with /wuber drive off after a shift with a paid ride also gives the shift summary (the card, or a Shift closed toast).",

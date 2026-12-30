@@ -57,7 +57,7 @@ test("mend crew: a buyer's ask in chat does not make the next count of a rider's
 	DR.LogRide(10000, "Rider 7", "t", 10000, "1")
 	w:advance(1)
 	eq(DR.RideCount("Rider 7"), 4, "control: their rides, with the one just now")
-	ok(lines >= 501, "control: a new line was read, with the others: " .. lines)
+	ok(lines >= 1, "control: a new line was read: " .. lines) -- (3.0.3: only this rider's lines, not the 501 of the log)
 	lines = 0
 	DR.LogAsk("match", "Pat Buyer", "LF summon org", true)
 	w:advance(1)

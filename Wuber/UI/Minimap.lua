@@ -1,9 +1,9 @@
 -- Module: UI.Minimap
 -- Purpose: The minimap button (UI.FlashMinimap, UI.RefreshMinimap, UI.MayPause).
 -- API: UI.MayPause, UI.FlashMinimap, UI.RefreshMinimap, UI.PlaceMinimap
--- Internals: Data, TipLines ([data]); buildMinimap, placeMinimap, refreshMinimap, hookDriveButton, watchStandIn (another addon's button in place of Wuber's)
+-- Internals: Data, TipLines ([data]); Soon (the lights and the Drive tab's mark, once a second at most); buildMinimap, placeMinimap, refreshMinimap, hookDriveButton, watchStandIn (another addon's button in place of Wuber's)
 -- Uses: UI.Kit
--- Later: UI.Driver.Demand (ridersLooking, ridersLookingTipLine, run time)
+-- Later: UI.Driver.Demand (ridersLooking, ridersLookingTipLine, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD, the big button's place (DR.Button.onPlace); fires (none)
 -- Standalone: no
 -- Test: tests/ui/minimap_test.lua
@@ -113,11 +113,23 @@ local function savedAngle() return N(W.db and W.db.minimapAngle) or 215 end
 
 local function hidden() return W.db ~= nil and W.db.minimapHidden and true or false end
 
+-- "magenta": the summon is up, "gold": the driver's click is due
+local function pulseNow()
+	local rv = rideView()
+	if rv and rv.portalUp then
+		-- (HUNT-46) the summon's magenta pulse comes back whenever the window is shut
+		if not UI.IsShown() then return "magenta" end
+	elseif UI.DriveWantsClick and UI.DriveWantsClick() == true and not (UI.IsShown() and ui.tab == "Drive") then
+		return "gold" -- the driver: while the big button has a click for you (and the console isn't showing)
+	end
+	return nil
+end
+
 -- What the button shows now: open (somebody drives), wanted (riders look and nobody drives), count (open drivers to the player's
 -- usual or watched places, with the bell for any driver on all it would ring for, 0 while driving), pulse ("magenta": the summon is up, "gold": the driver's click is due).
 local function data()
 	local open, count, driving, uKey, any = false, 0, isDriving(), nil, nil
-	local drivers = UI.Drivers(nil, "any")
+	local drivers = UI.Drivers(nil, "rows") -- (a view of every driver heard, for three lights, was most of what a heard driver cost)
 	for _, d in ipairs(drivers) do
 		if d.state == "open" then
 			open = true
@@ -131,14 +143,7 @@ local function data()
 	local dm = W.Mod("UI.Driver.Demand")
 	-- (the list just read is handed on: ridersLooking would read the same drivers again)
 	local wanted = type(dm) == "table" and type(dm.ridersLooking) == "function" and call(dm.ridersLooking, drivers) ~= nil
-	local rv, pulse = rideView(), nil
-	if rv and rv.portalUp then
-		-- (HUNT-46) the summon's magenta pulse comes back whenever the window is shut
-		if not UI.IsShown() then pulse = "magenta" end
-	elseif UI.DriveWantsClick and UI.DriveWantsClick() == true and not (UI.IsShown() and ui.tab == "Drive") then
-		pulse = "gold" -- the driver: while the big button has a click for you (and the console isn't showing)
-	end
-	return { open = open, wanted = wanted, count = count, pulse = pulse }
+	return { open = open, wanted = wanted, count = count, pulse = pulseNow() }
 end
 
 -- the lines of its tip: { words, colour } or words
@@ -555,7 +560,7 @@ local function refreshMinimap()
 	hookDriveButton(placeAgain)
 	if not b.dragging then schedulePlace() end
 	local d = data()
-	Mod.wantedNow = d.wanted -- UI.RefreshNow takes it for the Drive tab's mark, the same question a moment later
+	Mod.wantedNow = d.wanted -- the Drive tab's mark takes it (Mod.Soon), the same question a moment later
 	setShown(b.badge, d.open)
 	setShown(b.badgeRim, d.open)
 	setShown(b.wantedDot, d.wanted)
@@ -567,6 +572,25 @@ end
 
 UI.RefreshMinimap = function() W.Safe("minimap", refreshMinimap) end
 
+-- (3.0.3) The lights, the number and the Drive tab's mark for what comes many times a second on a busy evening (a driver heard, a rider
+-- asking, a redraw of the window): read once a second at most, and not twice for one driver. The pulse calls the player: it never waits.
+local LIGHTS_EVERY = 1
+local lights = KitMod.Calm(LIGHTS_EVERY, function()
+	Mod.wantedNow = nil
+	UI.RefreshMinimap()
+	local mark = W.Mod("UI.Window")
+	if type(mark) == "table" and type(mark.syncDriveTabMark) == "function" then pcall(mark.syncDriveTabMark, Mod.wantedNow) end
+	Mod.wantedNow = nil
+end)
+local function pulseAgain()
+	local pulse = pulseNow()
+	UI.FlashMinimap(pulse ~= nil, pulse)
+end
+function Mod.Soon()
+	if ui.minimap then W.Safe("minimap", pulseAgain) end
+	lights()
+end
+
 UI.PlaceMinimap = schedulePlace -- (3.0.0) Window.lua: the window opened
 
 W.OnLogin(watchStandIn)
@@ -574,7 +598,7 @@ W.Listen("DRIVE", schedulePlace)
 W.Listen("FOLD", schedulePlace)
 W.Listen("PAGE", schedulePlace)
 W.Listen("WINDOW_DRAG", function(on) if not on then schedulePlace() end end)
-W.Listen("DRIVERS", UI.RefreshMinimap)
+W.Listen("DRIVERS", Mod.Soon)
 W.Listen("SETTINGS", UI.RefreshMinimap)
 W.On("PLAYER_REGEN_ENABLED", schedulePlace)
 

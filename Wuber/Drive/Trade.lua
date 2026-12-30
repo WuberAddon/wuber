@@ -313,7 +313,7 @@ function tradeDone(t)
 	local c = customer(t.key)
 	-- (AUD-67) paid and left a moment ago: the fare still counts; with something of ours in the trade only for a ride that landed
 	if c or not t.giving then c = call("PaidRow", c, t.key) end
-	c = c or call("LeftOwing", t.key)
+	c = c or call("LeftOwing", t.key) or not t.giving and call("StopBack", t.key, true) or nil -- (3.0.3: the last, a trade as I pressed Stop)
 	if c then
 		local gift = c.gifted and customer(c.key) == c and not c.guildHouse and not c.guildGift and not c.crewRide -- (then DR.GiftPaid has said it)
 		local told = countPaid(c.name, amount)

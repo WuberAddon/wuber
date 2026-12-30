@@ -1233,6 +1233,7 @@ local function mergeLog(rr, d)
 	local l = d.log
 	mergeLines(l.rides, rr.log.rides)
 	mergeLines(l.asks, rr.log.asks)
+	if DR.LogRewritten then DR.LogRewritten() end -- (3.0.2) lines may stand elsewhere now: Drive.Log reads them all again
 	for _, k in ipairs({ "open", "seen", "wreq", "wdec", "rivals" }) do mergeHours(l[k], rr.log[k]) end
 end
 
@@ -1510,6 +1511,7 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"crewRide", -- (2.7.0) one of the crew being summoned
 	"crewOnly", -- (3.0.0) only the crew heard them: after those who asked here
 	"booked", "mate", "spared", -- (3.0.0) booked through Wuber; what the game said of the rider's guild (Drive.Book)
+	"stayed", -- (3.0.3) had paid when the driver pressed Stop: still invited
 	"guildHouse", "guildLine", "guildCounted", -- (2.8.2) a guild ride on the house, its 0g log line, counted once
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.
@@ -1577,8 +1579,9 @@ local function snapshot()
 		local v = DR.helpers[k] and "helper" or DR.ignored[k]
 		if v == true or v == "helper" then off = off or {} off[k] = v end
 	end
-	DR.char().queue = (#list > 0 or paid or off) and { at = (type(time) == "function" and time()) or 0, list = list, paid = paid,
-		with = #with > 0 and with or nil, off = off } or nil
+	local stopped = DR.StopSave and DR.StopSave(saved) or nil -- (3.0.3) turned away by a Stop a moment ago: their open invite may still be taken
+	DR.char().queue = (#list > 0 or paid or off or stopped) and { at = (type(time) == "function" and time()) or 0, list = list, paid = paid,
+		with = #with > 0 and with or nil, off = off, stopped = stopped } or nil
 	DR.char().raidList = DR.RaidSave and DR.RaidSave() or nil -- (3.0.0) the list of raid summons
 end
 DR.Snapshot = snapshot
@@ -1591,6 +1594,7 @@ local function restore()
 	if type(q) ~= "table" or type(q.list) ~= "table" then return end
 	local t = (type(time) == "function" and time()) or 0
 	if not tonumber(q.at) or t - q.at > 600 or t < q.at then return end
+	if DR.StopLoad then DR.StopLoad(q.stopped, t - q.at) end -- (3.0.3)
 	-- (r28 AUD-49) the saved riders are back on the list before the roster is read: read
 	-- first, the second of them looked like a friend who "came with" the first (DROP to the crew)
 	local units = {}

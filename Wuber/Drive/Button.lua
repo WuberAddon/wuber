@@ -1497,6 +1497,7 @@ local function noteTradeClick(p)
 end
 
 local function preClick(self)
+	call("ClosedClick")
 	-- (2.4) out of combat the plan is made afresh for this click, after one more look at what the game says about
 	-- each waiting rider's summon (DR.SummonLook): a rider who got a summon this second is not cast on. In combat
 	-- the button was emptied when the fight began and nothing is changed here.
@@ -1915,11 +1916,12 @@ local function unseen(b)
 end
 
 local function watch(b)
-	local why = wanted() and unseen(b) or nil
+	local want = wanted() -- (asked once: nothing here changes it)
+	local why = want and unseen(b) or nil
 	-- at its default place: the chat frame moved (a UI pack, a drag)
-	if not why and wanted() and state.chatKey and chatKey() ~= state.chatKey then why = "chat moved" end
+	if not why and want and state.chatKey and chatKey() ~= state.chatKey then why = "chat moved" end
 	-- on a screen too short for the whole console: the console came, went or grew
-	if not why and wanted() and state.miniKey then
+	if not why and want and state.miniKey then
 		local mh = miniHeight()
 		if tostring(mh and math.floor(mh + 0.5) or "-") ~= state.miniKey then why = "console" end
 	end

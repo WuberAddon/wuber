@@ -743,7 +743,8 @@ local askedSync = -1e9
 -- Only a crew with the switch on says CU (key: who said it). This window thinks it is off, or that the service is closed
 -- (a /reload whose answer was lost): asked again.
 function DR.CrewHeard(key)
-	if (not crewed() or call("IsOpen") == false) and now() - askedSync > 15 and key ~= W.myKey and mode() ~= "raid" then
+	-- (3.0.3: closed with riders still in the group is no mistake, so then it asks once a minute)
+	if (not crewed() or call("IsOpen") == false) and now() - askedSync > (crewed() and 60 or 15) and key ~= W.myKey and mode() ~= "raid" then
 		askedSync = now()
 		call("Hello", true)
 	end

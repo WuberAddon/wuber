@@ -1495,6 +1495,8 @@ P.BALLER_OLD_SECS = W.BALLER_OLD_SECS or 600
 --   * ONE shared driver (GL.driver) whose OnUpdate exists only while a holder moves or a one-shot plays, at most GL.FPS
 --     steps a second, that touches a texture only when its frame changed (the sheets' frames by SetTexCoord; the
 --     engine FlipBook on a head waits until it is seen working in the real game);
+--   * (3.0.1) of a body sheet only the part of the cell that has light in it is drawn (GL.SHEETS .. box); a star is moved and
+--     SUPERNOVA's colour set only when it can be seen (GL.STAR_MOVE, GL.HUE_STEP); in first person nothing is drawn or moved;
 --   * one flipbook per part instead of many moving textures; white sheets tinted per tier with SetVertexColor (GL.tint,
 --     GL.tints); no engine Rotation;
 --   * the tier-up: the five stars light up one after another, the burst sheet at the chest and the shockwave on the
@@ -1582,6 +1584,8 @@ local GL = {
 	HALO_LIT = 0.75,            -- the share of its picture that has light in it, from the middle out
 	FLASH_MAX = 4.5, FLASH_END = 0.2, FLASH_IN = 0.2, FLASH_OUT = 0.45, -- the core flash: 1x to 4.5x to 0.2x in 0.65 s
 	NOVA_CYCLE = 6, HALO_PULSE = 2.4,
+	-- what the eye cannot see is not sent to the game: a star moves in quarters of a pixel, SUPERNOVA's colour turns in steps of 3 %
+	STAR_MOVE = 0.25, HUE_STEP = 0.03,
 	-- the tier-up's new parts: the first comes in once the core flash is over (0.65 s) while the burst and the shockwave
 	-- still burn (their 16 frames at 20 a second end at 0.8 s), the next ones as those end, IN_STEP apart: no empty moment
 	-- between the burst and the new tier, and never more than three layers (flash, burst, shock; burst, shock, first part)
@@ -1592,20 +1596,23 @@ local GL = {
 	-- the painted sheets (W.GLOW.ART .. file): columns, rows, frames, frames a second, the frame a still shows (Reduce
 	-- motion and effects Light/Off: Google's still frames). The v4 sheets are white (tinted in code); the stars keep
 	-- their painted colours.
+	-- box: the part of a cell that has light in it on ANY of the sheet's frames, with one pixel of dark round it: left, right, top,
+	-- foot in the sheet's pixels, of a cell cw x ch. Only that part is drawn (GL.frame, GL.low): the picture stays the same and
+	-- the screen fills a quarter less see-through light. (Measured on the art; tests/speed/glow_own_cost_test.lua reads it again.)
 	SHEETS = {
 		shimmer = { file = "star_gold_shimmer", cols = 4, rows = 2, n = 8, fps = 8, still = 3 },
 		nova = { file = "star_nova_shimmer", cols = 4, rows = 2, n = 8, fps = 12, still = 3 },
 		lightup = { file = "star_gold_lightup", cols = 4, rows = 2, n = 8, fps = 12, still = 6 },
 		fade = { file = "star_gold_fade", cols = 4, rows = 2, n = 8, fps = 10, still = 0 },
 		halo = { file = "glow_halo_v4", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
-		beam = { file = "beam_epic_v4", cols = 8, rows = 2, n = 16, fps = 16, still = 0 },
-		aura = { file = "aura_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
-		embers = { file = "embers_wrap_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0 },
-		snova = { file = "supernova_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
-		vortex = { file = "nova_vortex_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4 },
-		flares = { file = "nova_flares_front_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0 },
-		burst = { file = "tier_up_epic_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6 },
-		shock = { file = "ground_shockwave_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6 },
+		beam = { file = "beam_epic_v4", cols = 8, rows = 2, n = 16, fps = 16, still = 0, cw = 64, ch = 256, box = { 4, 60, 6, 252 } },
+		aura = { file = "aura_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4, cw = 128, ch = 128, box = { 5, 123, 17, 120 } },
+		embers = { file = "embers_wrap_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0, cw = 64, ch = 128, box = { 5, 59, 12, 123 } },
+		snova = { file = "supernova_epic_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4, cw = 128, ch = 128, box = { 4, 124, 10, 123 } },
+		vortex = { file = "nova_vortex_v4", cols = 4, rows = 4, n = 16, fps = 14, still = 4, cw = 128, ch = 128, box = { 8, 120, 8, 113 } },
+		flares = { file = "nova_flares_front_v4", cols = 8, rows = 4, n = 32, fps = 24, still = 0, cw = 64, ch = 128, box = { 5, 58, 9, 119 } },
+		burst = { file = "tier_up_epic_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6, cw = 128, ch = 128, box = { 4, 124, 6, 124 } },
+		shock = { file = "ground_shockwave_v4", cols = 4, rows = 4, n = 16, fps = 20, still = 6, cw = 128, ch = 128, box = { 4, 124, 38, 91 } },
 		flash = { file = "core_flash_v4", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
 	},
 	-- (v4) the effect layers each tier shows: never more than W.GLOW.MAX_LAYERS (3) at once, the stars not counted;
@@ -1797,6 +1804,7 @@ function GL.stepCollapse(h, t)
 			local x0 = (i - (n + 1) / 2) * (S + GL.STAR_GAP)
 			s:ClearAllPoints()
 			s:SetPoint("CENTER", h, "CENTER", x0 * (1 - p), 0)
+			s.y = nil -- (not in its place: GL.starMotion sets it again)
 			if s.px ~= px then s.px = px s:SetSize(px, px) end
 			s:SetAlpha(1)
 			h.bright[i]:SetAlpha(ba)
@@ -1845,11 +1853,19 @@ function GL.startCollapse(h, t0)
 	GL.wake(h)
 end
 
--- one frame of a texture's sheet (only when it changed; frac: the share of the frame drawn from its top, GL.put)
+-- one frame of a texture's sheet (only when it changed; frac: the share of the frame drawn from its top, GL.put: the halo's; a sheet with
+-- a box draws that part of the cell)
 function GL.frame(t, i)
 	if t.fi == i then return end
 	t.fi = i
-	local l, r, top, foot = GL.cell(t.sheet, i)
+	local sh = t.sheet
+	local l, r, top, foot = GL.cell(sh, i)
+	local b = sh.box
+	if b then
+		local x, y = (r - l) / sh.cw, (foot - top) / sh.ch
+		t:SetTexCoord(l + b[1] * x, l + b[2] * x, top + b[3] * y, top + b[4] * y)
+		return
+	end
 	t:SetTexCoord(l, r, top, top + (foot - top) * (t.frac or 1))
 end
 
@@ -2090,11 +2106,20 @@ function GL.put(h, t, cy, w, hh)
 end
 
 -- a BLAZING or SUPERNOVA part: centred cy px over the BODY's middle (h.bodyY under the stars' centre), whole: it reaches
--- down past the plate's top on purpose, drawn behind the plate and its name (the backdrop is a level under them)
+-- down past the plate's top on purpose, drawn behind the plate and its name (the backdrop is a level under them). w x hh is the whole
+-- cell; of a sheet with a box only that part is drawn, where it stands in the cell
 function GL.low(h, t, cy, w, hh)
+	hh = hh or w
+	local cx, sh = 0, t.sheet
+	local b = sh and sh.box
+	if b then
+		local x, y = w / sh.cw, hh / sh.ch
+		cx, cy = (b[1] + b[2]) / 2 * x - w / 2, cy + hh / 2 - (b[3] + b[4]) / 2 * y
+		w, hh = (b[2] - b[1]) * x, (b[4] - b[3]) * y
+	end
 	t:ClearAllPoints()
-	t:SetPoint("CENTER", h.back, "CENTER", 0, (h.bodyY or 0) + cy)
-	t:SetSize(w, hh or w)
+	t:SetPoint("CENTER", h.back, "CENTER", cx, (h.bodyY or 0) + cy)
+	t:SetSize(w, hh)
 	if t.frac and t.frac ~= 1 then
 		t.frac = 1
 		local fi = t.fi
@@ -2121,7 +2146,7 @@ function GL.row(h)
 		s:SetPoint("CENTER", h, "CENTER", (i - (n + 1) / 2) * (S + GL.STAR_GAP), 0)
 		s:SetSize(S, S)
 		s:SetAlpha(1)
-		s.px, s.front = S, nil
+		s.px, s.y, s.front = S, 0, nil
 		s:SetDrawLayer("ARTWORK", 1)
 		h.bright[i]:SetDrawLayer("ARTWORK", 2)
 	end
@@ -2185,17 +2210,31 @@ function GL.layout(h, S)
 end
 
 -- SUPERNOVA's colour, t s into the cycle: gold, white-hot, violet-prism and back (GL.NOVA_CYCLE s); a still: gold
-function GL.novaColour(t)
-	local cols = { GL.GOLD, GL.HOT, GL.VIOLET }
+-- (into: a table to fill instead of a new one)
+function GL.novaColour(t, into)
 	local k = ((tonumber(t) or 0) / GL.NOVA_CYCLE) % 1 * 3
 	local i = math.floor(k)
 	local f = k - i
-	local a, b = cols[i + 1], cols[(i + 1) % 3 + 1]
-	return { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f }
+	local a = (i == 0 and GL.GOLD) or (i == 1 and GL.HOT) or GL.VIOLET
+	local b = (i == 0 and GL.HOT) or (i == 1 and GL.VIOLET) or GL.GOLD
+	into = into or {}
+	into[1], into[2], into[3] = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f
+	return into
 end
 
--- the tints a tier gives its white sheets (SUPERNOVA's turn with GL.novaColour while it moves)
-function GL.tints(h, tier, novaCol)
+-- SUPERNOVA's three parts turn: only when the colour has moved by GL.HUE_STEP since the last time (h.hue: what they wear; GL.tints forgets it)
+function GL.turnHue(h, t)
+	local c, was = GL.novaColour(t, h.hueNext), h.hue
+	h.hueNext = c
+	if was and math.abs(c[1] - was[1]) < GL.HUE_STEP and math.abs(c[2] - was[2]) < GL.HUE_STEP and math.abs(c[3] - was[3]) < GL.HUE_STEP then return end
+	h.hue, h.hueNext = c, was
+	GL.tint(h.snova, c)
+	GL.tint(h.vortex, c)
+	GL.tint(h.flares, c)
+end
+
+-- the tints a tier gives its white sheets (SUPERNOVA's turn while it moves: GL.turnHue)
+function GL.tints(h, tier)
 	if not h.isSelf then
 		local t = math.max(1, math.min(4, tonumber(tier) or 1))
 		local hcol = (t == 2 and GL.WARM) or (t == 3 and GL.AMBER) or GL.GOLD
@@ -2210,10 +2249,10 @@ function GL.tints(h, tier, novaCol)
 	GL.tint(h.beam, tier >= 3 and GL.AMBER or GL.WARM)
 	GL.tint(h.aura, GL.AMBER)
 	GL.tint(h.embers, GL.AMBER)
-	local c = novaCol or GL.GOLD
-	GL.tint(h.snova, c)
-	GL.tint(h.vortex, c)
-	GL.tint(h.flares, c)
+	GL.tint(h.snova, GL.GOLD)
+	GL.tint(h.vortex, GL.GOLD)
+	GL.tint(h.flares, GL.GOLD)
+	h.hue = nil
 end
 
 -- shows the parts of a tier (no burst): GL.partsFor(h, tier), every other part hidden
@@ -2266,6 +2305,13 @@ function GL.setTier(h, tier)
 		if t then
 			if want[name] then t:Show() else t:Hide() end
 		end
+	end
+	if h.isSelf then -- (the sheets that turn their frames at this tier: GL.animate goes through these alone)
+		local live = {}
+		for _, name in ipairs(GL.TIER_PARTS[tier]) do
+			if h[name] and GL.SHEETS[name].n > 1 then live[#live + 1] = h[name] end
+		end
+		h.live = live
 	end
 	GL.tints(h, tier)
 	h.laidTier = nil
@@ -2384,14 +2430,19 @@ function GL.starMotion(h, t)
 	-- BLAZING / SUPERNOVA: a wave runs along the row (slow / fast). Each star keeps its own place in the row and only
 	-- rises, falls and swells a little: never on top of another. (An orbit on a flat ellipse, seen side on, put two
 	-- stars at the same place twice a turn and left gaps elsewhere.)
+	-- (a star has the one CENTER anchor: SetPoint moves it, and only when it has moved far enough to be seen)
 	h.posed = "wave"
+	local move = GL.STAR_MOVE
 	local base = 2 * math.pi * t / (tier >= 4 and GL.ORBIT_FAST or GL.ORBIT_SLOW)
 	for i = 1, n do
 		local a = base + 2 * math.pi * (i - 1) / n
 		local sn = math.sin(a)
 		local s = h.stars[i]
-		s:ClearAllPoints()
-		s:SetPoint("CENTER", h, "CENTER", (i - (n + 1) / 2) * (S + GL.STAR_GAP), h.ry * sn) -- (lower on the screen = in front)
+		local y = math.floor(h.ry * sn / move + 0.5) * move
+		if s.y ~= y then
+			s.y = y
+			s:SetPoint("CENTER", h, "CENTER", (i - (n + 1) / 2) * (S + GL.STAR_GAP), y) -- (lower on the screen = in front)
+		end
 		local px = math.min(math.floor(S * (1 - GL.DEPTH * sn) + 0.5), S + GL.STAR_GAP)
 		if s.px ~= px then s.px = px s:SetSize(px, px) end
 		local front = sn < 0
@@ -2407,6 +2458,7 @@ end
 function GL.animate(h, t)
 	local busy = GL.runShots(h, t)
 	if not h.moving then return busy end
+	if h.isSelf and h.lastA == 0 then return true end -- (first person: nothing of it is seen, so nothing of it moves; GL.placeSelf looks again)
 	local tier = math.max(1, math.min(4, h.tier or 1))
 	if not h.isSelf and tier >= 4 then
 		if h.collapse then
@@ -2431,12 +2483,10 @@ function GL.animate(h, t)
 		if not h.busyStar[i] then GL.starFrame(h, i, sh, math.floor(f0 + i * 1.7) % sh.n) end
 	end
 	if h.isSelf then
-		for _, p in ipairs(h.loops) do
-			if p:IsShown() then GL.frame(p, math.floor(t * p.sheet.fps + p.phase) % p.sheet.n) end
-		end
-		if (h.tier or 0) >= 4 then GL.tints(h, h.tier, GL.novaColour(t)) end -- (SUPERNOVA: gold, white-hot, violet-prism)
+		for _, p in ipairs(h.live) do GL.frame(p, math.floor(t * p.sheet.fps + p.phase) % p.sheet.n) end
+		if tier >= 4 then GL.turnHue(h, t) end -- (SUPERNOVA: gold, white-hot, violet-prism)
 	end
-	if h.halo and h.halo:IsShown() and #h.ins == 0 then
+	if not (h.isSelf and tier >= 3) and h.halo and h.halo:IsShown() and #h.ins == 0 then -- (your own BLAZING and SUPERNOVA have no halo)
 		if h.isSelf then
 			h.halo:SetAlpha(h.halo.base * (0.85 + 0.15 * math.sin(2 * math.pi * t / GL.HALO_PULSE)))
 		else
@@ -2713,7 +2763,12 @@ function GL.placeSelf()
 	if not (h and h:IsShown()) then return end
 	local zoom = W.Num(api(GetCameraZoom))
 	local a = (zoom and zoom < 0.8) and 0 or 1 -- first person: nothing over the head
-	if h.lastA ~= a then h.lastA = a h:SetAlpha(a) h.back:SetAlpha(a) end
+	if h.lastA ~= a then
+		h.lastA = a
+		h:SetAlpha(a)
+		h.back:SetAlpha(a)
+		h.back:SetShown(a > 0) -- (the big see-through sheets: not drawn at all while nobody can see them)
+	end
 	local k = zoom and zoom > 0 and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
 	local sh = P.BallerSelf()
 	local up = sh and ((W.Num(sh.lastUp) or P.SelfShadesUp()) + BALLER_SIZE + STACK_GAP) or P.SelfShadesUp()
@@ -2759,6 +2814,11 @@ function GL.ensureSelf(burst, baller)
 	end
 	if not h:IsShown() then
 		h.lastK, h.lastUp, h.lastA, h.star, h.tier, h.moving = nil, nil, nil, nil, nil, false
+		-- on the lowest level of the strata, where hardly any other frame is: a frame on the UI parent lands on level 1 with those of every
+		-- other addon, and an older client is known to build a whole level's pictures again when one of them changes (a precaution: not
+		-- measured in this client). The stars stay over the sheets by their draw layer
+		call(h.back, "SetFrameLevel", 0)
+		call(h, "SetFrameLevel", 0)
 		h:Show()
 		h.back:Show()
 	end
@@ -3102,11 +3162,23 @@ W.Listen("SETTINGS", function(key)
 		W.Safe("glow sweep", P.GlowSweep)
 	end
 end)
-W.Listen("DRIVERS", function()
-	-- a beacon brought a badge or took one away: the sweep sorts it out (cheap)
-	if wanted() then P.Sweep() end
-	if xmasOn() then P.XmasSweep() end
-end)
+-- a beacon brought a badge or took one away: the sweep sorts it out. (3.0.3) In a crowd it asks the game about every plate, so on a busy
+-- evening, with several beacons a second, the first is followed at once and the others together, a second after the last look.
+do
+	local EVERY, last, due = 1, nil, false
+	local function look()
+		due, last = false, clock()
+		if wanted() then P.Sweep() end
+		if xmasOn() then P.XmasSweep() end
+	end
+	W.Listen("DRIVERS", function()
+		if due then return end
+		local t = clock()
+		if not last or t < last or t - last >= EVERY then return look() end
+		due = true
+		W.After(EVERY - (t - last), look)
+	end)
+end
 
 -- the theme or the look changed: the colours again, and what is over heads now in them (what waits in a pool takes them when it is
 -- used, or here)

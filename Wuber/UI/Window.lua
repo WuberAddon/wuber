@@ -73,6 +73,7 @@ local ENDED = KitMod.ENDED
 local N = KitMod.N
 local PHONE_W = KitMod.PHONE_W
 local REFRESH_GAP = KitMod.REFRESH_GAP
+local CALM_GAP = 1 -- (3.0.3) seconds between two redraws for what the page only follows (ui.calm: a driver was heard)
 local S = KitMod.S
 local TOP_H = KitMod.TOP_H
 local HOME_H = KitMod.HOME_H
@@ -1792,7 +1793,7 @@ local function createWindowShell()
 				end
 			end
 		end
-		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
+		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP or ui.calm and t - ui.lastRefresh >= CALM_GAP then
 			UI.RefreshNow()
 		elseif t - ui.lastRefresh >= (rideActive() and 1 or 30) then
 			UI.RefreshNow() -- countdowns, combat and group changes (30 s when idle)
@@ -1981,16 +1982,9 @@ end
 
 function UI.RefreshNow()
 	local t = now()
-	ui.dirty = false
+	ui.dirty, ui.calm = false, nil
 	ui.lastRefresh = t
-	if not ui.settingsOpen or t - (ui.minimapAt or -10) >= 1 then
-		ui.minimapAt = t
-		MinimapMod.wantedNow = nil
-		W.Safe("minimap", MinimapMod.refreshMinimap)
-		local known = MinimapMod.wantedNow
-		MinimapMod.wantedNow = nil
-		pcall(syncDriveTabMark, known)
-	end
+	MinimapMod.Soon()
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
 	raise()
@@ -2276,9 +2270,15 @@ end
 W.Mod("Net.Beacons").firstSoon = function()
 	return (ui.listedNone ~= false and UI.IsShown() and listedAny()) and true or false
 end
+-- (3.0.3) On a busy evening a driver is heard several times a second: the page follows them once a second, not at each one. On a
+-- driver's own page, where the fare is about to be agreed, within the quarter second as ever.
 W.Listen("DRIVERS", function()
+	-- (shut: nothing is on the screen, and opening it draws the page anew. Whether anybody is listed is asked again then)
+	if not UI.IsShown() then ui.dirty, ui.listedNone = true, nil return end
 	local any = listedAny()
-	UI.Refresh(ui.listedNone ~= false and any)
+	if ui.listedNone ~= false and any then UI.Refresh(true)
+	elseif not any or ui.screen == "confirm" then UI.Refresh()
+	else ui.calm = true end
 	ui.listedNone = not any
 end)
 W.Listen("HEARD_THANKS", function() UI.Refresh(true) end) -- (say thanks) the card came, or went

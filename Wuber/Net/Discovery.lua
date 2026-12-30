@@ -1248,12 +1248,21 @@ local function heardGossip(key, f, allowSelf, source)
 	-- One player's names wait in at most as many places as one K has names, so the names of others always find room (a K comes
 	-- once in ten minutes from one player, and its names are asked and gone by then). A founder's directory is larger.
 	local room = W.CREATOR[key] and cap or NETK.GOSSIP_NAMES
-	local known = {}
-	for k in pairs(W.drivers) do known[k] = true end
-	for _, e in ipairs(W.KnownDrivers()) do
-		if not e.unconfirmed then known[e.key] = true end
+	-- (3.0.3, the memory and CPU hotfix) Whether I know a driver: listed now, among the drivers this client may ask, or a contact. The
+	-- two lists are long to make (every saved driver, trip and starter name, sorted) and a busy driver hears a K every two seconds: they
+	-- are made when a name's fate hangs on them (hangs, below), once a K at most. Nearly every name is listed, waiting or too old already.
+	local lists
+	local function isKnown(k)
+		if W.drivers[k] then return true end
+		if not lists then
+			lists = {}
+			for _, e in ipairs(W.KnownDrivers()) do
+				if not e.unconfirmed then lists[e.key] = true end
+			end
+			for _, e in ipairs(W.Contacts()) do lists[e.key] = true end
+		end
+		return lists[k] == true
 	end
-	for _, e in ipairs(W.Contacts()) do known[e.key] = true end
 	local added = 0
 	for i = 1, math.min(#f, NETK.GOSSIP_NAMES) do
 		-- "Name Surname:minutes": a driver the peer saw that long ago
@@ -1269,20 +1278,24 @@ local function heardGossip(key, f, allowSelf, source)
 		-- no channel ignored seven lists naming its last driver, a founder on that back-off). The confirm round asks her,
 		-- Q_GAP apart; only her own D lists her. One never asked, or answered, is the rounds' business as before.
 		local q, a = k and fb.qAt[k], k and fb.answeredAt[k]
-		local seenLately = k and known[k] and not allowSelf and (not age or age <= NETK.K_SEEN_FRESH)
-			and q ~= nil and not (a and a >= q)
+		local mayWait = k and not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap and theirs < room
+		local unanswered = k and not allowSelf and (not age or age <= NETK.K_SEEN_FRESH) and q ~= nil and not (a and a >= q)
+		local mayAsk = k and not W.drivers[k] and (unanswered or allowSelf and (k == key or not age))
+		local hangs = mayWait or mayAsk -- (else nothing below is done, known or not)
+		local known = hangs and isKnown(k)
+		local seenLately = known and unanswered
 		local sd = k and seen[k]
 		local srs = type(sd) == "table" and sd.ruleset or nil
 		local wrongRuleset = rs ~= nil and srs ~= nil and srs ~= "" and srs ~= rs
-		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
+		if hangs and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key) and not seenLately)
 			and not W.IsHidden(k) and not wrongRuleset then
-			if not known[k] then
-				if not stale and not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap and theirs < room then
+			if not known then
+				if mayWait then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
 					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 					n, theirs, added = n + 1, theirs + 1, added + 1
 				end
-			elseif ((allowSelf and (k == key or not age)) or seenLately) and not W.drivers[k] then
+			elseif mayAsk then
 				fb.routeHeard[k] = t
 				if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 				added = added + 1

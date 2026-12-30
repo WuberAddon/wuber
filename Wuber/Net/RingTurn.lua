@@ -53,6 +53,8 @@ local TT = {
 	tableQ = {},      -- when my table questions left (ownRoom)
 	alone = 0,        -- how often since the last turn (or the opening) the D alone answered
 	farAt = nil,      -- when a driver heard on WuberNet was last asked (K.FAR_ASK)
+	fullAt = nil,     -- (3.0.3) when a table last came with as many messages as one may have: there may be more drivers than it told
+	placeAt = nil, placeAsked = nil, placeTry = nil, placeMiss = 0, -- the last question for one place, which, not again before, and the misses (askPlace)
 	far = {},         -- key -> { from, at, heard }: another driver named that one open last (Mod.keepFar)
 	failAt = -1000,   -- the last failover
 	said = {},        -- key -> { driver key -> true }: what each driver's last table carried
@@ -162,7 +164,7 @@ function openCandidates(t, recentToo)
 		local resting = m ~= nil and m.prev ~= nil and t - m.last < K.UNKNOWN_GAP and (fb.answeredAt[key] or -1) < m.prev
 			and listedAny -- (only while another driver is listed: never the only one I could ask)
 		local xAt = listCodec().saidXAt and listCodec().saidXAt(key) -- (she said X since her last D: closed, not asked in turn)
-		if not have[key] and not L.old[key] and not resting and not (xAt and xAt > (fb.answeredAt[key] or -1)) and type(s) == "table"
+		if not have[key] and not L.old[key] and not resting and not (xAt and t - xAt < K.X_REST and xAt > (fb.answeredAt[key] or -1)) and type(s) == "table"
 			and s.name and usable(key, t) and W.SeenHere(s) then
 			out[#out + 1] = { key = key, name = s.name, addr = s.addr or s.name, at = tonumber(s.at) or 0, first = false }
 		end
@@ -360,22 +362,29 @@ local function aloneMax(t)
 	return open < K.ALONE_FOR and K.ALONE_MAX or 0
 end
 
--- One table question to e; why is "opening", "third", "poll" or "failover". False when it could not be staged now.
-local function askTurn(e, t, why)
+-- (3.0.3) The place the rider looks at now: the one the driver list is narrowed to, else the one chosen on "Where to?"; nil: none.
+local function lookedAt()
+	local p = W.Mod("Net.Discovery").riderPlaces()
+	local place = p.picked or p.chosen
+	return type(place) == "string" and place ~= "" and place or nil
+end
+
+-- One table question to e; why is "opening", "third", "poll", "failover" or "place" (then place: askPlace). False when it could not be staged now.
+local function askTurn(e, t, why, place)
 	local D = W.Mod("Net.Discovery")
 	if not D.mapMay() then return false end -- (3.0.0: the world map alone asks few)
 	local d = W.drivers[e.key]
 	local isTold = type(d) == "table" and d.told == true
-	local rec, own = {}, ownRoom(t)
+	local rec, own = {}, place ~= nil or ownRoom(t) -- (3.0.3: askPlace has its own pace, and takes none of the turns' room)
 	if d == nil then
 		-- a saved name I hold no row of: her version is not known, and a 2.6.4 driver reads a table question as a list request
 		-- (a subscription of 260 s, one of her 20 places). She gets a plain question; her D says her version, and an updated
 		-- driver is asked for her table as soon as it lands (turnStep, a.probe)
 		if not probeQ(e, t, rec) then return false end
-	elseif not ask(e, "l", "", {}, rec, { hint = pickHint(e.key, t), held = type(d) == "table" and not d.told and d.heard ~= nil,
+	elseif not ask(e, "l", place or "", {}, rec, { hint = not place and pickHint(e.key, t) or nil, held = type(d) == "table" and not d.told and d.heard ~= nil,
 		reserve = own and base().NETK.OPEN_MAX or why == "confirm" and K.CONFIRM_MAX or nil }) then return false end
 	if d ~= nil then
-		TT.tableQ[#TT.tableQ + 1] = t
+		if not place then TT.tableQ[#TT.tableQ + 1] = t end
 		D.mapMay(true)
 	end
 	local tellers
@@ -391,6 +400,36 @@ local function askTurn(e, t, why)
 	TT.st[why] = (TT.st[why] or 0) + 1
 	if isTold then TT.st.toldAsked = TT.st.toldAsked + 1 end
 	return true
+end
+
+-- (3.0.3) A table holds a part of the drivers when there are many, each time others: of eight at one place a new rider was told of some, and
+-- somebody else of others. So once a table came full, one question more in K.POLL s names the place the rider looks at: its answer is all
+-- of that place, and short. The turns go on beside it as if it had not gone, each for every place: only they find a driver somewhere else.
+-- Never when no table was full (the turns bring everybody then). Every driver who answers tables answers this (2.6.5 on).
+local function askPlace(t)
+	if not TT.fullAt or t - TT.fullAt >= K.FULL_KEEP or t < (TT.placeTry or 0) then return end
+	local place = lookedAt()
+	local gap = place and TT.placeAsked and W.SamePlace(place, TT.placeAsked) and K.POLL or K.PICK_GAP
+	if not place or TT.placeAt and t - TT.placeAt < gap then return end
+	TT.placeTry = t + 2
+	-- (somebody not asked lately, else whoever owes me no answer and gave me no table in the last K.PICK_GAP s: Net.RingList K.LIST_GAP)
+	local first = pollPool(t, nil, false)
+	if #first == 0 then
+		for _, e in ipairs((pollPool(t, nil, true))) do
+			local a = TT.asked[e.key]
+			if not a or a.done and t - a.at > K.PICK_GAP then first[#first + 1] = e end
+		end
+	end
+	if #first == 0 then return end
+	local last, lastTold, lastRecheck, farAt = TT.last, TT.lastTold, TT.lastRecheck, TT.farAt
+	if not askTurn(first[math.random(1, #first)], t, "place", place) then return end
+	TT.placeAt, TT.placeAsked, TT.placeTry = t, place, nil
+	TT.last, TT.lastTold, TT.lastRecheck, TT.farAt = last, lastTold, lastRecheck, farAt
+end
+-- No table came for it: another driver is asked K.PICK_GAP s after that question.
+local function placeMissed()
+	TT.placeMiss = (TT.placeMiss or 0) + 1
+	if TT.placeMiss <= K.PLACE_MISS then TT.placeAsked = nil else TT.placeMiss = 0 end
 end
 
 -- A turn's plain question to a name whose version I do not know: a name of my saved list I hold no row of, or a name waiting
@@ -553,7 +592,8 @@ local function turnStep(t)
 				end
 			elseif a.got or (sent and dAt >= sent and t - dAt >= K.D_ALONE) then -- (a D with her table close behind waits for it)
 				a.done, a.alive = true, true
-				if not a.got and TT.alone < aloneMax(t) then TT.alone, TT.emptyAt = TT.alone + 1, t end
+				if a.why == "place" then if not a.got then placeMissed() end
+				elseif not a.got and TT.alone < aloneMax(t) then TT.alone, TT.emptyAt = TT.alone + 1, t end
 			elseif sent and off and off > t then
 				-- her whisper bounced: a told row was a driver who is not there; each who gave her as heard first-hand gets a strike
 				a.done = true
@@ -572,7 +612,9 @@ local function turnStep(t)
 		end
 		if t - a.at > K.TURN_KEEP then TT.asked[key] = nil end
 	end
-	for _, key in ipairs(failed) do failover(t, key) end
+	for _, key in ipairs(failed) do
+		if TT.asked[key] and TT.asked[key].why == "place" then placeMissed() else failover(t, key) end
+	end
 	if TT.thirdAt and t >= TT.thirdAt then
 		TT.thirdAt = nil
 		local answered = false
@@ -588,6 +630,7 @@ local function turnStep(t)
 		TT.rest = nil
 	end
 	if TT.freshAt then fillSoon(t) end
+	askPlace(t)
 	if t >= TT.nextAt then
 		-- every K.UNKNOWN_EVERY-th turn asks a name of unknown version instead (and any turn with nobody else to ask); a
 		-- confirm turn is no such turn and is not counted: rows are waiting for a table
@@ -765,7 +808,13 @@ function applyTurnRow(row, from, place, t, me, askedAt, waited)
 	local xAt = listCodec().saidXAt and listCodec().saidXAt(key)
 	if xAt and t - row.age <= xAt then L.st.refused = L.st.refused + 1 return end -- (she said X to me after that word)
 	local B = W.Mod("Net.Beacons")
-	if not waited and toldCount() + B.waiting(nil, key) >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end -- (2.9.15: those who wait for their question count as well)
+	-- (3.0.3: the place the rider looks at has K.TOLD_PER_TELLER rows of its own above that: sixty drivers of other places kept it out)
+	local held = waited and 0 or toldCount() + B.waiting(nil, key)
+	if held >= K.TOLD_MAX then
+		local looks = lookedAt()
+		if held < K.TOLD_MAX + K.TOLD_PER_TELLER and looks and W.SamePlace(place, looks) then held = 0 end
+	end
+	if held >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return end -- (2.9.15: those who wait for their question count as well)
 	-- (one teller cannot fill my told rows. 14 Dec 2026, the still-here cadence: a cold ask's answers carry up to 36 rows each,
 	-- so a row her cap refused waits K.TURN_KEEP s; another teller who gives it too confirms it: no longer one teller's word)
 	local w = waited and waited.w or TT.waiting[key]
@@ -947,7 +996,8 @@ local function turnHeard(key, m)
 			W.After(K.OLD_LOST, function() askOldAgain(key, addr) end)
 		end
 	end
-	if not a.got then TT.said[key] = {} end
+	if not a.got then TT.said[key] = a.why == "place" and TT.said[key] or {} end -- (3.0.3: a table of one place says nothing of who is missing elsewhere)
+	if a.why == "place" then TT.placeMiss = 0 end
 	a.got, a.done, a.alive = true, true, true
 	a.rows = a.rows or 0
 	TT.gotAt = t
@@ -979,7 +1029,9 @@ local function turnHeard(key, m)
 	-- turnTable leaves out others each time), so somebody else is asked soon as well, until a table names nobody new
 	local teller, list = W.drivers[key], listCodec().K
 	local most = list.TABLE_Z + (teller and W.VerAtLeast(teller.ver, list.TABLE_LONG) == true and 1 or 0)
-	local cut = m.form == "Z" and a.tables == most and a.fresh
+	local full = m.form == "Z" and a.tables == most
+	if full then TT.fullAt = t end
+	local cut = full and a.fresh
 	if TT.waitN > waitN or cut then confirmSoon(t) end
 	if fresh then TT.freshAt = t fillSoon(t) end
 	if next(TT.recheck) ~= nil then recheckSoon(t) end

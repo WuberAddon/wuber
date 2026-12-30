@@ -128,7 +128,7 @@ end
 
 local function open(on)
 	if not on and W.Driver and type(W.Driver.SetOnline) == "function" then
-		local ok, closed = pcall(W.Driver.SetOnline, false, nil, true)
+		local ok, closed = pcall(W.Driver.SetOnline, false)
 		if not ok then
 			W.Error("drive SetOnline", closed)
 			return

@@ -1355,15 +1355,21 @@ local function refreshPlacesUI()
 	if D.ui and D.ui.root and D.ui.root:IsVisible() then D.Refresh() end
 end
 
+-- (3.0.3) what comes many times a second on a busy evening: the marks are read once a second at most (UI.Minimap Soon, which hears
+-- "DRIVERS" itself), and so is the page
+local function marksSoon() W.Mod("UI.Minimap").Soon() end
+local function placesSoon()
+	if D.ui and D.ui.root and D.ui.root:IsVisible() then D.RefreshCalm() end
+end
 W.Listen("BOUNTY", function(kind)
 	if kind == "demand" then
-		syncRidersLooking()
-		refreshPlacesUI()
+		marksSoon()
+		placesSoon()
 	end
 end)
-W.Listen("BUSYZONES", function() syncRidersLooking() refreshPlacesUI() end)
-W.Listen("DRIVERS", function() syncRidersLooking() refreshPlacesUI() end)
-W.Listen("DRIVE", function() syncRidersLooking() end)
+W.Listen("BUSYZONES", function() marksSoon() placesSoon() end)
+W.Listen("DRIVERS", placesSoon)
+W.Listen("DRIVE", marksSoon)
 W.Listen("SETTINGS", function(key)
 	if key ~= "ridersWaiting" and key ~= "drive.watchBounty" then return end
 	syncRidersLooking()

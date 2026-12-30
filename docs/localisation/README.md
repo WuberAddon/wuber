@@ -24,10 +24,10 @@ A place has one name in Wuber: the English one in `W.PLACES` (`Wuber/Core/Places
   the numbers in `AREAS` and `W.INSTANCE_PLACE`) in the languages of `TOWN_LANGS`: the Spanish of Spain and of Latin America. No name is
   translated by us or kept in a language file, so the two Spanishes are right by themselves.
 - **Read:** `W.ExactPlace`, `W.PlaceNamed`, `W.PlaceFromWords` and `W.SearchPlaces` know a place by its name in every language, never `==`
-  on the text. On a client in another language the accents of its own names may be left out ("bahia del botin").
+  on the text. In what a player types (`W.FindPlace`, `W.PlaceFromWords`, `W.SearchPlaces`) the accents may be left out ("bahia del botin").
 - **A new place:** its area numbers in `AREAS`, or a dungeon's own number in `W.INSTANCE_PLACE`. Without one it is shown in English.
 - **Another language with its own town names:** its code in `TOWN_LANGS`. Then look at the screens in it: the names are often longer. If
-  "every name is found with all, some or none of its accents" fails for it, add the letter it names to `PLAIN_OF`.
+  "every name is found with all, some or none of its accents" fails for it, add the letter it names to `PLAIN`.
 
 The tests: `tests/localisation/place_spanish_test.lua` and `place_names_test.lua`.
 

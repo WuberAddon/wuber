@@ -1,4 +1,4 @@
--- Decisions round, group B: the driver console. FAB-02 (Close asks while riders are listed), AUD-196 (Shift-Skip on a
+-- Decisions round, group B: the driver console. FAB-02 (3.0.3: the switch to raid summons asks while riders are listed, Stop closes at once), AUD-196 (Shift-Skip on a
 -- rider only owed a sorry says the plain toast), AUD-182 (no community tip on the console, 2.9.22: on no ruleset).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -23,11 +23,11 @@ local function popup(d)
 	return dlg, shown
 end
 
-test("dec b: Close with a rider listed asks '1 rider is still with you. Stop anyway?'; Cancel keeps it open, Yes closes", function()
+test("dec b: raid summons with a rider listed asks '1 rider is still with you. Stop anyway?'; Cancel keeps it open, Yes closes; Stop asks nothing", function()
 	local w = T.newWorld()
 	local d = ridden(w)
 	local D = d.W.Driver
-	D.SetOnline(false)
+	D.SetMode("raid")
 	w:advance(1)
 	local dlg, shown = popup(d)
 	ok(dlg and shown, "a question is on screen")
@@ -40,13 +40,20 @@ test("dec b: Close with a rider listed asks '1 rider is still with you. Stop any
 	dlg.OnCancel()
 	w:advance(1)
 	ok(d.W.Drive.IsOpen(), "Cancel: stays open")
-	D.SetOnline(false)
+	D.SetMode("raid")
 	w:advance(1)
 	dlg = popup(d)
 	d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 	dlg.OnAlt()
 	w:advance(1)
 	ok(not d.W.Drive.IsOpen(), "Yes: closed as before")
+	T.clean(w)
+
+	w = T.newWorld()
+	d = ridden(w)
+	d.W.Driver.SetOnline(false)
+	eq(select(2, popup(d)), nil, "Stop: no question")
+	ok(not d.W.Drive.IsOpen(), "Stop: closed at once")
 	T.clean(w)
 end)
 
@@ -55,12 +62,12 @@ test("dec b: the question says '2 riders are' with two riders, and a grey lead r
 	local d = ridden(w)
 	local DR = d.W.Drive
 	DR.customers["fake lead"] = { name = "Fake Lead", key = "fake lead", state = "lead", order = 98 }
-	d.W.Driver.SetOnline(false)
+	d.W.Driver.SetMode("raid")
 	local dlg = popup(d)
 	eq(dlg and dlg.text, "1 rider is still with you. Stop anyway?", "the lead row is not counted")
 	d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
 	DR.customers["fake two"] = { name = "Fake Two", key = "fake two", state = "queued", order = 99 }
-	d.W.Driver.SetOnline(false)
+	d.W.Driver.SetMode("raid")
 	dlg = popup(d)
 	eq(dlg and dlg.text, "2 riders are still with you. Stop anyway?")
 	d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")

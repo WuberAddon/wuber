@@ -664,6 +664,14 @@ local function crewMoved(now)
 	return moved
 end
 
+-- (3.0.3) Closed, and a rider in the group whose ride is not over: the big button still serves them (Drive.Plan), so it is redrawn as while open
+local function stillServes()
+	for key, c in pairs(DR.customers or {}) do
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and DR.units[key] then return true end
+	end
+	return false
+end
+
 function DR.Tick()
 	if not DR.on or not DR.db then return end
 	local now = GetTime()
@@ -708,8 +716,9 @@ function DR.Tick()
 	local crewNews = crewMoved(now)
 	if not DR.Selling() then
 		if DR.QueueTick then DR.QueueTick(now, true) end -- (3.0.0) a rider on the way when I closed still lands
+		if DR.StayedNext and DR.StayedNext() then DR.PumpInvites() end -- (3.0.3) one who had paid by then is still invited
 		-- closed: the console only needs the odd redraw, and one at once when the crew goes silent or its shards change
-		if stateChanged or pulsing or crewNews or now - (DR.lastIdleDraw or -100) >= 30 then
+		if stateChanged or pulsing or crewNews or stillServes() or now - (DR.lastIdleDraw or -100) >= 30 then
 			DR.lastIdleDraw = now
 			DR.Changed()
 		end

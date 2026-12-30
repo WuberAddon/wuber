@@ -997,36 +997,37 @@ end
 -- Facts from the earnings log (nothing new is recorded for them)
 ---------------------------------------------------------------------------
 
-local index, indexNR, indexNT, indexLR, indexLT, indexRS, indexED = nil, nil, nil, nil, nil, nil, nil
 local EMPTY_LIST = {}
 
--- [key] = { name, times = { sorted, DR.RideAt }, fares = { the same, without the rides on the house }, last, place }, from the
--- log's rides and the crew's rides
-local function logIndex()
+-- (3.0.2) What the log says of one player, worked out from that player's own lines (DR.RiderLines) the first time it is asked, and kept
+-- until a line of the log changes: { name, times = { sorted, DR.RideAt }, fares = { the same, without the rides on the house }, last,
+-- place }, from my rides and the crew's; nil: no line. (It was an index of everybody, made anew from the whole log at every payment:
+-- with 9,000 rides 4 MB kept and 5 MB of garbage each time.)
+local known, knownOf = {}, {}
+local function logEntry(k)
 	local l = call("Log")
-	if type(l) ~= "table" then return EMPTY_LIST end
+	if type(l) ~= "table" or not k then return nil end
 	local rides = type(l.rides) == "table" and l.rides or EMPTY_LIST
 	local team = type(l.team) == "table" and l.team or EMPTY_LIST
 	local nr, nt = #rides, #team
 	local lr, lt = rides[nr], team[nt]
 	local reset = type(l.earningsReset) == "table" and l.earningsReset or nil
-	local rs = reset and (tostring(reset.at or "") .. ":" .. tostring(reset.ridesN or "") .. ":" .. tostring(reset.teamN or "")) or ""
-	local edits = call("RidesEdits")
-	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT and rs == indexRS and edits == indexED then return index end
 	local rn = reset and tonumber(reset.ridesN) or nil
 	local rat = reset and tonumber(reset.at) or nil
-	local idx = {}
+	local edits, cut, o = call("RidesEdits"), call("RidesCut"), knownOf
+	if not (o.rides == rides and o.team == team and o.nr == nr and o.nt == nt and o.lr == lr and o.lt == lt and o.rn == rn and o.rat == rat and o.edits == edits and o.cut == cut) then
+		known = {}
+		o.rides, o.team, o.nr, o.nt, o.lr, o.lt, o.rn, o.rat, o.edits, o.cut = rides, team, nr, nt, lr, lt, rn, rat, edits, cut
+	end
+	if known[k] ~= nil then return known[k] or nil end
+	local e
+	local ridesAt, teamAt = DR.RiderLines(k)
 	for _, list in ipairs({ rides, team }) do
-		for lineIdx, line in ipairs(list) do
-			local at, copper, name, dest, how, price, mark = tostring(line):match("^([^,]*),([^,]*),([^,]*),([^,]*),?([^,]*),?([^,]*),?([^,]*)")
-			local k = name and name ~= "" and W.Key(name)
+		for _, lineIdx in ipairs(list == rides and ridesAt or teamAt) do
+			local at, copper, name, dest, how, price, mark = tostring(list[lineIdx]):match("^([^,]*),([^,]*),([^,]*),([^,]*),?([^,]*),?([^,]*),?([^,]*)")
 			at = tonumber(at)
-			if k and at then
-				local e = idx[k]
-				if not e then
-					e = { name = name, times = {}, fares = {} }
-					idx[k] = e
-				end
+			if at then
+				e = e or { name = name, times = {}, fares = {} }
 				local t = DR.RideAt(at, mark)
 				e.times[#e.times + 1] = t
 				-- (2.9.13) a ride on the house, and gold from somebody who was not on the list (a fare of 0), is no ride with a
@@ -1063,14 +1064,14 @@ local function logIndex()
 			end
 		end
 	end
-	for _, e in pairs(idx) do table.sort(e.times) table.sort(e.fares) end
-	index, indexNR, indexNT, indexLR, indexLT, indexRS, indexED = idx, nr, nt, lr, lt, rs, edits
-	return idx
+	if e then table.sort(e.times) table.sort(e.fares) end
+	known[k] = e or false
+	return e
 end
 
 -- When the player of this key paid me or my crew: { sorted, DR.RideAt }, or nil (Drive.Log counts the rides from it).
 function DR.RideTimes(k)
-	local e = logIndex()[k]
+	local e = logEntry(k)
 	return e and e.times or nil
 end
 
@@ -1086,7 +1087,7 @@ end
 -- How many rides with a fare they had after that moment (nil: ever).
 function DR.FaresSince(name, at)
 	local k = keyOf(name)
-	local e = k and logIndex()[k]
+	local e = k and logEntry(k)
 	if not e then return 0 end
 	if not at then return rideCount(e.fares) end
 	local after = {}
@@ -1101,9 +1102,16 @@ end
 -- tipTotal (copper, nil when no ride had a price) } for a customer.
 function DR.CustomerFacts(name)
 	local k = keyOf(name)
-	local e = k and logIndex()[k]
+	local e = k and logEntry(k)
 	if not e then return { rides = 0, fares = 0 } end
 	return { rides = rideCount(e.times), fares = rideCount(e.fares), last = e.last, place = e.place, lastTip = e.lastTip, lastPrice = e.lastPrice, tipTotal = e.tipTotal }
+end
+
+-- When this rider's last ride was (DR.CustomerFacts' own .last), or nil: for a caller that asks it of many riders, no table is made.
+function DR.LastRideOf(name)
+	local k = keyOf(name)
+	local e = k and logEntry(k)
+	return e and e.last or nil
 end
 
 -- Everyone in the book or the log: { { key, name, rides, last, place, note, gift } }, the latest ride
@@ -1125,7 +1133,10 @@ function DR.Customers(filter)
 		out[#out + 1] = { key = k, name = S(rec.name) or name, rides = f.rides, last = f.last, place = f.place,
 			note = rec.note, gift = rec.gift, noteAt = rec.noteAt, mail = mail }
 	end
-	for k, e in pairs(logIndex()) do add(k, e.name) end
+	for k in pairs(DR.RiderKeys and DR.RiderKeys() or EMPTY_LIST) do
+		local e = logEntry(k)
+		if e then add(k, e.name) end
+	end
 	local owedList = DR.MailList and DR.MailList() or nil
 	for k, m in pairs(type(owedList) == "table" and owedList or {}) do
 		if type(m) == "table" and S(m.name) then add(k, m.name) end

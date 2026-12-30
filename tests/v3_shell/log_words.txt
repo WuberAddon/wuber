@@ -314,6 +314,7 @@ pay.ignored i-am-closed  v3_shell/log_reasons_test
 pay.ignored i-gave-something-too  v300/food_fee_test
 pay.ignored no-gold-seen-in-the-trade  drive/glow_count_test
 pay.kept left-before-the-summon  v3_shell/log_faults_test
+pay.kept never-took-the-invite  drive/stop_at_once_303_test
 pay.nothing-owed guild-rides-are-free  drive/guild_rides_test
 pay.owing a-guild-ride-on-the-house-after-all  v3_shell/log_reasons_test
 pay.owing left-after-landing  v3_shell/log_faults_test
@@ -354,6 +355,8 @@ refused.cleared by-the-update-of-wuber  v2915/crew_link_test
 refused.skipped ?  v3_shell/log_faults_test
 ride.* ?  v3_shell/log_faults_test
 ride.* was-*  v3_shell/log_faults_test
+ride.back paid-as-i-stopped  drive/stop_at_once_303_test
+ride.back took-the-invite-from-before-i-stopped  drive/stop_at_once_303_test
 ride.cancelled and-no-summon-brought-them  v2931/cancel_300_test
 ride.cancelled but-the-summon-has-begun  v3_shell/log_reasons_test
 ride.cancelled by-the-rider  v3_shell/log_faults_test

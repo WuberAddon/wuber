@@ -4,7 +4,7 @@
 --   (D.AdvertPlan/Target/Clicked/Why, D.PaintAdvert), the console's status line (built, planned, placed, drawn) and its Sell / Raid switch.
 -- API: W.Drive, W.Driver, D.screens, D.kit, D.FOLD, D.wide, D.Wide, D.CrewCount, D.Fix, D.Today,
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
---   (D.SetOnline(false) asks "N riders are still with you. Stop anyway?" when riders are listed: D.RidersListed() -> how many),
+--   (D.SetOnline(false) closes at once; only the switch to raid summons asks while riders are listed: D.RidersListed() -> how many),
 --   D.CanPause, D.SetPaused, D.AdvertPlan([which]), D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
 --   D.CrewShards, D.ShiftTimerText, D.CheckShiftTimer (both: the raid end card's 15 minutes),
 --   D.RidersHelpedText, D.ConsoleHasCard, D.SetMode, D.CalmSegmented, D.PlaceModeBar,
@@ -453,8 +453,9 @@ function D.ShiftEnded(sum, cut)
 	return D.lastShift
 end
 
--- (decisions round, FAB-02) Close with riders still listed asks first: "2 riders are still with you.
--- Stop anyway?" Yes closes as before, Cancel leaves it open. Grey lead rows and finished rides are not riders.
+-- The switch from selling to raid summons with riders still listed asks first: "2 riders are still with you. Stop anyway?" Yes
+-- switches, Cancel leaves the sale open. Grey lead rows and finished rides are not riders. (3.0.3) Stop itself asks nothing: the driver is
+-- closed at that click (DR.StopWaiting: who only waits is told and goes, the others get their ride).
 local CLOSE_ASK = "WUBER_CLOSE_RIDERS"
 function D.RidersListed()
 	if type(DR.UnfinishedCount) == "function" then return DR.UnfinishedCount() end
@@ -465,9 +466,7 @@ function D.RidersListed()
 	return n
 end
 
-local setOnline
-
--- true when the question is up (the close waits for the answer). yes: what Yes does instead of closing
+-- true when the question is up (the switch waits for the answer). yes: what Yes does
 local function askClose(n, yes)
 	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
@@ -478,7 +477,7 @@ local function askClose(n, yes)
 			if type(DR.SetLastRide) == "function" then W.Safe("last ride", DR.SetLastRide, true) end
 		end,
 		OnCancel = function() end,
-		OnAlt = function() W.Safe("close", yes or setOnline, false) end,
+		OnAlt = function() W.Safe("close", yes) end,
 		OnShow = function(self) W.Safe("close", DR.QuestionFront, self) end,
 		OnHide = function(self) W.Safe("close", DR.QuestionBack, self) end,
 		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
@@ -488,16 +487,7 @@ local function askClose(n, yes)
 end
 
 -- (2.5.3) waitCrew: open with a short crew, paused for it (3.0.0: no button asks for this)
-function D.SetOnline(on, waitCrew, noAsk)
-	on = on and true or false
-	if not on and not noAsk and IsOpen() and not RaidMode() and D.Role() == "driver" then
-		local n = D.RidersListed()
-		if n > 0 and askClose(n) then return false end
-	end
-	return setOnline(on, waitCrew)
-end
-
-function setOnline(on, waitCrew)
+function D.SetOnline(on, waitCrew)
 	on = on and true or false
 	local c = Char()
 	if not c then return false end
@@ -1189,7 +1179,7 @@ end
 local function closeTip()
 	if RaidMode() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
 	local busyMins = D.Role() == "driver" and N(dr("BusySoon")) or nil
-	local t = W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."]
+	local t = W.L["Nobody new can join. You can still summon riders in your group, or who have paid. You vanish from the map."]
 	local by = S(dr("OpenedBy")) -- (2.9.6)
 	if by then t = W.Lf("%s pressed Open, so you are open too.", by) .. " " .. t end
 	return busyMins and W.Lf("Busy hour in %d min", busyMins) .. ". " .. t or t
@@ -1367,7 +1357,7 @@ Mod.Acts = {
 	close = function()
 		if not IsOpen() then return false, "changed" end
 		D.SetOnline(false)
-		if IsOpen() then return false, "asked" end -- (riders are still there: the question is up)
+		if IsOpen() then return false, "refused" end
 		D.DelistOnOffline()
 		return true
 	end,
@@ -1724,7 +1714,7 @@ function D.SetMode(m)
 		D.Refresh(true)
 		return ok ~= false
 	end
-	-- (3.0.0) raid summons close the sale: with riders still listed it asks first, as Close does
+	-- (3.0.0) raid summons close the sale: with riders still listed it asks first
 	if m == "raid" and IsOpen() and D.Role() == "driver" then
 		local n = D.RidersListed()
 		if n > 0 and askClose(n, go) then

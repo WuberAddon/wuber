@@ -37,7 +37,7 @@ two shards per seed (4 processes, below-normal priority), then `--join 2` on eac
 | `w4shift.tips_tile` | The shift card's Tips tile shows the tips taken, or a dash when there were none. |
 | `w4shift.nice_closes` | Nice on the shift card closes it and leaves you on your console, closed. |
 | `w4shift.no_rides_no_card` | Closing after a shift with no paid ride shows no shift card. |
-| `w4shift.riders_listed_asks` | Close with a rider still on your queue asks first and stays open; no shift card shows yet. |
+| `w4shift.riders_listed_asks` | Stop with a rider still with you closes at once, without a question, and the rider stays on your list. |
 | `w4shift.slash_close_summary` | Closing with /wuber drive off after a shift with a paid ride also gives the shift summary (the card, or a Shift closed toast). |
 | `w4shift.advanced_tiles` | The shift card shows its Best hour and Open tiles in Advanced mode only, also when you switch with the card open. |
 | `w4shift.new_shift_no_card` | Opening again after the shift card and closing with no new ride shows no second shift card. |

@@ -371,9 +371,19 @@ local function lost(cut, high)
 	if cut >= high + EDGE.out then return 0 end
 	return (cut + EDGE.reach) / (EDGE.reach + (high > EDGE.tall and high * EDGE.past or 0))
 end
+-- (3.0.3) What gets another strength while the window or the page fades in gets it once more after that: the game drops such a change for a
+-- picture and never catches up, and if it does so for a row too, one that was gone at the edge stays a hole in the list wherever it stands next.
+local function again(c)
+	for part in pairs(c.softOwed) do c.softOwed[part], part.softAlpha, part.lineAlpha = nil, nil, nil end
+	c.onScroll(c.scroll.offset or 0, c.scroll.max or 0) -- (the page's own, with all it hangs on it)
+end
 local function soften(c)
 	local top, max, view = c.scroll.offset or 0, c.scroll.max or 0, N(c.scroll:GetHeight()) or 0
-	local before
+	local before, fading
+	local function wrote(part)
+		if fading == nil then fading = T.Fades(c) end
+		if fading then c.softOwed[part] = true end
+	end
 	for _, part in ipairs(c.soft) do
 		if part.softTop then
 			-- (at rest at either end nothing is lost, however near the edge it stands)
@@ -385,6 +395,7 @@ local function soften(c)
 			if alpha ~= part.softAlpha then
 				part.softAlpha = alpha
 				part:SetAlpha(alpha)
+				wrote(part)
 			end
 		end
 		-- (the line between two rows goes with the one over it: none stands alone under the page's edge)
@@ -392,9 +403,11 @@ local function soften(c)
 		if part.softLine and part.lineAlpha ~= over then
 			part.lineAlpha = over
 			part.softLine:SetAlpha(over)
+			wrote(part)
 		end
 		before = part
 	end
+	if fading then T.AfterFade(c, c, again) end
 end
 -- where each stands in the column, asked once after every redraw
 local function measureSoft(c)
@@ -413,7 +426,7 @@ function Mod.Scrolling(parent, opts)
 	edge.lift = 16
 	edge.top:SetTexture(nil)
 	edge.bottom:SetTexture(nil)
-	c.soft, c.Soften, c.onScroll = {}, measureSoft, function() soften(c) end
+	c.soft, c.softOwed, c.Soften, c.onScroll = {}, {}, measureSoft, function() soften(c) end
 	return c
 end
 

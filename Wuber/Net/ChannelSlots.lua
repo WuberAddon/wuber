@@ -512,14 +512,16 @@ function Mod.placeOf(name)
 	if not (C.Name and C.isName and C.isName(l)) then return nil end
 	local f = type(W.Faction) == "function" and tostring(W.Faction() or "") or ""
 	local ck = f .. "|" .. l
-	if S.places[ck] then return S.places[ck] end
+	local kept = S.places[ck]
+	if kept ~= nil then return kept or nil end
 	for i = 1, K.PLACE_MAX do
-		local n = C.Name(i)
+		local n = C.Name(i, f)
 		if n and n:lower() == l then
 			S.places[ck] = i
 			return i
 		end
 	end
+	S.places[ck] = false -- (3.0.3: a name of the other faction's walk has no place here: not looked for again at every message on it)
 	return nil
 end
 

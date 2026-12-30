@@ -13,7 +13,7 @@
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
 --   self-opening thing already up that it waits for). Read-only. Each thing keeps its own extra rules.
 -- Internals: BEZEL, BODY_H, CARD_GAP, CARD_H, ENDED, HOME_H, INNER, ISLAND_H, ISLAND_W, LIST_TOP, MAP_H, N,
---   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SEARCH_H, CHIP_ROW_H, CHIP_H, SHEET_HIDDEN, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
+--   Calm, PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SEARCH_H, CHIP_ROW_H, CHIP_H, SHEET_HIDDEN, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
 --   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH;
@@ -120,6 +120,23 @@ local function safeScript(frame, script, fn)
 		local ok, err = pcall(fn, ...)
 		if not ok then W.Error(script, err) end
 	end)
+end
+
+-- Calm(gap, fn) -> ask: something that comes many times a second (a driver heard, a rider asking) is looked at once in gap seconds. The
+-- first ask runs fn at once, those of the next gap seconds run it together, once, when the gap is over.
+local function Calm(gap, fn)
+	local last, due = nil, false
+	local function run()
+		due, last = false, now()
+		fn()
+	end
+	return function()
+		if due then return end
+		local t = now()
+		if not last or t < last or t - last >= gap then return run() end
+		due = true
+		W.After(gap - (t - last), run)
+	end
 end
 
 local function clamp(v, lo, hi)
@@ -299,6 +316,8 @@ end
 -- other: open first, then busy, then paused; within each the cheapest first, and there a very low fare stands where it
 -- belongs. "any": all of them in no order that means something, for a count or a yes or no (sorting forty drivers is most of what
 -- this costs).
+-- "rows" (3.0.3): the engine's own rows, read only, no view made of any: for what is asked again and again and draws no name (the
+-- minimap button's lights: the views of 120 drivers are 170 KB of garbage).
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
 function UI.Drivers(atMost, order)
@@ -322,6 +341,7 @@ function UI.Drivers(atMost, order)
 			for _, d in pairs(W.drivers) do src[#src + 1] = d end
 		end
 	end
+	if order == "rows" then return src end
 	local out, seen = {}, {}
 	for _, d in ipairs(src) do
 		local v = driverView(d)
@@ -2147,6 +2167,7 @@ end
 Mod.call = call
 Mod.cancellable = cancellable
 Mod.clamp = clamp
+Mod.Calm = Calm
 Mod.driverView = driverView
 Mod.duration = duration
 Mod.inCombat = inCombat

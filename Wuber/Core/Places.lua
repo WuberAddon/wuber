@@ -9,7 +9,7 @@
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs, W.YardsApart, W.YardsTo, W.FarFrom, W.PlaceNamed, W.PlaceOfMap, W.PlaceBefore, W.ZoneSaid, W.INSTANCE_PLACE,
 --   W.NICKS, W.PlaceWords (3.0.0: a text's words, lower case, the letters of every language kept); Mod.nickList (Drive.Places)
--- Internals: call, exact, english, latin, otherWords, among, ownNames, gameName, plain, fromWords, TOWN_LANGS, instanceHere, zoneAt, typedWhole, WINGS, MAP_PLACE, AREAS, LATIN, ZONE_WORDS, SIDE_OF, F, N,
+-- Internals: call, exact, english, latin, otherWords, bare, bareWhole, among, ownNames, gameName, TOWN_LANGS, instanceHere, zoneAt, typedWhole, WINGS, MAP_PLACE, AREAS, LATIN, ZONE_WORDS, SIDE_OF, F, N,
 --   DOORS, SECOND, secondDoor, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown, zoneWords, doorHere, readHere
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
@@ -579,7 +579,7 @@ local LATIN = [[
 |flusslande|rives claires|clarofluvial|claros del ro|sendas do rio|=The Riverglades
 |wald von elwynn|fort delwynn|bosque de elwynn|floresta de elwynn|=Elwynn Forest
 |dunkelkste|sombrivage|costa oscura|costa negra|=Darkshore
-|insel zephras|de zphras|isla de zephras|isla zephras|ilha de zefras|=Zephras Isle
+|insel zephras|de zphras|le de zphras|isla de zephras|isla zephras|ilha de zefras|=Zephras Isle
 |ratschet|cabestan|trinquete|vila catraca|=Ratchet
 |wegekreuz|croise|cruce|a encruzilhada|=Crossroads
 |geringontzan|=Gadgetzan
@@ -630,12 +630,20 @@ local LATIN = [[
 ]]
 
 local lowerWords, wordsOf -- (below: this client's own letters kept)
--- wordsOf without the accents players leave out ("Bahía del Botín": "bahia del botin"): the Latin letters of \195.
-local PLAIN_OF = { ["\160"] = "a", ["\161"] = "a", ["\162"] = "a", ["\163"] = "a", ["\164"] = "a", ["\167"] = "c", ["\168"] = "e",
-	["\169"] = "e", ["\170"] = "e", ["\171"] = "e", ["\173"] = "i", ["\174"] = "i", ["\175"] = "i", ["\177"] = "n", ["\179"] = "o",
-	["\180"] = "o", ["\181"] = "o", ["\182"] = "o", ["\186"] = "u", ["\187"] = "u", ["\188"] = "u" }
-local function plain(text) return (wordsOf(text):gsub("\195([\128-\191])", PLAIN_OF)) end
-Mod.plain = plain
+
+-- (3.0.3) Many players type a name without its accents ("bahia del botin"). bare(n), n as wordsOf gives it: the plain letters under the
+-- accents of the game's languages (the Russian yo is ye, the German sharp s is ss). Only what a player types is read so, and only where it
+-- finds nothing as it is written: what a driver or a chat line says is read as before.
+local PLAIN = {}
+do
+	local at = 160
+	for to in ("a a a a a a ae c e e e e i i i i d n o o o o o - o u u u u y th y"):gmatch("%S+") do PLAIN["\195" .. string.char(at)], at = to, at + 1 end
+	PLAIN["\195\159"], PLAIN["\197\146"], PLAIN["\197\147"], PLAIN["\209\145"] = "ss", "oe", "oe", "\208\181" -- (matched, never drawn)
+end
+local function bare(n)
+	if not n:find("[\195\197\209]") then return n end
+	return (n:gsub("[\195\197\209][\128-\191]", PLAIN))
+end
 -- the first word of a translated map name that a player leaves out ("Les Tarides" -> "tarides")
 local ARTICLES = { the = true, der = true, die = true, das = true, le = true, la = true, les = true, el = true,
 	los = true, las = true, o = true, os = true, as = true }
@@ -645,8 +653,9 @@ local function noArticle(n)
 end
 
 -- The names this client itself has for the places, when it plays in another language than English: [name] = the place, and the same
--- as a list { name, place }, each with its accents and without. nil on an English client, and until the game answers. gameName(name): the
--- game's name of a town or dungeon as it writes it: a dungeon's by the number of its inside where it has one alone, else the first area's.
+-- as a list { name, place, bare = its plain letters, where it has others }. nil on an English client, and until the game answers.
+-- gameName(name): the game's name of a town or dungeon as it writes it: a dungeon's by the number of its inside where it has one alone,
+-- else the first area's.
 local ownNames
 do
 	local names, list, lang, written
@@ -658,11 +667,14 @@ do
 		if type(CM) ~= "table" then return nil end
 		local t, l, areas, insides = {}, {}, {}, {}
 		local function add(text, p)
-			for _, n in ipairs({ wordsOf(text), plain(text) }) do
-				while n and n ~= "" do
-					if not t[n] then t[n] = p l[#l + 1] = { n, p } end
-					n = noArticle(n)
+			local n = wordsOf(text)
+			while n and n ~= "" do
+				if not t[n] then
+					local plain = bare(n)
+					t[n] = p
+					l[#l + 1] = { n, p, bare = plain ~= n and plain or nil }
 				end
+				n = noArticle(n)
 			end
 		end
 		for name, ids in AREAS:gmatch("([^;%d\n]+) ([%d ]+)") do
@@ -718,7 +730,7 @@ local function otherWords(text)
 	if own ~= keptOwn then kept, keptN, keptOwn = {}, 0, own end
 	local k = kept[text]
 	if k and k.name ~= nil then return k.name or nil end
-	local p = own and (own[wordsOf(text)] or own[plain(text)])
+	local p = own and own[wordsOf(text)]
 	if not p then
 		local n = W.NormPlace(W.CleanDest(text))
 		p = latin(n)
@@ -735,6 +747,28 @@ local function exact(text)
 	return english(W.NormPlace(text)) or otherWords(text)
 end
 W.ExactPlace = exact
+
+-- (3.0.3) The place a typed text is, whole, but for its accents: asked last. In LATIN each such letter is simply missing ("baha del botn"),
+-- so there any letter that can have one may be missing.
+local ACCENTED = "[aeiouycns]"
+local function bareWhole(text)
+	local _, mine = ownNames()
+	local k = kept[text]
+	if k and k.bare ~= nil then return k.bare or nil end
+	local n = bare(wordsOf(text))
+	if n == "" then return nil end
+	local p = english(W.NormPlace(n))
+	for i = 1, not p and mine and #mine or 0 do
+		if (mine[i].bare or mine[i][1]) == n then p = mine[i][2] break end
+	end
+	n = W.NormPlace(n)
+	while not p and n and #n >= 5 do
+		local at = LATIN:find("|" .. n:gsub(ACCENTED, "%0?") .. "|")
+		p = at and byName[W.NormPlace(LATIN:match("=([^\n]+)", at))] or nil
+		n = noArticle(n)
+	end
+	return keep("bare", text, p)
+end
 
 -- (3.0.0) The one known place a text names: exactly, or among other words ("Stratholme - Main Gate", "Strat UD", "Loch
 -- Modan-Thelsamar", a zone said in two languages at once and cut at 32 bytes). A place goes before the zone it is in. nil: it names
@@ -830,16 +864,15 @@ function W.FindPlace(text)
 	local hit = typedWhole(text)
 	if hit then return hit end
 	local n = W.NormPlace(text)
-	if #n < 3 then return nil end
-	for _, p in ipairs(W.PLACES) do
+	for _, p in ipairs(#n >= 3 and W.PLACES or {}) do
 		if W.NormPlace(p.name):sub(1, #n) == n then return p end
 	end
-	for _, p in ipairs(W.PLACES) do
+	for _, p in ipairs(#n >= 3 and W.PLACES or {}) do
 		for _, alias in ipairs(p.names) do
 			if alias:sub(1, #n) == n then return p end
 		end
 	end
-	return nil
+	return bareWhole(text)
 end
 
 -- Places for a search box: the exact match first, then names that start with the text,
@@ -848,9 +881,9 @@ end
 function W.SearchPlaces(text, max, side)
 	max = num(max) or 8
 	local out, seen = {}, {}
-	local n, own = W.NormPlace(text), plain(text)
+	local n, own = W.NormPlace(text), wordsOf(text)
 	if own == "" then return out end
-	local whole = typedWhole(text)
+	local whole = typedWhole(text) or bareWhole(text)
 	local theirs = whole and not W.PlaceUsable(whole, side) -- (2.9.9: "Stormwind" typed by a Horde character is not the Stockade)
 	local function add(p)
 		if p and not seen[p] and #out < max and W.PlaceUsable(p, side) and not (theirs and p.r) then
@@ -876,6 +909,14 @@ function W.SearchPlaces(text, max, side)
 					break
 				end
 			end
+		end
+	end
+	-- (3.0.3) after all of those: the same without the accents
+	own = bare(own)
+	for pass = 1, 2 do
+		for i = 1, mine and #mine or 0 do
+			local at = (mine[i].bare or mine[i][1]):find(own, 1, true)
+			if (pass == 1 and at == 1) or (pass == 2 and at) then add(mine[i][2]) end
 		end
 	end
 	return out
@@ -1047,9 +1088,14 @@ local function placeNames()
 	local function add(text, p)
 		local n = wordsOf(text)
 		if n == "" then return end
-		list[#list + 1] = { n, p }
+		local function put(name)
+			local plain = bare(name)
+			list[#list + 1] = { name, p, bare = plain ~= name and plain or nil }
+			list.bare = list.bare or plain ~= name
+		end
+		put(n)
 		local first, rest = n:match("^(%S+) (.+)$")
-		if first and ARTICLES[first] then list[#list + 1] = { rest, p } end
+		if first and ARTICLES[first] then put(rest) end
 	end
 	for _, p in ipairs(W.PLACES) do add(p.name, p) end
 	for _, p in ipairs(W.PLACES) do
@@ -1090,9 +1136,9 @@ local function addOnce(out, p)
 end
 
 -- Whether a run of words is, whole, a name of a place that is not for this character (the other faction's own town).
-local function namesOtherSide(run, list)
+local function namesOtherSide(run, list, plain)
 	for _, e in ipairs(list) do
-		if e[1] == run and not W.PlaceForMe(e[2]) then return true end
+		if (plain and e.bare or e[1]) == run and not W.PlaceForMe(e[2]) then return true end
 	end
 	return false
 end
@@ -1104,11 +1150,11 @@ local function newName(e) return e.nick or e[2].r ~= nil or e[2].kind == "zone" 
 -- The places a run of words names: by a whole name, else by its first letters (three; two in Chinese or Korean).
 -- (2.9.9) First letters an older name begins with stay that place's: "storm" is Stormwind, never a choice between it and the
 -- Stockade. A new name needs four letters ("she", "red" and "wet" are words), and "city" is not Dalaran. The whole name of the
--- other faction's city is no first letters of anything.
-local function namedBy(run, list, out)
+-- other faction's city is no first letters of anything. (3.0.3) plain: run has its plain letters (bare), and the names are read so too.
+local function namedBy(run, list, out, plain)
 	local found = false
 	for _, e in ipairs(list) do
-		if e[1] == run and W.PlaceForMe(e[2]) then
+		if (plain and e.bare or e[1]) == run and W.PlaceForMe(e[2]) then
 			addOnce(out, e[2])
 			found = true
 		end
@@ -1116,13 +1162,13 @@ local function namedBy(run, list, out)
 	out.whole = out.whole or found
 	if found or run == "the" then return end
 	local wide = run:byte(1) >= 227
-	if chars(run) < (wide and 2 or 3) or namesOtherSide(run, list) then return end
+	if chars(run) < (wide and 2 or 3) or namesOtherSide(run, list, plain) then return end
 	local older = run == "city" or not wide and chars(run) < 4
 	for _, e in ipairs(list) do
-		if not newName(e) and e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) then older = true break end
+		if not newName(e) and (plain and e.bare or e[1]):sub(1, #run) == run and W.PlaceForMe(e[2]) then older = true break end
 	end
 	for _, e in ipairs(list) do
-		if e[1]:sub(1, #run) == run and W.PlaceForMe(e[2]) and not (older and newName(e)) then addOnce(out, e[2]) end
+		if (plain and e.bare or e[1]):sub(1, #run) == run and W.PlaceForMe(e[2]) and not (older and newName(e)) then addOnce(out, e[2]) end
 	end
 end
 
@@ -1150,25 +1196,36 @@ end
 -- well (none: nothing fits; choices.whole: the words are a whole name of each, as "dm" is), and always, third, the line without its
 -- lead-in words ("take me to").
 -- whole: match the whole line only (the search box, where a driver's name may be typed).
-local function fromWords(text, whole)
+function W.PlaceFromWords(text, whole)
 	local words = {}
-	for w in text:gmatch("%S+") do words[#words + 1] = w end
+	for w in wordsOf(text):gmatch("%S+") do words[#words + 1] = w end
 	while not whole and words[1] and LEAD_INS[words[1]] do table.remove(words, 1) end
 	local line, n = table.concat(words, " "), #words
 	if n == 0 then return nil, {}, line end
 	local list = placeNames()
 	local shortest = whole and n or 1
+	local function chosen(out)
+		if #out == 1 then return out[1], out, line end
+		if #out == 2 and out.whole and (num(call(UnitLevel, "player")) or 60) < 45 then out[1], out[2] = out[2], out[1] end -- (the one of their level first)
+		return nil, out, line
+	end
 	-- the whole line first, then every run of words, longest first
 	for size = n, shortest, -1 do
 		local out = {}
 		for i = 1, n - size + 1 do namedBy(table.concat(words, " ", i, i + size - 1), list, out) end
-		if #out == 1 then return out[1], out, line end
-		if #out == 2 and out.whole and (num(call(UnitLevel, "player")) or 60) < 45 then out[1], out[2] = out[2], out[1] end -- (the one of their level first)
-		if #out > 1 then return nil, out, line end
+		if #out > 0 then return chosen(out) end
 		-- (2.7.0) the whole line is exactly the other faction's own town: nothing fits, never a zone that shares a word
 		if size == n and namesOtherSide(line, list) then return nil, {}, line end
 		if size == n then -- (3.0.0)
 			local p = typedWhole(line)
+			if p and W.PlaceForMe(p) then return p, { p }, line end
+		end
+		-- (3.0.3) the same without the accents, where there are any
+		for i = 1, (list.bare or bare(line) ~= line) and n - size + 1 or 0 do namedBy(bare(table.concat(words, " ", i, i + size - 1)), list, out, true) end
+		if #out > 0 then return chosen(out) end
+		if size == n then
+			if namesOtherSide(bare(line), list, true) then return nil, {}, line end
+			local p = bareWhole(line)
 			if p and W.PlaceForMe(p) then return p, { p }, line end
 		end
 	end
@@ -1180,13 +1237,6 @@ local function fromWords(text, whole)
 		if #out > 1 then return nil, out, line end
 	end
 	return nil, {}, line
-end
-function W.PlaceFromWords(text, whole)
-	local typed, bare = wordsOf(text), plain(text)
-	local place, choices, line = fromWords(typed, whole)
-	-- only some of the accents typed ("Bahia del Botín"): the names without any
-	if not place and #choices == 0 and bare ~= typed then place, choices = fromWords(bare, whole) end
-	return place, choices, line
 end
 
 ---------------------------------------------------------------------------

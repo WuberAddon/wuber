@@ -226,7 +226,7 @@ test("d3 a: every character that isn't plain ASCII in Wuber's code is in all thr
 		-- Drive/Careful.lua looks for in a rider's whisper)
 		rel = rel:gsub("\\", "/")
 		ok(rel == "Net/Outreach.lua" or rel == "UI/Coach.lua" or rel == "Drive/Chat.lua"
-			or rel == "Drive/Careful.lua" or rel == "UI/Rider/Pay.lua",
+			or rel == "Drive/Careful.lua" or rel == "UI/Rider/Pay.lua" or rel == "Core/Places.lua", -- (3.0.3: the letters with an accent)
 			"the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua, the full stops of UI/Coach.lua, the old words of Drive/Chat.lua and the whispered ones of Drive/Careful.lua and the marks a Chinese line breaks after in UI/Rider/Pay.lua, found in " .. rel)
 
 	end

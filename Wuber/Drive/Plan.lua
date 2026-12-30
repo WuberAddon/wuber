@@ -1,6 +1,6 @@
 -- Module: Drive.Plan
 -- Purpose: What the big button's next click does: DR.Plan and its steps.
--- API: DR.Plan, DR.OnlyClicks (3.0.0: this window clicks portals for its captain and does nothing else), DR.PortalWhyLine, DR.WHY_IDS (the words for DR.PortalWhy, Drive.Cast)
+-- API: DR.Plan, DR.ClosedClick, DR.CLOSED_REST (3.0.3), DR.OnlyClicks (3.0.0: this window clicks portals for its captain and does nothing else), DR.PortalWhyLine, DR.WHY_IDS (the words for DR.PortalWhy, Drive.Cast)
 -- Internals: hook
 -- Uses: Drive.Cast
 -- Later: Drive.AutoLines (DR.LineTakes at run time: a greeting that goes by itself is not offered by the click)
@@ -69,9 +69,9 @@ end
 -- (3.0.0) The card itself opens or resumes (plan.turnOn: "open" or "resume"; Drive.Button, a mouse click only). There is no secure
 -- action in such a plan, so the click that opens casts, invites and whispers nothing. words: the ones that ask for that click.
 -- Not in the first moments after a rider's trade window has closed: the second click of a double click on the trade lands here.
-local function turnsOn(plan, what, words)
+local function turnsOn(plan, what, words, resting)
 	local t = DR.lastTrade
-	local rest = t and t.rider and now() - (t.closedAt or -100) < DR.TRADE_REST
+	local rest = resting or t and t.rider and now() - (t.closedAt or -100) < DR.TRADE_REST
 	plan.sub = words and (rest and "" or words) or plan.sub
 	if call("Role") == "driver" and not rest then plan.turnOn = what end
 end
@@ -104,28 +104,109 @@ local function addStep(plan, c, was)
 	end }
 end
 
+-- (3.0.3) Closed, and the riders who are there still get their ride (Stop's own words): plan.rest. The button then does for them what it does
+-- while open, and nothing for anybody new. A row it is about: in the group; paid and kept by the Stop (c.stayed) and still outside; or paid
+-- and out of the group a moment ago, with the thank-you still to come (as long as an open driver keeps that row: DR.QueueTick).
+local function restRow(c)
+	if type(c) ~= "table" or c.state == "lead" then return false end
+	return units()[c.key] ~= nil or c.stayed == true and (c.state == "queued" or c.state == "invited")
+		or c.gone == true and c.state == "paid" and not c.thanked and now() - (c.at or 0) <= 120
+end
+local function restHere()
+	for _, c in pairs(DR.customers or {}) do if restRow(c) then return true end end
+	return false
+end
+-- Those of them who are not served yet. Not one in the group whom no summon of mine is for as things are: here already, wants another
+-- place, called it off, or offline for longer than an open driver waits. (Dead, or offline a moment: they are waited for.)
+local function restLeft(plan)
+	local out = {}
+	for _, c in ipairs(sorted()) do
+		local u, s = units()[c.key], c.state
+		local left = restRow(c) and s ~= "paid" and s ~= "done"
+		if left and s == "arrived" then left = not c.walked and due(c) > 0
+		elseif left and s == "joined" then
+			left = not (plan.station and c.station and c.station ~= plan.station) and c.cancelled ~= "app" and not call("HereFor", c, u)
+				and call("PlaceStale", c) ~= true and not call("WantsElsewhere", c)
+				and not (c.offlineAt and call("Online", u) == false and now() - c.offlineAt >= (DR.OFFLINE_GRACE or 60))
+		end
+		if left then out[#out + 1] = c end
+	end
+	return out
+end
+
+-- Why Open (raid: Start) would be refused now, in the words of its grey button; nil: it would open.
+local function refusedWhy(raid)
+	local words = W.Driver and W.Driver.OPEN_WHY or {}
+	if raid then
+		if call("IsCaptain") == false then return words.member end
+		local can, why = call("CanRunRaid")
+		return can == false and (why or W.L["You need lead or assist"]) or nil
+	end
+	-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
+	if call("IsCaptain") ~= false and call("CrewStops") == true then return DR.CREW_LINE end
+	return not W.IsWarlock() and #(call("Summoners") or {}) == 0 and words.summoner or nil
+end
+
+-- (3.0.3) Closed, and the button has just served the last rider: whoever clicks on through a ride must not open with the click after it. For
+-- CLOSED_REST s, counted anew from every click on it, "Closed" offers nothing; the Open buttons work at once. serving: the plan before this
+-- one had somebody to serve (kept through a fight, in which the button is empty: the rest begins after it).
+DR.CLOSED_REST = 3
+local serving, restTill
+local function restAnew()
+	restTill = now() + DR.CLOSED_REST
+	W.After(DR.CLOSED_REST + 0.05, function() if restTill and now() >= restTill then restTill = nil call("Changed") end end)
+end
+local function restsNow()
+	if serving and W.InCombat() then return true end
+	if serving then
+		serving = nil
+		restAnew()
+	end
+	return restTill ~= nil and now() < restTill
+end
+function DR.ClosedClick() -- (Drive.Button: a click on the big button, before its plan is made afresh)
+	if restTill and now() < restTill then restAnew() end
+end
+
+-- "Closed": the click opens (raid: starts), when Open would not be refused.
+local function closedPlan(plan, raid)
+	plan.nobody = true
+	plan.color, plan.title = "off", raid and W.L["Raid summons stopped"] or W.L["Closed"]
+	plan.sub = refusedWhy(raid)
+	turnsOn(plan, "open", not plan.sub and (raid and W.L["Click here to start raid summons"] or W.L["Click here to start taking riders"]) or nil, not raid and restsNow())
+	if DR.OnlyClicks() then plan.title, plan.sub = W.L["Wait here"], W.L["your driver is closed right now"] end
+	local _, driver = DR.WantedBy()
+	if driver then -- (their Yes stands right under it, UI.Driver.Mini: nothing here opens anything)
+		plan.title, plan.sub, plan.turnOn = W.Lf("%s's crew", W.ShowName(driver, "driver", "full")), W.L["click the portal when it opens"], nil
+		plan.titleSize = "heading"
+	end
+	return plan
+end
+
 local function idlePlan(plan, was)
 	local clicks = DR.OnlyClicks()
+	local rest = plan.rest and restLeft(plan) or nil -- (closed: only they count here, and with none left it says so)
+	if rest and not rest[1] then return closedPlan(plan) end
 	plan.why = "waiting-for-riders" -- (for the log: why there is nothing to click)
 	if clicks and not (W.Advanced and W.Advanced()) then return waitHere(plan) end
 	local waiting, arrived, invited, queued, joined
 	local owing = 0
-	for _, c in ipairs(sorted()) do
+	for _, c in ipairs(rest or sorted()) do
 		if c.state == "joined" and units()[c.key] and not (plan.station and c.station and c.station ~= plan.station) then joined = joined or c end
-		if c.state == "waiting" then waiting = waiting or c
+		if c.state == "waiting" or rest and c.state == "summoning" then waiting = waiting or c
 		elseif c.state == "arrived" and not c.walked and due(c) > 0 then arrived, owing = arrived or c, owing + 1
 		elseif c.state == "invited" then invited = invited or c
 		elseif c.state == "queued" then queued = queued or c end
 	end
-	local paused = call("IsPaused") == true
+	local paused = not rest and call("IsPaused") == true
 	local autoLine = call("AutoPauseLine") -- (driver auto pause) "Paused: away" and the like, or nil
 	-- (2.4.8) paused for the crew: what to do instead of "until you are back"
 	local crewLine = autoLine and call("AutoPauseReason") == "crew" and (call("CrewWaitLine") or DR.CREW_LINE) or nil
 	if autoLine and call("AutoPauseReason") == "shards" and call("IsWarlock") then crewLine = W.L["Drain Soul a mob as it dies to make more."] end
 	-- (2.4) a rider DR.NextSummon passed over because the game says they have a summon waiting already (DR.SummonHeld)
 	local held = call("SummonHeld", plan.station)
-	local closed = not joined and call("LeadClosed") or nil -- (2.9.6) the Warlock who leads is closed: no rider comes
-	local friend = not (closed or clicks or autoLine or paused) and isLeader() and call("FriendAway") or nil
+	local closed = not rest and not joined and call("LeadClosed") or nil -- (2.9.6) the Warlock who leads is closed: no rider comes
+	local friend = not (rest or closed or clicks or autoLine or paused) and isLeader() and call("FriendAway") or nil
 	if waiting then
 		plan.color = "wait"
 		plan.title = W.Lf("Summon sent to %s", short(waiting.name))
@@ -171,7 +252,9 @@ local function idlePlan(plan, was)
 		-- (3.0.0) the pump's own reason: while the game refuses addon invites, or they asked for another place, there is no room to wait for
 		local why = byHand and "invites-only-by-my-click" or isLeader() and call("WhyNoInvite") or "group-leader-has-to-invite"
 		plan.why, plan.whom = why, queued.key
-		plan.sub = (byHand and W.L["click a name in the list to invite"])
+		local off = rest and call("AutoPauseReason") -- (closed: no pause of its own is said, and it still holds their invite)
+		plan.sub = off and (off == "crew" and DR.CREW_LINE or W.L["nobody new is invited until you are back"])
+			or (byHand and W.L["click a name in the list to invite"])
 			or not isLeader() and W.L["the group leader invites"]
 			or why == "switched-off-after-a-refusal" and W.L["the game refuses addon invites"] .. " · " .. W.L["you invite riders yourself"]
 			or askedElsewhere(queued) or why == "my-invites-for-this-minute-are-used" and W.L["any moment now"]
@@ -820,19 +903,6 @@ local function title(plan, was)
 	end
 end
 
--- Why Open (raid: Start) would be refused now, in the words of its grey button; nil: it would open.
-local function refusedWhy(raid)
-	local words = W.Driver and W.Driver.OPEN_WHY or {}
-	if raid then
-		if call("IsCaptain") == false then return words.member end
-		local can, why = call("CanRunRaid")
-		return can == false and (why or W.L["You need lead or assist"]) or nil
-	end
-	-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
-	if call("IsCaptain") ~= false and call("CrewStops") == true then return DR.CREW_LINE end
-	return not W.IsWarlock() and #(call("Summoners") or {}) == 0 and words.summoner or nil
-end
-
 -- { type, macrotext | clickbutton, marks, box, title, sub, color, say, here, below, turnOn }
 -- (here, round 9: the words under the title while the button sits in Wuber's Drive tab, when they
 -- differ from sub, which is for the button floating on screen; below: floating with its
@@ -848,7 +918,10 @@ local function build(yields, restFirst)
 		return plan
 	end
 	local raid = mode() == "raid"
-	if not call("IsOpen") then
+	local shut = not call("IsOpen")
+	if not shut or raid then serving, restTill = nil, nil end
+	plan.rest = shut and not raid and restHere() or nil
+	if shut and not plan.rest then
 		-- (3.0.0) closed with a rider's trade open: the trade, as while open, and nothing that opens
 		if not raid then
 			if tradeStep(plan, false) then return plan end
@@ -857,16 +930,7 @@ local function build(yields, restFirst)
 				return plan
 			end
 		end
-		plan.color, plan.title = "off", raid and W.L["Raid summons stopped"] or W.L["Closed"]
-		plan.sub = refusedWhy(raid)
-		turnsOn(plan, "open", not plan.sub and (raid and W.L["Click here to start raid summons"] or W.L["Click here to start taking riders"]) or nil)
-		if DR.OnlyClicks() then plan.title, plan.sub = W.L["Wait here"], W.L["your driver is closed right now"] end
-		local _, driver = DR.WantedBy()
-		if driver then -- (their Yes stands right under it, UI.Driver.Mini: nothing here opens anything)
-			plan.title, plan.sub, plan.turnOn = W.Lf("%s's crew", W.ShowName(driver, "driver", "full")), W.L["click the portal when it opens"], nil
-			plan.titleSize = "heading"
-		end
-		return plan
+		return closedPlan(plan, raid)
 	end
 
 	-- 1. a rider's trade is open: with the right amount in it the click accepts it and does
@@ -939,6 +1003,12 @@ local function build(yields, restFirst)
 
 	local thanking, asked = {}, nil
 	local pending = DR.Pending and DR.Pending() or {}
+	if plan.rest then -- (closed: no word to anybody else, as who asked for a price, was refused or has left)
+		for i = #pending, 1, -1 do
+			local c = pending[i].c
+			if DR.customers[c.key or ""] ~= c or not restRow(c) then table.remove(pending, i) end
+		end
+	end
 	local function tell(c, kind)
 		if not add({ whisper(c, kind) }) then plan.left = true return end
 		marks[#marks + 1] = { kind = kind, c = c }
@@ -988,7 +1058,7 @@ local function build(yields, restFirst)
 
 	-- 3. riders who are done leave the group: at once (2.6.1 loop) or only when full and another rider is waiting
 	-- (seat: somebody waits for a seat and there is none)
-	local seat = (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call("NextWaiting")
+	local seat = (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call(plan.rest and "StayedNext" or "NextWaiting")
 	if opts().kickNow == true then
 		local t = now()
 		if opts().kickAfter ~= false and W.InGroup() and isLeader() then
@@ -1048,7 +1118,7 @@ local function build(yields, restFirst)
 	callStep(plan, add, whisper, chat)
 
 	-- 3b. (run 1 item 6) a rider taken off the list who is still in the group: offered at once, never automatic
-	if opts().kickAfter ~= false and W.InGroup() and isLeader() and #lines == 0 and not plan.box then
+	if not plan.rest and opts().kickAfter ~= false and W.InGroup() and isLeader() and #lines == 0 and not plan.box then
 		local s = DR.StrayIgnored(true)
 		if s and add({ "/uninvite " .. s.name }) then
 			marks[#marks + 1] = { kind = "kick", c = s }
@@ -1071,6 +1141,7 @@ end
 
 function DR.Plan()
 	local plan, trade = build(false)
+	if plan.rest and not plan.nobody then serving = true end
 	if plan.left and plan.summon and not goesNow(plan) then plan = build(false, true) DR.turnLine = nil return plan end
 	if trade and tradeYields() then
 		local first = build(true)

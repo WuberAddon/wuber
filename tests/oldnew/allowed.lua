@@ -248,4 +248,19 @@ for _, side in ipairs({ "old", "new" }) do
 	allowed[#allowed + 1] = { script = "the driver's window open on Drive, with room to unfold: Open and the ride by the docked button, then a ride from another tab",
 		side = side, road = "Wuber TestCharacter, addon messages", words = "^.*| L~1~bKTQqk$", why = "the same word a moment sooner" }
 end
+-- (3.0.3) A driver who takes nobody for now, or does again, says so by whisper too: once to the riders who asked them by whisper, and behind
+-- the "closed" a request gets (tests/net/paused_303_test.lua). It is the D that the channel hears anyway; nothing else in these scripts changes.
+local GOES_ON = "a driver opens, changes the price, moves, pauses, goes on, closes, opens again, logs out"
+for _, l in ipairs({
+	{ "one driver says no: closed, blocked, paused", "Anita Lift", "Wuber TestCharacter", "~paused~.*" },
+	{ GOES_ON, "Anita Lift", "Wuber TestCharacter", "~paused~.*" },
+	{ GOES_ON, "Anita Lift", "Wuber TestCharacter", "Ratchet~[^|]*~open~.*~14519%d+~1" }, -- (the end of the pause: not the D's before it)
+	{ "rings: eight drivers at three places and two riders find each other; one driver logs off, one crashes", "Cy Lock", "Dan Miller", "~paused~.*" },
+	{ "rings: eight drivers at three places and two riders find each other; one driver logs off, one crashes", "Cy Lock", "Wuber TestCharacter", "~paused~.*" },
+}) do
+	allowed[#allowed + 1] = { script = l[1], side = "new", road = l[2] .. ", addon messages", words = "^.*WHISPER | to " .. l[3] .. " |.*| D~1~[^|]*" .. l[4] .. "$",
+		why = "a rider who asked by whisper hears of the driver's pause, and of its end, by whisper" }
+end
+allowed[#allowed + 1] = { script = GOES_ON, side = "new", road = "Anita Lift, addon messages", words = "^(.*WHISPER | .*| D~1~Crossroads~[^|]*~)1451924(~1)$",
+	to = "%11451923%2", why = "the word of the pause's end took an order number, so the next D of that second has the one after it" }
 return allowed

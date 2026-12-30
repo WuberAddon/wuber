@@ -834,6 +834,19 @@ local function over(t, plate) return (t:GetBottom() or -999) - plate:GetTop() en
 
 -- the middle of a texture or frame, up and across
 local function mid(t) return ((t:GetTop() or 0) + (t:GetBottom() or 0)) / 2, ((t:GetLeft() or 0) + (t:GetRight() or 0)) / 2 end
+-- (3.0.1) a sheet with a box draws only the lit part of its cell (GL.SHEETS): where the WHOLE painted cell stands on the screen, worked
+-- back from the part that is drawn, so the pack's places and sizes are asked of the picture itself: middle up, middle across, width, height
+local function cell(t)
+	local y, x = mid(t)
+	local wd, hh = t:GetWidth(), t:GetHeight()
+	local sh = t.sheet
+	local b = sh and sh.box
+	if not b then return y, x, wd, hh end
+	local px, py = wd / (b[2] - b[1]), hh / (b[4] - b[3]) -- the size of one of the sheet's pixels
+	local left, top = (x - wd / 2) - b[1] * px, (y + hh / 2) + b[3] * py
+	wd, hh = sh.cw * px, sh.ch * py
+	return top - hh / 2, left + wd / 2, wd, hh
+end
 -- (v4) the body parts and where Google's pack puts them (GL.PLACE: over the feet, against the character's height)
 local BODY = { "beam", "aura", "embers", "snova", "vortex", "flares" }
 
@@ -891,14 +904,14 @@ test("glow up: readable: the stars never leave the holder, the halo never reache
 		local k = GL.SCALE[me.tier] or 1
 		ok(t and t:IsShown(), "self tier " .. me.tier .. " shows " .. name)
 		local body = mid(me) + me.bodyY
-		local y, x = mid(t)
+		local y, x, cw, ch = cell(t)
 		local hh = pl.h and pl.h * H or pl.s * H
 		local wd = pl.w and pl.w * H or (pl.tall and hh / 2 or hh)
 		hh, wd = math.floor(hh * k + 0.5), math.floor(wd * k + 0.5)
 		local want = body - H / 2 + (pl.ring and pl.ring * hh or pl.up * H * (pl.feet and k or 1))
 		ok(math.abs(y - want) < 1e-6, "self " .. name .. " sits where the pack says over the feet: " .. y .. " vs " .. want)
 		ok(math.abs(x - select(2, mid(me))) < 1e-6, "self " .. name .. " is centred")
-		ok(math.abs(t:GetHeight() - hh) < 1e-6 and math.abs(t:GetWidth() - wd) < 1e-6, "self " .. name .. " size " .. wd .. "x" .. hh)
+		ok(math.abs(ch - hh) < 1e-6 and math.abs(cw - wd) < 1e-6, "self " .. name .. " size " .. wd .. "x" .. hh)
 	end
 	W.Fire("DRIVE_GLOW", 3, 2, "tip")
 	local me = P.GlowSelf()
@@ -1242,7 +1255,7 @@ test("glow up: self BLAZING and SUPERNOVA bigger round the body; moving stars ne
 			ok(h.snova:GetWidth() >= 262, "self SUPERNOVA at least 262 wide: " .. h.snova:GetWidth())
 			ok(h.vortex:GetBottom() < feet and h.vortex:GetTop() > feet, "self SUPERNOVA: the vortex round the feet")
 			local chest = feet + GL.CHAR_H * GL.PLACE.snova.up
-			ok(math.abs(select(1, mid(h.snova)) - chest) < 1, "self SUPERNOVA: its sheet on the chest")
+			ok(math.abs(select(1, cell(h.snova)) - chest) < 1, "self SUPERNOVA: its sheet on the chest")
 		end
 	end
 	ok(wide[3] >= wide[2] * 1.3, "self BLAZING clearly bigger than GLOWING")
@@ -1345,7 +1358,8 @@ test("glow up: the floor parts' rings are ON the feet (the beam's foot ring, BLA
 		for _, name in ipairs({ "beam", "aura", "vortex" }) do
 			local t = h[name]
 			if t and t:IsShown() then
-				local ringY = mid(t) - GL.PLACE[name].ring * t:GetHeight()
+				local cy, _, _, ch = cell(t)
+				local ringY = cy - GL.PLACE[name].ring * ch
 				ok(math.abs(ringY - feet) < 1, "self tier " .. h.tier .. ": the " .. name .. "'s ring centre " .. ringY .. " is on the feet " .. feet)
 				ok(t:GetBottom() < feet and t:GetTop() > feet + GL.CHAR_H / 2, "self tier " .. h.tier .. ": the " .. name .. " is round the feet and up the body")
 			end
@@ -1354,7 +1368,8 @@ test("glow up: the floor parts' rings are ON the feet (the beam's foot ring, BLA
 			h.burstAt = nil
 			GL.burst(h, false)
 			w:advance(0.1)
-			local sy = mid(h.shockTex) - (srow - 0.5) * h.shockTex:GetHeight()
+			local cy, _, _, ch = cell(h.shockTex)
+			local sy = cy - (srow - 0.5) * ch
 			ok(math.abs(sy - feet) < 3, "self tier " .. h.tier .. ": the shockwave's ring on the feet (" .. sy .. " / " .. feet .. ")")
 		end
 		w:advance(1.5)

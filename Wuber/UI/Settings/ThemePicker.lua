@@ -1383,7 +1383,7 @@ local function windowRows()
 		{ id = "showEnglish", kind = "switch", title = W.L["Show Wuber in English"], sub = W.L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."],
 			on = Mod.Value("showEnglish"), hidden = not (type(W.Locale.Offered) == "function" and W.Locale.Offered()) }, -- (2.5.0) only on a client whose language Wuber has
 		{ id = "realmTypeBtn", kind = "button", title = W.L["Server type"], sub = realmWords(), label = realm() == nil and W.L["Choose"] or W.L["Change"], act = "openRealm", hidden = not realmFree(),
-			tip = W.L["The game no longer names your realm. Choose the server type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] },
+			tip = W.L["The game no longer names your realm. Choose the server type your character plays on, so Wuber shows drivers from your own world."] },
 	}
 	for _, r in ipairs(RowsMod.FeatureItems("window")) do more[#more + 1] = r end
 	return { groups = RowsMod.ForAdvanced({

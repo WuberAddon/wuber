@@ -748,7 +748,8 @@ local function rideGone(key, r, reason)
 	NET.rides[key] = nil
 	if r.over or (r.stage or 0) >= STAGE_RANK.summoning then return end
 	if NET.cancelled[key] and now() - NET.cancelled[key] <= CANCEL_HOLD then return end
-	W.DeclineRequest(r.id, reason or "busy", r.buyer)
+	-- (3.0.3) closed, and they have my invite: no late answer to a request, their ride is over
+	W.DeclineRequest(r.id, reason or "busy", r.buyer, (r.stage or 0) >= STAGE_RANK.invited)
 end
 
 local function stateChanged(c, was)
@@ -985,7 +986,7 @@ local function onRequest(ride)
 	-- while I am closed or can invite nobody
 	local mate = served and not served.gifted and call("GuildHouseBooked", served) ~= true and (call("Rank", served.state) or 0) >= (call("Rank", "invited") or 3) and served.state ~= "paid" and served.state ~= "done"
 		and call("GuildHouseFree", buyer) == true
-	if stopped and served and not mate and served.state ~= "lead" and served.state ~= "queued" and served.state ~= "done" then
+	if stopped and served and not mate and served.state ~= "lead" and (served.state ~= "queued" or served.stayed) and served.state ~= "done" then
 		served.booked = true -- (3.0.0: a guild member whom the game names later rides free all the same)
 		W.Log("ask.kept", "invited-before-i-closed", key)
 		return
@@ -1367,13 +1368,13 @@ end)
 
 -- (2.6.5 review item 2) Closing (Close on the Drive tab): Wuber riders still waiting in the queue are told N closed and
 -- leave the list, as a closed driver invites nobody and would otherwise keep them waiting with the place again every
--- minute. Riders already invited or in the group stay; pausing is not closing.
+-- minute. Riders already invited or in the group stay, unless the driver pressed Stop (DR.StopWaiting, before this); pausing is not closing.
 local function closedQueue()
 	if not NET.attached or call("Selling") ~= false then return end
 	local gone = {}
 	for key, r in pairs(NET.rides) do
 		local c = customerOf(key)
-		if c and c.state == "queued" and (r.stage or 0) < STAGE_RANK.summoning then gone[#gone + 1] = c end
+		if c and c.state == "queued" and not c.stayed and (r.stage or 0) < STAGE_RANK.summoning then gone[#gone + 1] = c end
 	end
 	for _, c in ipairs(gone) do
 		if W.InGroup() and call("IsLeader") then call("Send", "DROP", c.name) end

@@ -1,7 +1,6 @@
--- E3b-11 F016 (carried from the other side of Event 3b): the bug hunt's danger.closed_no_warning promise knows the 2.4
--- question. Closing the shop with riders still listed asks "N riders are still with you. Stop anyway?"; the promise
--- answers Yes (crew.lua closeAnswering), then checks the closed shop. A Close that skips the question while riders are
--- listed is still a fault there (closeAnswering fails it).
+-- E3b-11 F016 (carried from the other side of Event 3b): the bug hunt's danger.closed_no_warning promise closes the shop and
+-- checks the closed shop. From 2.4 to 3.0.2 a question came first with riders listed; since 3.0.3 Stop asks nothing, and a
+-- question is a fault there (crew.lua closeAnswering).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Hunt

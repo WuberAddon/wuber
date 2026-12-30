@@ -1134,7 +1134,19 @@ local function redrawSoon()
 end
 M.RedrawSoon = redrawSoon
 
-W.Listen("DRIVERS", redrawSoon)
+-- (3.0.3) the drivers' own pins and prices: twice a second at most
+local PINS_EVERY = 0.5
+local pinsDue = false
+W.Listen("DRIVERS", function()
+	if pinsDue or not MapShown() then return end
+	local wait = PINS_EVERY - ((W.Num(GetTime()) or 0) - redrawAt)
+	if wait <= 0 then return redrawSoon() end
+	pinsDue = true
+	W.After(wait, function()
+		pinsDue = false
+		redrawSoon()
+	end)
+end)
 W.Listen("DRIVE", redrawSoon) -- (the player's own pin)
 W.Listen("RIDE", function() if MapShown() then M.Refresh() end end)
 W.Listen("SETTINGS", function() if MapShown() or used > 0 then M.Refresh() end end)

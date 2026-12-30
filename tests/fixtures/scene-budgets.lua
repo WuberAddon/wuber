@@ -18,8 +18,10 @@
 --   3.0.0: 3034 -> 3107 KB (limit 3200): the code of the new screens, which every login loads: the driver page's parts 15, the world's marks, the bird and the toasts 15, the flight map 7, the end of a ride 7, the map's pins 6, Eats 6, the map 3, the offer in the air 3, and smaller ones. Pages are still built when they are first opened. Measured 3190 KB locally, 3172 on a rented Linux machine.
 --   3.0.0: 3252 -> 3350 KB (limit 3450): the code of the last screens joined: the ride, request and Eats pages, Messages and the small window (3386 KB with them), then Settings' Driving and look pages, Customers and the sheets. Pages are still built when they are first opened. Measured 3412 KB locally.
 --   3.0.0: 3466 -> 3495 KB (limit 3600): 3575 KB measured. Against the code of the evening before a login holds 249 functions and 50 small tables more: Net/Clickers 51 functions, Eats/Handover 30, UI/Overpay 27, the small window 19, ICanClick 19, Team 15, FindClickers 14 and smaller ones. It makes as many frames as before (46): nothing new is built at login.
+--   3.0.3: 3495 -> 3535 KB (limit 3641): 3601 KB measured on a hosted machine, 1 KB over. What came: code of 3.0.1 to 3.0.3 (regulars, the sound
+--   and Danger switches, the closed and paused notices, the spellings of the places). No list and no screen is built at login for it.
 return {
-	memory = { login_kb = 3495, frozen_at = "3.0.0 (the limit is 3,600 KB: the code of the new screens, of 2.9.6 to 2.9.8 and of Find clickers)" }, -- KB one login holds after a full collect; measured 3575 with the last screens joined, before that 3528 to 3543 with 2.9.6 to 2.9.8 and the further channel names joined: their functions, nothing is built early (3412 with every screen, 3295 before)
+	memory = { login_kb = 3535, frozen_at = "3.0.3 (the limit is 3,641 KB: the code of 3.0.1 to 3.0.3)" }, -- KB one login holds after a full collect; measured 3575 with the last screens joined, before that 3528 to 3543 with 2.9.6 to 2.9.8 and the further channel names joined: their functions, nothing is built early (3412 with every screen, 3295 before)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

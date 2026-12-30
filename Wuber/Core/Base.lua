@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "3.0.2"
+W.VERSION = "3.0.3"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -629,7 +629,7 @@ W.PIONEERS = { riders = {}, drivers = {} }
 W.PIONEER_NO = {}
 
 W.PIONEER_PLACES = 1000
-W.PIONEER_LEFT = 1000 -- (as this version came out: Core/PioneerList.lua says the number)
+W.PIONEER_LEFT = 0 -- (3.0.3) the race for the places is over, no place is given out: no progress line and no claim anywhere
 
 -- (3.0.0) The Pioneer Drivers with their numbers, up to 1,000: W.PIONEER_LIST = { ["EU-PvE"] = "1=rowan vale,2=mira stone," }, written at
 -- a release (tools/pioneer-list.py, Core/PioneerList.lua). One text for each realm type, searched as it is: no table of names is ever

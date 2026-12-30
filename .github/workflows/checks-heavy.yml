@@ -69,7 +69,7 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: The released versions some tests play against (their files alone, no history)
-        run: git fetch -q --no-tags --depth=1 https://github.com/WuberAddon/wuber 'refs/tags/v2.*:refs/tags/v2.*' && git tag | wc -l
+        run: git fetch -q --no-tags --depth=1 https://github.com/WuberAddon/wuber 'refs/tags/v2.*:refs/tags/v2.*' 'refs/tags/v3.*:refs/tags/v3.*' && git tag | wc -l
       - name: Tests, shards ${{ matrix.group }}, +18, +36, +54 of 72, all four at once
         env:
           WUBER_LOGIN_MEM_WARN: ${{ (inputs.event == 'pull_request' && !startsWith(inputs.head_ref, 'release/')) && '1' || '' }}

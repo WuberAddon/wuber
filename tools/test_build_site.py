@@ -590,36 +590,38 @@ class SiteTemplateAndAssets(unittest.TestCase):
             self.assertIn(words, part)
         self.assertIn("privacy/#bug", bs.read(os.path.join(bs.SITE, "pages", "bug.html")))
 
-    def test_pioneer_page_asks_for_the_claim_only_and_says_the_name_is_public(self):
+    def test_pioneer_page_only_says_the_rank_is_gone_and_sends_nothing(self):
+        # wuber.io/pioneer is written in older versions of the addon, so the page stays
         page = bs.read(os.path.join(bs.SITE, "pages", "pioneer.html"))
-        form = re.search(r'<form\s+id="pio-form"[^>]*>.*?</form>', page, re.S).group(0)
-        self.assertEqual(re.findall(r'<(?:input|select|textarea)\b[^>]*\bid="([^"]+)"', form), ["pio-claim"])
-        self.assertNotRegex(form, r"<(?:input|select)\b|\baction=")
-        self.assertIn('<label for="pio-claim">', form)
-        self.assertRegex(form, r'<button\b[^>]*id="pio-send"[^>]*\bdisabled\b')
-        # said before the button, not after it
-        self.assertLess(form.index("will be on Wuber's public Pioneer list"), form.index('id="pio-send"'))
-        self.assertNotRegex(page, r"(?i)discord|e-mail")
+        self.assertIn('"path":"pioneer/"', page)
+        self.assertIn('"robots":"noindex"', page)
+        self.assertNotRegex(page, r"(?i)<(?:form|input|select|textarea|button|script|iframe)\b|\bon[a-z]+=|\baction=")
+        self.assertNotRegex(page, r"(?i)discord|e-mail|\bclaim|come back|opens soon")
+        for words in ("The Pioneer Driver rank is gone", "press <strong>Done</strong> in Wuber", "summons still count"):
+            self.assertIn(words, page)
+        self.assertEqual(page.count("<p>"), 1)
 
-    def test_pioneer_script_matches_the_service_and_the_addon(self):
-        js = bs.read(os.path.join(bs.SITE, "assets", "pioneer.js"))
-        base = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
-        host = re.search(r'ENDPOINT = "(https://[^/"]+)/v1/pioneer"', js).group(1)
-        self.assertRegex(base, r"connect-src [^;]*" + re.escape(host))
-        self.assertIn("MAX_CLAIM = 1000;", js)  # service: MAX_CLAIM_CHARS
-        self.assertNotRegex(js, r"innerHTML|insertAdjacentHTML|document\.write|localStorage|cookie")
-        self.assertIn("\"You're Pioneer #\" + data.no", js)
-        known = re.search(r"KNOWN = /\^\\s\*(Wuber Pioneer claim )", js).group(1)
-        root = os.path.dirname(bs.SITE)
-        self.assertIn('"' + known + '1"', bs.read(os.path.join(root, "Wuber", "Drive", "Rank.lua")))
-        self.assertIn('Bug.CLAIM_PAGE = "wuber.io/pioneer"', bs.read(os.path.join(root, "Wuber", "UI", "Bug.lua")))
+    def test_nothing_else_on_the_site_names_the_pioneer_rank_or_its_service(self):
+        self.assertFalse(os.path.exists(os.path.join(bs.SITE, "assets", "pioneer.js")))
+        for folder, _, names in os.walk(bs.SITE):
+            for name in names:
+                path = os.path.join(folder, name)
+                if not name.endswith((".html", ".txt", ".json", ".js", ".css")) or name == "pioneer.html":
+                    continue
+                self.assertNotRegex(bs.read(path), r"(?i)pioneer", path)
 
-    def test_privacy_page_says_what_happens_to_a_pioneer_claim(self):
-        page = bs.read(os.path.join(bs.SITE, "pages", "privacy.html"))
-        part = page[page.index('<h2 id="pioneer">'):page.index('<h2 id="website">')]
-        for words in ("name, realm type and Pioneer number are then public", "confirmed summons", "first driving day", "never kept with your claim", "off the list"):
-            self.assertIn(words, part)
-        self.assertIn("privacy/#pioneer", bs.read(os.path.join(bs.SITE, "pages", "pioneer.html")))
+    def test_no_page_tells_a_driver_to_press_last_ride(self):
+        for folder, _, names in os.walk(bs.SITE):
+            for name in names:
+                if name.endswith((".html", ".txt")):
+                    path = os.path.join(folder, name)
+                    self.assertNotRegex(bs.read(path), r"(?i)last[ -]ride", path)
+        page = bs.read(os.path.join(bs.SITE, "pages", "guides", "timed-shifts.html"))
+        self.assertIn('"path":"guides/timed-shifts/"', page)
+        for words in ("closed at that click", "riders who have paid, still get their summon", "tells them that you closed",
+                      "it still summons the riders in your group, one by one",
+                      "Summon the riders who wait first, then press <strong>Stop driving</strong>"):
+            self.assertIn(words, page)
 
     def test_jsonld_escapes_closing_tag_sequence(self):
         cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))

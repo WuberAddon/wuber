@@ -289,10 +289,13 @@ end)
 
 -- guard: infra (the figure above was 2.6 to 6.6 MB for the same code, by the wrappers the shard's earlier tests had left)
 test("speed: (wins 2) the KB a screen allocates is the same under wrappers other tests left on the widget maker", function()
-	local function firstOpen()
+	local function firstOpen(again)
 		local w, c = toMessages(H)
 		local kb = allocKB(function() c.W.Driver.ShowScreen("messages") end)
 		T.clean(w)
+		-- (3.0.3) Nothing is collected while it is measured, so a screen cannot give memory back: a figure below nothing is the harness's list of
+		-- widgets, made smaller by Lua in the middle of it (-3240 KB, once, on a hosted machine). It has its new size now: measured once more.
+		if kb < 0 and not again then return firstOpen(true) end
 		return kb
 	end
 	local plain = firstOpen()

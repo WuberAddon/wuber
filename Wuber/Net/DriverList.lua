@@ -135,7 +135,7 @@ end
 
 -- driver table -> let this player down (W.LetDown), the price "ready" and "best" compare, and the first things
 -- "best" goes by as one number: worked out once for each driver (look, below), not at every comparison of a sort
-local down, cost, lead = {}, {}, {}
+local down, cost, lead, tie = {}, {}, {}, {} -- (tie: W.TieRank)
 local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: the founder's mark does not go before the others' turn
 
 -- (3.0.0) The drivers whose fare is very low now ([key] = true): filled by refreshQuiet below, read here at every comparison.
@@ -162,11 +162,11 @@ end
 -- ride on the house and WUBER HOUR (W.VigStanding, 0 to 4). shown: "list", the order of the driver list on the screen.
 local function look(d, best, shown)
 	if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
-	cost[d] = best and steps(d) or W.OrderPrice(d)
+	cost[d], tie[d] = best and steps(d) or W.OrderPrice(d), W.TieRank(d.key)
 	if best then lead[d] = W.RowStanding(d) * 32 + (quietKeys[d.key] and 16 or 0) + (down[d] and 8 or 0) + W.VigStanding(d, shown) end
 end
 local function lookAt(list, best, shown)
-	down, cost, lead, even = {}, {}, {}, {}
+	for d in pairs(cost) do down[d], cost[d], lead[d], even[d], tie[d] = nil, nil, nil, nil, nil end -- (the tables stay: no garbage)
 	for _, d in ipairs(list) do look(d, best, shown) end
 end
 
@@ -207,7 +207,7 @@ end
 local function tieBefore(a, b)
 	local ca, cb = a.creator == true and not even[a], b.creator == true and not even[b]
 	if ca ~= cb then return ca end
-	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
+	local ta, tb = tie[a], tie[b]
 	if ta ~= tb then return ta < tb end
 	return tostring(a.key) < tostring(b.key)
 end
@@ -354,7 +354,8 @@ end
 -- "price" and "ready" are what the player asked to sort by: a very low fare stands where it belongs.
 -- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
-	local list = W.DriversSorted()
+	local best = order == "best" or order == "offer" or order == "list"
+	local list = W.DriversSorted(best or order == "ready") -- (3.0.3: these are sorted below, by rules that never leave two alike)
 	local fn
 	if type(filter) == "function" then
 		fn = filter
@@ -375,7 +376,6 @@ function DL.Sorted(order, filter)
 		end
 		list = kept
 	end
-	local best = order == "best" or order == "offer" or order == "list"
 	if best then refreshQuiet(true) end
 	if order == "ready" or best then lookAt(list, best, order == "list") end
 	if order == "offer" then shareCloseFares(list) end
@@ -411,10 +411,13 @@ function DL.OpenFor(place, maxCopper, busyToo, houseMax)
 	if not place or place == "" then return {} end
 	local cap = maxCopper ~= nil and num(maxCopper) or nil
 	local inOtherGroup = W.InGroup and W.InGroup()
+	local goes = {} -- [a driver's place] = whether that is the one asked for (many drivers share a place: asked once each)
 	local list = DL.Sorted("offer", function(d)
 		if type(d) ~= "table" or not (d.state == "open" or (busyToo and d.state == "busy")) then return false end
 		if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
-		if not d.dest or not W.GoesTo(d.dest, place) then return false end
+		if not d.dest then return false end
+		if goes[d.dest] == nil then goes[d.dest] = W.GoesTo(d.dest, place) and true or false end
+		if not goes[d.dest] then return false end
 		if d.key == W.myKey then return false end
 		if W.IsHidden and W.IsHidden(d.key) then return false end
 		if inOtherGroup and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end

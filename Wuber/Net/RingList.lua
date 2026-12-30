@@ -72,7 +72,8 @@ local K = {
 	TABLE_ROWS = 12,      -- rows in one table (one packed list; two M for an asker who reads no packed list)
 	TABLE_LONG = "3.0.0", -- (3.0.0) an asker of this version or newer reads one packed list more: with forty drivers three had room for about 32
 	TABLE_Z = 3,          -- packed lists in one table at most (14 Dec: 1 Z lost n=40 rows between 5-min "still here"s; riders read 3)
-	X_KEEP = 300,         -- (2.6.5) a driver's own X is kept this long: a table's older word of her builds no row
+	X_KEEP = 700,         -- (2.6.5) a driver's own X is kept this long: a table's older word of her builds no row (3.0.3: 300 before; who
+	                      -- missed the X tells of her while the row lives, 660 s)
 	CLOSED_TELL = 300,    -- a driver I held first-hand who closed or left is told as gone in my tables this long
 	HINT_GAP = 20,        -- the one name a table question may carry: I ask at most one such name in this many seconds ...
 	HINT_SAME = 300,      -- ... and the same name at most once in this long (fifty riders naming one ghost cost one question)
@@ -1448,9 +1449,12 @@ local function tableRows(p, except, t, max)
 	return rows, deck
 end
 
--- Hook (Net.Inbox, an X): she said she closed (2.6.5).
-function Mod.saidX(key)
-	if type(key) == "string" then S.saidX[key], S.xAt[key] = now(), now() end
+-- Hook (Net.Inbox, an X): she said she closed (2.6.5). answer (3.0.3, Net.Beacons answeredClosed): it was the answer to a request, which a
+-- paused driver gives too: what others heard before counts no more, but my tables do not call her closed for it.
+function Mod.saidX(key, answer)
+	if type(key) ~= "string" then return end
+	if not answer then S.saidX[key] = now() end
+	S.xAt[key] = now()
 end
 
 -- When she last said X to me (kept K.X_KEEP s): a table's word of her older than that builds no row (Net.RingRider).

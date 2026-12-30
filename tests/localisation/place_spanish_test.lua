@@ -3,6 +3,11 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
+-- a name without the accents of Spanish
+local PLAIN = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
+	["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U", ["Ñ"] = "N" }
+local function plain(name, max) return (name:gsub("\195[\128-\191]", PLAIN, max)) end
+
 local function client(locale, saved, o)
 	local w = T.newWorld()
 	w:setLocale(locale)
@@ -62,16 +67,16 @@ end)
 test("spanish places: every name is found with all, some or none of its accents and capitals", function()
 	for _, loc in ipairs({ "esES", "esMX" }) do
 		local W, w = client(loc)
-		local plain, accents = W.Mod("Core.Places").plain, 0
+		local accents = 0
 		for _, p in ipairs(W.PLACES) do
 			local name = W.PlaceLabel(p.name)
 			local bare = plain(name)
 			ok(not bare:find("[\128-\255]"), loc .. ": a letter that is not folded in " .. bare)
-			if bare ~= W.PlaceWords(name) then accents = accents + 1 end
+			if bare ~= name then accents = accents + 1 end
 			-- (some: the first accent gone, the others kept)
-			local some = name:gsub("\195[\128-\191]", function(c) return plain(c) end, 1)
+			local some = plain(name, 1)
 			for _, text in ipairs({ name, bare, bare:upper(), some }) do
-				eq(W.ExactPlace(text), p, loc .. ": looked up, " .. text)
+				eq(W.FindPlace(text), p, loc .. ": looked up, " .. text)
 				if W.PlaceUsable(p) then
 					eq(W.PlaceFromWords(text, true), p, loc .. ": Where to?, " .. text)
 					eq(W.SearchPlaces(text, 3)[1], p, loc .. ": the driver's search, " .. text)

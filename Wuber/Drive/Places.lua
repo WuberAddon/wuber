@@ -517,20 +517,81 @@ end
 -- what it is near (within the typo allowance) is kept: usually nothing. The answer for a word and a name never
 -- changes (it depends only on the two spellings and the allowance the name's length sets). Emptied at 4,000 words, so
 -- it never holds more than a few hundred KB. A name not in the list gets the plain distance, as before.
+-- (3.0.3, the memory and CPU hotfix) The names of the place list are looked up by what a word or a run of words could be, not walked
+-- one by one for every word of every line: NAMES[o] and ENTRY[o] = the name and its place, in the list's own order; NAME_AT[name] = its
+-- first number and SAME[o] = the next one of the same name; RUNS[words in it][letters in it] = the numbers of the names of several
+-- words; SPELT[letters in it] = the names with an allowance by their joined spelling (each once).
 local SINGLES, SINGLES_KEY = {}, nil
+local NAMES, ENTRY, NAME_AT, SAME, RUNS, SPELT, RUN_MAX = {}, {}, {}, {}, {}, {}, 1
 local WORD_NEAR, WORD_NEAR_N, NO_NEAR = {}, 0, {}
+local function push(map, key, v)
+	local list = map[key]
+	if not list then
+		list = {}
+		map[key] = list
+	end
+	list[#list + 1] = v
+end
+-- A name's letters, each once, the rarest in English first. Every one of them that the other text has not costs at least one edit
+-- (added or changed; two swapped bring no new letter), so after limit + 1 of them the pair is too far apart: mostly said after three
+-- looks, before the edit distance is asked at all. seen(text) notes a text's letters: SEEN[letter] == SEEN_NOW.
+local SEEN, SEEN_NOW = {}, 0
+local LETTERS = {} -- [name] = them, one short string (made when first asked for)
+local byte = string.byte
+local function lettersOf(name)
+	local kept = LETTERS[name]
+	if not kept then
+		kept = ("qzxjkvwybfpgcmudlhrsntoiae"):gsub("[^" .. name:gsub("[^a-z]", "") .. "]", "")
+		LETTERS[name] = kept
+	end
+	return kept
+end
+local function seen(text)
+	SEEN_NOW = SEEN_NOW + 1
+	for i = 1, #text do SEEN[byte(text, i)] = SEEN_NOW end
+end
+local function lacks(letters, limit)
+	local out, have, stamp = 0, SEEN, SEEN_NOW
+	local a, b, c = byte(letters, 1, 3) -- (three looks settle nearly every pair)
+	if a and have[a] ~= stamp then out = 1 end
+	if b and have[b] ~= stamp then out = out + 1 end
+	if out > limit then return true end
+	if c and have[c] ~= stamp then
+		if out == limit then return true end
+		out = out + 1
+	end
+	for i = 4, #letters do
+		if have[byte(letters, i)] ~= stamp then
+			out = out + 1
+			if out > limit then return true end
+		end
+	end
+	return false
+end
 local function singlesNow()
 	local key = #PLACES
 	for _, entry in ipairs(PLACES) do key = key + #entry end
 	if key ~= SINGLES_KEY then
 		SINGLES, SINGLES_KEY, WORD_NEAR, WORD_NEAR_N = {}, key, {}, 0
+		NAMES, ENTRY, NAME_AT, SAME, RUNS, SPELT, RUN_MAX = {}, {}, {}, {}, {}, {}, 1
 		for _, entry in ipairs(PLACES) do
 			for i = 2, #entry do
 				local n = entry[i]
-				if type(n) == "string" and allowed(#n) > 0 then
-					-- a name of several words is also matched by one word written without the spaces: joined to it
-					local spelt = n:gsub(" ", "")
-					SINGLES[n] = { allowed(#n), spelt }
+				if type(n) == "string" then
+					local info = NAME_INFO[n] or infoOf(n)
+					local nw, o = info[1], #NAMES + 1
+					NAMES[o], ENTRY[o] = n, entry
+					NAME_AT[n], SAME[o] = o, NAME_AT[n]
+					if nw > 1 then
+						if nw > RUN_MAX then RUN_MAX = nw end
+						RUNS[nw] = RUNS[nw] or {}
+						push(RUNS[nw], #n, o)
+					end
+					if info[2] > 0 and not SINGLES[n] then
+						-- a name of several words is also matched by one word written without the spaces: joined to it
+						SINGLES[n] = info
+						push(SPELT, #info[3], n)
+					end
 				end
 			end
 		end
@@ -543,14 +604,19 @@ local function nearWord(word)
 	local lw = #word
 	if lw < 4 or OWN_WORD[word] then return NO_NEAR end
 	near = nil
-	for n, s in pairs(SINGLES) do
-		local limit, spelt = s[1], s[2]
-		local ln = #spelt
-		if lw - ln <= limit and ln - lw <= limit then
-			local d = distance(word, spelt, limit)
-			if d <= limit then
-				near = near or {}
-				near[n] = d
+	seen(word)
+	for ln = lw - 2, lw + 2 do -- (two letters: the most W.TyposAllowed gives)
+		local list = SPELT[ln]
+		for i = 1, list and #list or 0 do
+			local n = list[i]
+			local info = SINGLES[n]
+			local limit = info[2]
+			if lw - ln <= limit and ln - lw <= limit and not lacks(LETTERS[n] or lettersOf(n), limit) then
+				local d = distance(word, info[3], limit)
+				if d <= limit then
+					near = near or {}
+					near[n] = d
+				end
 			end
 		end
 	end
@@ -627,6 +693,68 @@ local function scan(names, from, into, skipEntry)
 		end
 	end
 end
+-- Every place of the list but skip that the words of SCAN_WORDS name, in the order of the list, then of the entry's names, then of the
+-- words: what scan() finds for one entry after the other, without holding each name against each word.
+local HITS = {} -- (made once: the hits of one line)
+local function hitOrder(a, b)
+	if a.o ~= b.o then return a.o < b.o end
+	return a.at < b.at
+end
+local function hit(n, o, at, dist, skip)
+	if ENTRY[o] == skip then return n end
+	HITS[n + 1] = { at = at, name = NAMES[o], entry = ENTRY[o], dist = dist, o = o }
+	return n + 1
+end
+local function scanList(skip)
+	local words, reach, names, n = SCAN_WORDS, REACH, NAMES, 0
+	for i = 1, #words do
+		local word, first = words[i], n + 1
+		local exact = NAME_AT[word]
+		while exact do
+			n = hit(n, exact, i, 0, skip)
+			exact = SAME[exact]
+		end
+		for nw = 2, math.min(RUN_MAX, #words - i + 1) do
+			local lens, clen, chunk = RUNS[nw], reach[i + nw - 1] - reach[i - 1] - 1, nil
+			for ln = clen - 2, clen + 2 do
+				local list = lens and lens[ln]
+				for j = 1, list and #list or 0 do
+					local o = list[j]
+					local name = names[o]
+					local limit = NAME_INFO[name][2]
+					if ln == clen or (clen >= 4 and clen - ln <= limit and ln - clen <= limit) then
+						if not chunk then
+							chunk = table.concat(words, " ", i, i + nw - 1)
+							seen(chunk)
+						end
+						if chunk == name then
+							n = hit(n, o, i, 0, skip)
+						elseif limit > 0 and clen >= 4 and not lacks(LETTERS[name] or lettersOf(name), limit) then
+							local dist = distance(chunk, name, limit)
+							if dist <= limit then n = hit(n, o, i, dist, skip) end
+						end
+					end
+				end
+			end
+		end
+		if #word >= 4 then
+			local last = n
+			for name, dist in pairs(nearWord(word)) do
+				if name ~= word then
+					local o = NAME_AT[name]
+					while o do
+						local had = false -- (the run of words that starts here names it already)
+						for x = first, last do had = had or HITS[x].o == o end
+						if not had then n = hit(n, o, i, dist, skip) end
+						o = SAME[o]
+					end
+				end
+			end
+		end
+	end
+	if n > 1 then table.sort(HITS, hitOrder) end
+	return HITS
+end
 local function mentions(words, dest)
 	local mine, others = {}, {}
 	local destEntry = DR.PlaceEntry(dest)
@@ -636,25 +764,21 @@ local function mentions(words, dest)
 	for i = 1, #words do REACH[i] = REACH[i - 1] + #words[i] + 1 end
 	SCAN_WORDS = words
 	scan(DR.DestNames(dest), 1, mine)
-	local found = {}
-	for _, entry in ipairs(PLACES) do
-		if entry ~= destEntry then
-			scan(entry, 2, found, entry)
-			for _, m in ipairs(found) do
-				local taken = false
-				-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
-				-- one letter off; the nearest spelling wins, and the first place at a tie
-				for j, x in ipairs(others) do
-					if x.at == m.at then
-						taken = true
-						local d, e = m.dist or 0, x.dist or 0
-						if d < e or d == 0 and e == 0 and #m.name > #x.name then others[j] = m end -- (3.0.0: "hyjal summit" is not "hyjal")
-					end
-				end
-				if not taken then others[#others + 1] = m end
+	local found = scanList(destEntry)
+	for f = 1, #found do
+		local m = found[f]
+		found[f], m.o = nil, nil
+		local taken = false
+		-- one word names one place: "darkshore" is Darkshore, not Duskwood's "darkshire"
+		-- one letter off; the nearest spelling wins, and the first place at a tie
+		for j, x in ipairs(others) do
+			if x.at == m.at then
+				taken = true
+				local d, e = m.dist or 0, x.dist or 0
+				if d < e or d == 0 and e == 0 and #m.name > #x.name then others[j] = m end -- (3.0.0: "hyjal summit" is not "hyjal")
 			end
-			for i = #found, 1, -1 do found[i] = nil end
 		end
+		if not taken then others[#others + 1] = m end
 	end
 	-- the driver's own place against the others, word by word: the nearer spelling wins,
 	-- the driver's own place at a tie ("summon to darkshore" in Duskwood is Darkshore, "darkshire" is ours)

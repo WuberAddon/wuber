@@ -99,10 +99,11 @@ test("rider closed after accept: taken from chat, the driver pauses, the rider's
 	T.clean(w)
 end)
 
+-- (3.0.3: closed by itself. The driver's own Stop turns an invited rider away: tests/drive/stop_at_once_303_test.lua)
 test("rider closed after accept: taken from chat, the driver closes, the rider's request lands: no N closed, row kept", function()
 	local w, r, d = chatWorld()
 	local DR, key = chatTaken(w, d, r)
-	DR.SetOpen(false)
+	DR.SetOpen(false, nil, true)
 	w:advance(1)
 	ok(DR.customers[key] ~= nil, "setup: closing keeps a rider already invited (only the queue is told closed)")
 	lateR(w, d, "QzXcVb")

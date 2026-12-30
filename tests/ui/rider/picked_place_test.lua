@@ -226,7 +226,8 @@ local LOOK = "That has just changed. Look again."
 local function wakes(c, place, why)
 	eq(c.says(), BELL, why .. ": setup: the bell")
 	c.set(place == PICK and ANA or BEA, "open")
-	c.w:advance(0.3)
+	-- (3.0.3: the page follows the drivers it hears once a second)
+	for _ = 1, 12 do if not c.says():find(GO .. " to " .. place, 1, true) then c.w:advance(0.1) end end
 	ok(c.says():find(GO .. " to " .. place, 1, true), why .. ": setup: a request now: " .. c.says())
 	c.press()
 	c.w:advance(0.05)

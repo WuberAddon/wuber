@@ -16,6 +16,7 @@
 --   W.GlowTier, W.GlowOf (2.9.0 GLOW UP: a driver's tier as heard),
 --   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
 --   Mod.list, Mod.waiting, Mod.waitsFor, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list), Mod.toldFirst, NETK.REACH_FIRST (2.9.21), Mod.checking (3.0.0), Mod.tooLow (3.0.1),
+--   Mod.answeredClosed, Mod.sayClosed (3.0.3: "closed" as the answer to a request, heard and said), Mod.turnSigns (3.0.3), NETK.PAUSE_GAP,
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: glowRow, otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -715,7 +716,8 @@ local heardBeacon
 -- (2.9.15) told: a passed-on driver: { told, at (since when), word (last told), by = { { teller, lists the row on that word }, ... in
 -- the order they came }, shown (listed before the question settled) }
 -- outs, thru: when names bounced, and when whispers got to those I was only told of
-local Reach = { wait = {}, on = false, outs = {}, thru = {} }
+-- closed (3.0.3): key -> when they answered "closed", while a question about it is still to go (Mod.answeredClosed)
+local Reach = { wait = {}, on = false, outs = {}, thru = {}, closed = {} }
 -- (3.0.0: an open driver whose window is shown looks for drivers as a rider does, and is none here)
 function Reach.driving()
 	if W.RINGS_ON and W.Mod("Net.RingRider").looks() then return false end -- rings
@@ -950,6 +952,7 @@ function Mod.waitsFor(key, from)
 	return true
 end
 function Mod.takenBack(key, from)
+	if not from then Reach.closed[key] = nil end
 	local row = Reach.wait[key]
 	if not (row and row.told) then return end
 	for i = #row.by, 1, -1 do if not from or row.by[i][1] == from then table.remove(row.by, i) end end
@@ -971,6 +974,44 @@ function Mod.list(key, d, from, again)
 	if d.told then W.LogState("driver.left-out", false, nil, nil, "out:" .. key) W.Log("driver.on", "told-by-others", key, d.state) end
 	if not d.told then Reach.check(key, d) end -- (2.7.2 Item 19: a driver with no realm type is asked once; 2.9.14: above)
 	return true
+end
+
+-- (3.0.3) A driver answered "closed" to my request (Net.Rides): off the list until something newer is heard of them, as after their X.
+-- What others heard before that answer lists nobody (their X is kept for that). Whispers cross: their D of the last NETK.CLOSED_CROSS s,
+-- heard since I asked, may be the newer word, and the row stays. The same answer comes from a driver who is paused or summons
+-- somewhere else by now, and older drivers say no more than that: with no X behind it they are asked, once more when nothing comes of
+-- it (that whisper, or their answer, may be lost), and their D lists them.
+NETK.CLOSED_CROSS = 6  -- seconds (Net.Inbox ORDER_KEEP: so long do whispers cross)
+NETK.CLOSED_ASK = 3    -- seconds their X has to come before they are asked ...
+NETK.CLOSED_AGAIN = 10 -- ... and to the next try while there is no room for a question, ...
+NETK.CLOSED_TRY = 600  -- ... for so long
+NETK.CLOSED_MORE = 17  -- seconds after that question to the second and last one
+function Mod.answeredClosed(key, addr, askedAt)
+	local t, d = now(), W.HeardDriver(key)
+	if d and not d.told and (d.heard or 0) > math.max(askedAt or 0, t - NETK.CLOSED_CROSS) then return end
+	local x
+	if W.RINGS_ON then x = W.Mod("Net.RingList").saidXAt(key) end -- rings
+	W.hiddenDrivers[key], fb.direct[key] = nil, nil
+	Mod.takenBack(key)
+	unlist(key)
+	if x and x >= (askedAt or 0) then return end -- (their X was quicker than the answer)
+	W.Log("driver.off", "says-closed", key)
+	if W.RINGS_ON then W.Mod("Net.RingList").saidX(key, true) end -- rings
+	Reach.closed[key] = t
+	local asked = false
+	local function ask()
+		if Reach.closed[key] ~= t then return end -- (their X came, or a later answer)
+		local u, last = now(), fb.lastBeacon[key]
+		if last and last.at >= t or BaseMod.away(key, u) then Reach.closed[key] = nil return end
+		if not Reach.ask(key, addr, u, true) then
+			if u - t < NETK.CLOSED_TRY then W.After(NETK.CLOSED_AGAIN, ask) else Reach.closed[key] = nil end
+			return
+		end
+		if asked then Reach.closed[key] = nil return end
+		asked = true
+		W.After(NETK.CLOSED_MORE, ask)
+	end
+	W.After(NETK.CLOSED_ASK, ask)
 end
 
 -- Somebody who is heard on the channel bounced: they are not offline, so the others may be out of reach as well.
@@ -1346,33 +1387,69 @@ end
 
 -- All known drivers in one order: whose own word was heard, then WUBER HOUR, the price (as W.OrderPrice has it), then W.TieRank
 -- (the tables themselves: read only); drivers known only from others' tables last. Hidden drivers are never in the list.
-function W.DriversSorted()
+-- (3.0.3, the memory and CPU hotfix) Every screen asks for it at every news of a driver, and little has moved since: so the list is
+-- laid out in the order of the last answer and only what no longer fits is moved. What a comparison reads is looked up once a driver,
+-- in tables kept from call to call; the list itself is a new one each time (the callers keep it).
+local stand, fare, tie, lastOrder = {}, {}, {}, {}
+local function sortedBefore(a, b)
+	local sa, sb = stand[a], stand[b]
+	if sa ~= sb then return sa < sb end
+	local pa, pb = fare[a], fare[b]
+	if pa ~= pb then return pa < pb end
+	local wa, wb = a.wuberHour == true, b.wuberHour == true
+	if wa ~= wb then return wa end
+	local ca, cb = a.creator == true, b.creator == true
+	if ca ~= cb then return ca end
+	local ta, tb = tie[a], tie[b]
+	if ta ~= tb then return ta < tb end
+	return tostring(a.key) < tostring(b.key)
+end
+-- table.sort's answer for an order with no two alike, cheap when the list is nearly in it already.
+local function sortNearly(list, before)
+	local n, moves = #list, 0
+	for i = 2, n do
+		local d, j = list[i], i - 1
+		while j >= 1 and before(d, list[j]) do
+			list[j + 1] = list[j]
+			j = j - 1
+		end
+		list[j + 1] = d
+		moves = moves + i - 1 - j
+		if moves > 4 * n then return table.sort(list, before) end
+	end
+end
+-- plain: the same drivers in no order, for a caller that sorts them by a rule of its own (Net.DriverList).
+function W.DriversSorted(plain)
 	-- stand: own word before told, then WUBER HOUR. (That and the fare are looked up once, not at every comparison)
-	local list, stand, fare = {}, {}, {}
+	local list = {}
+	for d in pairs(stand) do stand[d], fare[d], tie[d] = nil, nil, nil end
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
 	local ours = type(W.RulesetSure) == "function" and W.RulesetSure() or nil -- (never a guess)
 	if ours == "" then ours = nil end
-	for key, d in pairs(W.drivers) do
+	local function take(key, d)
 		local drs = type(d) == "table" and d.ruleset or nil
 		if not (anyHidden and W.IsHidden(key)) and not cheap(key, d) and not (ours and drs and drs ~= "" and drs ~= ours) then
 			list[#list + 1] = d
+			if plain then return end
 			stand[d] = (d.told == true and 2 or 0) + (d.wuberHour == true and d.state == "open" and 0 or 1)
-			fare[d] = orderPrice(d)
+			fare[d], tie[d] = orderPrice(d), W.TieRank(d.key)
 		end
 	end
-	table.sort(list, function(a, b)
-		local sa, sb = stand[a], stand[b]
-		if sa ~= sb then return sa < sb end
-		local pa, pb = fare[a], fare[b]
-		if pa ~= pb then return pa < pb end
-		local wa, wb = a.wuberHour == true, b.wuberHour == true
-		if wa ~= wb then return wa end
-		local ca, cb = a.creator == true, b.creator == true
-		if ca ~= cb then return ca end
-		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
-		if ta ~= tb then return ta < tb end
-		return tostring(a.key) < tostring(b.key)
-	end)
+	local rows = W.drivers
+	if plain then
+		for key, d in pairs(rows) do take(key, d) end
+		return list
+	end
+	for i = 1, #lastOrder do
+		local key = lastOrder[i]
+		local d = rows[key]
+		if d ~= nil and not stand[d] then take(key, d) end
+	end
+	for key, d in pairs(rows) do
+		if not stand[d] then take(key, d) end
+	end
+	sortNearly(list, sortedBefore)
+	for i = 1, math.max(#list, #lastOrder) do lastOrder[i] = list[i] and list[i].key end
 	return list
 end
 
@@ -2045,6 +2122,7 @@ end
 function W.SendBeacon()
 	local b = beaconFor(nil)
 	if not b then
+		W.Safe("signs", Mod.turnSigns)
 		if beacon.online then
 			beacon.online, beacon.sig, said, saidOn = false, nil, nil, {}
 			W.SendChannel("X")
@@ -2059,6 +2137,7 @@ function W.SendBeacon()
 		end
 		return false
 	end
+	if not beacon.online then W.Safe("signs", Mod.turnSigns, b) end
 	if not (W.OnNetwork() or W.CommunityIndex()) then return false end
 	local wait = NETK.BEACON_GAP - (now() - beacon.at)
 	if beacon.online and wait > 0 then
@@ -2107,7 +2186,7 @@ NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q is told when we open or 
 NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
 NETK.REPLY_QUIET = 5    -- (2.6.6) one whispered answer per rider per this many seconds: from then on her question gets my D again
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or notices for this long
-NETK.CLOSED_X = 300     -- (2.6.5) a table asker in this long after I closed gets my X (once each)
+NETK.CLOSED_X = 660     -- (2.6.5) a table asker in this long after I closed gets my X (once each; 3.0.3: 300 before, and a row lives 660)
 NETK.TURN_WAIT = 6      -- (2.6.5) ... one waiting this long goes before first questions (newest first, she would starve under load)
 NETK.TURN_HELD = 13     -- (3.0.0) ... of one who holds my row: behind the first questions until it waited this long; then it goes before all, ...
 NETK.TURN_HELD_GAP = 10 -- (3.0.0) ... the oldest one, once in this long: a table is up to four whispers
@@ -2165,7 +2244,8 @@ local function askerBooked(key, asked)
 end
 
 local owed = {} -- [key] = { key, addr, at, repeats, turn }: riders we owe our beacon (or X); turn: a table question's fields
-local told = {} -- [key] = { sig, at, rest }: beacon signature (or "X") we last whispered them, when, and restSig of that D
+local told = {} -- [key] = { sig, at, rest, paused }: beacon signature (or "X") we last whispered them, when, restSig of that D, and
+-- whether that D (3.0.3: or the table after it) said that I take nobody for now
 local closedAt -- (2.6.5) when I last closed
 local heldAt = -1e9 -- (3.0.0) when a table last went before the first questions to one who holds my row (NETK.TURN_HELD_GAP)
 
@@ -2321,6 +2401,7 @@ local function drainOwed(base)
 			local rb = beaconFor(r.key)
 			local sig = rb and signature(rb) or "X"
 			local sent, n, dSent = false, 1, true
+			if r.refused then TransportMod.askedAgain(r.addr, 0) end
 			if rb and r.turn then
 				n, dSent = turnAnswer(r, rb, t, r ~= due and asking > NETK.TURN_BUSY) -- (due: the table, not my row alone once more)
 				sent = n ~= false
@@ -2334,7 +2415,8 @@ local function drainOwed(base)
 			end
 			if sent then
 				owed[r.key] = nil
-				if dSent then told[r.key] = { sig = sig, at = t, rest = rb and restSig(rb) or nil } end
+				if dSent then told[r.key] = { sig = sig, at = t, rest = rb and restSig(rb) or nil, paused = rb ~= nil and rb.state == "paused" }
+				elseif rb and n > 0 and told[r.key] then told[r.key].paused = rb.state == "paused" end -- (my own row in the table)
 				fb.replyAt[r.key] = t
 				sentCount = sentCount + n
 			elseif BaseMod.away(r.key, t) then
@@ -2386,14 +2468,82 @@ local function heardWhisperPing(addr, key, noPush, turn, holds)
 	drainOwed(b) -- (b: the whole beacon, just built)
 end
 
+-- (3.0.3) A rider was told "closed" (Net.Requests): I am closed, paused, or summon somewhere else than they think. They still list me as
+-- I was, so my last word never reached them, and the refusal alone leaves that row in every Wuber before 3.0.3: my X or my D as it is
+-- goes with it, from the queue of the notices below. And they are one of those who hear when I open again: a "closed" still waiting in
+-- the outbox by then would be the last word they had of me.
+function Mod.sayClosed(addr, key)
+	fb.riders[key] = { key = key, addr = addr, at = now() }
+	if not owed[key] then owed[key] = { key = key, addr = addr, at = now(), repeats = 0, notice = true } end
+	owed[key].refused = true -- (what I whispered them before did not reach them: it goes with the same words too)
+end
+
 -- Every second: we went online or offline -> every rider who asked by whisper in the last 5.5 min
 -- is owed our D (or X), once, behind every answer, drained at the outbox's pace up to a watermark of
 -- 2 waiting whispers. A change while we are online (busy, price, dest) is not sent to them: nothing
 -- unasked. She hears it when she asks again.
-local push = { online = false }
+-- (3.0.3) But that we take nobody for now (a pause, no Soul Shards), and that we do again, is sent the same way, to those who were last
+-- told otherwise: who hears no channel of ours kept us as open until their next question, 5 minutes on, and whispered us for a ride.
+-- At once, then once in NETK.PAUSE_GAP s; a rider with a ride of ours hears nothing of it. Whom a round told of the pause is told of its
+-- end too (push.held), also when their question is older than NETK.RIDER_KEEP by then: else a short pause would last for minutes there.
+NETK.PAUSE_GAP = 30
+NETK.PAUSE_GAP_MAX = 120
+-- paused: as it was a second ago; due: it changed since the last round; at: when that was; held: [key] = { addr, at }
+local push = { online = false, held = {} }
+local function pushOver(t)
+	for key, h in pairs(push.held) do
+		local prev = told[key]
+		if t - h.at < NETK.DRIVER_TTL_WHISPER and not (prev and prev.paused == false) and not owed[key] and not askerBooked(key) then
+			owed[key] = { key = key, addr = h.addr, at = t, repeats = 0, notice = true }
+		end
+	end
+	push.held = {}
+end
+local function pushPause(b, t)
+	local paused = b.state == "paused"
+	if paused ~= push.paused then push.paused, push.due = paused, true end
+	if not push.due or push.at and t - push.at < (push.gap or NETK.PAUSE_GAP) then return end
+	-- (who pauses and goes on again and again, short of Soul Shards say, tells it less and less often: every round is a whisper to each)
+	local again = push.at and t - push.at < 2 * (push.gap or NETK.PAUSE_GAP)
+	push.gap = again and math.min(2 * (push.gap or NETK.PAUSE_GAP), NETK.PAUSE_GAP_MAX) or NETK.PAUSE_GAP
+	push.due, push.at = nil, t
+	if not paused then pushOver(t) end
+	for key, r in pairs(fb.riders) do
+		local prev = told[key]
+		if prev and prev.sig ~= "X" and prev.paused ~= paused and not owed[key] and not askerBooked(key) then
+			owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0, notice = true }
+			if paused then push.held[key] = { addr = r.addr, at = t } end
+		end
+	end
+end
+-- (3.0.3) I close (b: none) or open: my whispers that still wait for somebody and say otherwise leave as what is true now (Net.Transport
+-- turnSigns), or who heard my X on the channel a moment ago has me as open again. Closed and open again within a second, the tick below
+-- saw neither: whom my X was said to (push.turned) is told that I am open.
+function Mod.turnSigns(b)
+	TransportMod.turnSigns(b and "X" or "D", function(key, addr)
+		local mine, t = beaconFor(key), now()
+		if (mine ~= nil) ~= (b ~= nil) then return nil end
+		if b then
+			told[key] = { sig = signature(mine), at = t, rest = restSig(mine), paused = mine.state == "paused" }
+			beaconedPrices[mine.price], whisperPrices[mine.price] = t, t
+			return W.Encode("D", beaconArgs(mine, key))
+		end
+		told[key] = { sig = "X", at = t }
+		push.turned = push.turned or {}
+		push.turned[key] = addr
+		return W.Encode("X")
+	end)
+end
 local function tickPush(b)
 	local t = now()
 	pruneRiders(t)
+	local turned = push.turned
+	push.turned = nil
+	for key, addr in pairs(b and turned or {}) do
+		if told[key] and told[key].sig == "X" and not owed[key] and not askerBooked(key) then
+			owed[key] = { key = key, addr = addr, at = t, repeats = 0, notice = true }
+		end
+	end
 	if not b then
 		if push.online then
 			push.online, closedAt = false, t
@@ -2416,8 +2566,11 @@ local function tickPush(b)
 		drainOwed()
 		return
 	end
-	if not push.online then
-		push.online = true
+	if push.online then
+		pushPause(b, t)
+	else
+		push.online, push.paused, push.due, push.at, push.gap = true, b.state == "paused", nil, nil, nil
+		if not push.paused then pushOver(t) end
 		local sig = signature(b)
 		for key, r in pairs(fb.riders) do
 			local prev = told[key]

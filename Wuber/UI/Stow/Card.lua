@@ -872,5 +872,6 @@ end
 W.Listen("STOW", function(what)
 	if what == "off" then W.Safe("stow off", off) else Stow.Safe("shelf", Stow.RefreshShelf) end
 end)
-W.Listen("DRIVERS", function() if page and page.frame:IsVisible() then Stow.Safe("shelf", Stow.RefreshShelf) end end)
+local shelfSoon = KitMod.Calm(1, function() if page and page.frame:IsVisible() then Stow.Safe("shelf", Stow.RefreshShelf) end end) -- (3.0.3) once a second at most
+W.Listen("DRIVERS", function() if page and page.frame:IsVisible() then shelfSoon() end end)
 W.Listen("SETTINGS", function(key) if key == "stowOff" and not Stow.IsOn() then W.Safe("stow off", off) end end)

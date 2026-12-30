@@ -907,11 +907,13 @@ function R:refused()
 	local n = #w:messages("N", RIDER) + #w:messages("N", DRIVER)
 	T.openDrive(d)
 	T.clickGo(d)
-	-- (Wuber asks first in the game's own box, a rider is still with him: its third button is Yes)
-	local ask = d.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
-	ok(d.popups.WUBER_CLOSE_RIDERS and ask.button3 == "Yes", "the question before closing is up")
-	d.popups.WUBER_CLOSE_RIDERS = nil
-	ask.OnAlt()
+	-- (up to 3.0.2 Wuber asks first in the game's own box, a rider is still with him: its third button is Yes)
+	local ask = d.popups.WUBER_CLOSE_RIDERS and d.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
+	if ask then
+		ok(not d.W.Drive.StopWaiting and ask.button3 == "Yes", "only an older Wuber asks before closing")
+		d.popups.WUBER_CLOSE_RIDERS = nil
+		ask.OnAlt()
+	end
 	self:waitFor("the driver sends the rider a no", function() return #w:messages("N", RIDER) + #w:messages("N", DRIVER) > n end, 30)
 	self:waitFor("the rider's ride ends as declined", function() local x = r.W.ride return x and x.state == "declined" and x.reason == "closed" end, 3)
 	ok(not d.W.Drive.IsOpen or not d.W.Drive.IsOpen(), "the driver is closed")

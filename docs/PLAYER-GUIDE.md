@@ -59,7 +59,7 @@ Warlocks run a shift from the Drive tab at the bottom of Wuber.
    - A line that sounds like a seller's advert never invites anyone. A buyer line such as "WTB summon to Orgrimmar, whisper me" still counts as a buyer.
    - "Oops, wrong invite" on a rider's row says sorry on your next click and removes them. Wuber remembers them on your own PC only.
    - Pressing Enter in the reason box when you block a rider blocks them.
-   - Your riders are kept when you reload or log out and back in. "Stop driving" asks "Stop anyway?" while riders are still with you.
+   - Your riders are kept when you reload or log out and back in. "Stop driving" closes you at once. Riders in your group, and riders who have paid, still get their ride. Riders who only wait leave your list, and their Wuber tells them that you closed.
 4. **Summon with the big button.** It never casts on a rider who already has a summon waiting, and it says why when there is nothing to do. It still holds back after a `/reload` when another Warlock's summon is waiting. Moving the Wuber window no longer makes it flicker away. The game's Key Bindings list has a "Key for the big button" entry in its "Wuber" section. **(full restart)**
 5. **Crews and raid summons.** The crew offer card stays clear of the big summon button and its console. Leaving or ending a crew gives you back your own price, place and settings. A full crew says "Crew is full". "Raid summons" is no longer cut off in a narrow window on Drive.
 

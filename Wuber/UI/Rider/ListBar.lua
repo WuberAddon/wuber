@@ -153,7 +153,9 @@ end
 function Mod.Data(arg, out)
 	out = out or {}
 	local filter = arg and (arg.place or arg.text) and arg or nil
-	local list, byName = CardsMod.found(UI.Drivers(), filter)
+	-- (Home has asked for the drivers a moment ago, in this same redraw: they are not read twice)
+	local all = arg and arg.all and arg.allAt == W.Now() and arg.all or UI.Drivers()
+	local list, byName = CardsMod.found(all, filter)
 	list, out.hidden = Mod.Apply(list, true)
 	out.items = itemsInto(out.items or {}, list, not byName and filter and filter.place or nil) -- (a list that is not called by one place: every row says its own)
 	out.online, out.open = #list, 0

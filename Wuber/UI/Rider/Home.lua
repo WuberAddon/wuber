@@ -557,6 +557,7 @@ function Mod.Data(arg, out)
 	out.also = f and S(f.also) or nil
 	local all = UI.Drivers()
 	out.all, out.nobody = all, #all == 0 and f == nil
+	out.allAt = W.Now() -- (UI.Rider.ListBar takes the list of this same redraw)
 	out.asking = #all == 0 and W.NotListenedYet() or W.AskingDrivers ~= nil and W.AskingDrivers() or nil -- (3.0.0: Wuber has not listened yet)
 	out.crewask = W.Mod("UI.Driver.Mini").Data({ view = "waiting" }, out.crewask) -- (somebody wants this player in their crew: UI.Driver.Mini)
 	out.restart = W.RestartWords and W.RestartWords() or nil -- (parts of an update wait for the next start of the game)

@@ -18,7 +18,7 @@ local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
 -- Promise: Close asks "N riders are still with you" only about riders who are still with the driver.
 -- A rider who has paid and left the group (state paid, gone) is a finished ride, listed only until the thanks goes.
-proof("AU24-19", "Close does not say a rider who paid and left is still with you", function()
+proof("AU24-19", "the switch to raid summons does not say a rider who paid and left is still with you", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
@@ -31,7 +31,7 @@ proof("AU24-19", "Close does not say a rider who paid and left is still with you
 	ok(c and c.state == "joined", "setup: Wuber is in the group")
 	DR.SetState(c, "paid")
 	c.gone = true -- he paid and left the group (Drive.Queue left(c)); the thanks can still go out
-	d.W.Driver.SetOnline(false)
+	d.W.Driver.SetMode("raid") -- (3.0.3: Stop never asks, the switch to raid summons does)
 	w:advance(1)
 	local env = d.env
 	local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")

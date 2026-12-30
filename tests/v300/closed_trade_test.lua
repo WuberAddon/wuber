@@ -1,6 +1,6 @@
 -- 3.0.0: a click on the big card opens a closed driver and resumes a paused one. Not while a rider's trade is open: the card shows the trade
 -- as it does while open, and the click accepts it with the right gold in it. Nor in the two seconds after the trade window has closed: the
--- second click of a double click on the trade lands there.
+-- second click of a double click on the trade lands there. (3.0.3) A closed card goes on waiting for the gold of a rider who still owes it.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
@@ -98,8 +98,24 @@ for _, how in ipairs({ "closed", "paused" }) do
 				press(d, b, by)
 				still("a click just after")
 				w:advance(2.2)
-				if how == "closed" then goesOn(w, d, b, how)
-				else eq(plain(b.sub), "they open a trade with any of you and type the gold", "a paused card goes back to the gold it waits for") end
+				eq(plain(b.sub), "they open a trade with any of you and type the gold", "the card goes back to the gold it waits for")
+				if how == "closed" then -- (3.0.3) a Stop leaves nobody behind: the click that opens comes back once that rider is off the list
+					press(d, b, by)
+					still("a click while their gold is still to come")
+					w:advance(4)
+					press(d, b, by)
+					still("nor one later: they still owe it")
+					local DR = d.W.Drive
+					local c = DR.customers[d.W.Key(r.player.name)]
+					ok(c, "control: the rider is still on the list")
+					DR.Remove(c, "removed")
+					w:advance(1)
+					eq(plain(b.title), "Closed", "nobody left to serve")
+					press(d, b, by)
+					still("a click right after the last rider")
+					w:advance(4)
+					goesOn(w, d, b, how)
+				end
 				T.clean(w)
 			end)
 		end

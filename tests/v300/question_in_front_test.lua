@@ -68,7 +68,7 @@ local function driver(map)
 end
 
 local ASKS = {
-	{ name = "close with riders", which = "WUBER_CLOSE_RIDERS", ask = function(s) return s.D.SetOnline(false) end },
+	{ name = "raid summons with riders", which = "WUBER_CLOSE_RIDERS", ask = function(s) return s.D.SetMode("raid") end },
 	{ name = "public chat buyers", which = "WUBER_AUTO_PUBLIC", notes = "wuberBack wuberPublicOrig", left = "wuberBack",
 		ask = function(s) return s.DR.SetAutoPublic(true) end },
 }

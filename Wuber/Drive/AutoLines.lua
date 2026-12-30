@@ -212,6 +212,7 @@ end
 function DR.LineTakes(kind, c)
 	if kind ~= "greet" or type(c) ~= "table" or not DR.LineOn(kind) then return false end
 	if W.IsBlocked and W.IsBlocked("chat") then return false end -- the game refuses addon chat: the click greets
+	if not (DR.Selling and DR.Selling()) then return false end -- (3.0.3) nor does a closed driver's line go by itself: the riders still in the group
 	if DR.InRaid and DR.InRaid() or W.InInstance and W.InInstance() then return false end -- (nor does it go by itself there: DR.CanLine)
 	if DR.Role and DR.Role() ~= "driver" then return false end -- (3.0.0) nor from a window that drives nobody, nor to these riders:
 	local key = W.Str(c.name) and W.Key(c.name)

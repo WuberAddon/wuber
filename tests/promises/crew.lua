@@ -46,8 +46,7 @@ local function answerClose(ctx)
 	end
 	return false
 end
--- (2.4, FAB-02) Close with riders still listed first asks "N riders are still with you. Stop anyway?": the player
--- answers Yes, then the shop closes. A Close that skips the question while riders are listed is still a fault.
+-- (3.0.3) Stop with riders still listed asks nothing: the shop closes at that click. A question is a fault.
 local function closeAnswering(ctx, act)
 	local W, env = ctx.W, ctx.me.env
 	local n = 0
@@ -56,22 +55,12 @@ local function closeAnswering(ctx, act)
 		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then n = n + 1 end
 	end
 	local okm, mode = pcall(function() return W.Drive.Mode and W.Drive.Mode() end)
-	local wasOpen = W.Drive.IsOpen and W.Drive.IsOpen()
-	local asks = wasOpen and n > 0 and W.Driver and W.Driver.Role and W.Driver.Role() == "driver" and not (okm and mode == "raid")
+	local sells = W.Driver and W.Driver.Role and W.Driver.Role() == "driver" and not (okm and mode == "raid")
 	act()
-	local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
-	local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
-	if shown and dlg then
-		local want = (n == 1) and "1 rider is still with you. Stop anyway?" or (n .. " riders are still with you. Stop anyway?")
-		if dlg.text ~= want then
-			ctx:fail("You tap Close with " .. n .. " rider(s) listed and the question about closing does not give the real count.", tostring(dlg.text) .. " (wanted: " .. want .. ")")
-		end
-		env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-		;(dlg.OnAlt or dlg.OnAccept)()
-		ctx:note("answer Yes to " .. want)
-		ctx:advance(1)
-	elseif asks then
-		ctx:fail("You tap Close with " .. n .. " rider(s) listed and Wuber does not ask 'Stop anyway?' first.")
+	if env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS") then
+		ctx:fail("You tap Stop with " .. n .. " rider(s) listed and Wuber asks a question first.")
+	elseif sells and W.Drive.IsOpen and W.Drive.IsOpen() then
+		ctx:fail("You tap Stop with " .. n .. " rider(s) listed and you are still open.")
 	end
 end
 local function say(ctx, fmt, ...) ctx:fail((select("#", ...) > 0 and fmt:format(...) or fmt)) end

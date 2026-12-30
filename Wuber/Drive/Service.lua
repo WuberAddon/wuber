@@ -66,17 +66,26 @@ local function myKey() return W.myKey end
 
 -- Open: selling (GO ONLINE), or in raid mode raid summons running (Start). Mode-aware for the
 -- UI; the selling side of the engine asks DR.Selling().
-function DR.IsOpen()
-	if not DR.on then return false end
+-- (3.0.3, the memory and CPU hotfix: these are asked some hundred times a second, and each looked the settings up, made sane, three or
+-- four times. They only read them: once each, DR.CharOnce)
+local function isOpen()
 	if DR.Mode() == "raid" then return DR.RaidOn() end
 	return DR.Selling()
 end
+function DR.IsOpen()
+	if not DR.on then return false end
+	return DR.CharOnce(isOpen)
+end
 
 -- Selling summons now (sell mode, open): what invites, whispers, trades and beacons need.
-function DR.Selling()
-	if not DR.on or DR.Mode() ~= "sell" then return false end
+local function selling()
+	if DR.Mode() ~= "sell" then return false end
 	if DR.Role() == "driver" then return DR.char().drive == true end
 	return DR.crewOpen == true
+end
+function DR.Selling()
+	if not DR.on then return false end
+	return DR.CharOnce(selling)
 end
 
 -- Sell or raid mode: the runner's choice; a crew member follows the runner's CFG.
@@ -87,10 +96,14 @@ function DR.Mode()
 end
 
 -- Raid summons running (the console's Start), in raid mode.
-function DR.RaidOn()
-	if not DR.on or DR.Mode() ~= "raid" then return false end
+local function raidOn()
+	if DR.Mode() ~= "raid" then return false end
 	if DR.char().captain ~= "" then return DR.crewRaidRun == true end
 	return DR.char().raidRun == true
+end
+function DR.RaidOn()
+	if not DR.on then return false end
+	return DR.CharOnce(raidOn)
 end
 
 function DR.IsPaused() return DR.char().paused == true end
@@ -876,6 +889,7 @@ local function takeSign(k, on, at)
 		DR.FollowOpen(on)
 		if DR.PlaceSweep then DR.PlaceSweep(true) end
 		if on then openedNow(ch) else closedNow(ch) end
+		if pressed and not on and DR.StopWaiting then DR.StopWaiting(DR.SteerKey(k)) end -- (3.0.3)
 	end
 	W.Fire("SETTINGS", "drive")
 	if DR.IsCaptain() then
@@ -1142,7 +1156,11 @@ function DR.SetOpen(on, waitCrew, byItself)
 	if DR.SyncRoster then DR.SyncRoster() end
 	-- Close/Open: riders for a place we no longer serve go now (Drive.Queue)
 	if DR.PlaceSweep then DR.PlaceSweep(true) end
-	DR.SendConfig()
+	DR.SendConfig() -- (first: the crew's window that invites is closed before anything else)
+	-- (3.0.3) my Stop: who only waits goes now. A crew's Warlock in the captain's group closes the crew, and the invited keep their ride
+	if was and not on and not byItself and not DR.lastRideCloses and DR.StopWaiting then
+		DR.StopWaiting(DR.IsCaptain() or not W.InGroup() or DR.BookOwn(DR.CaptainKey()), true)
+	end
 	if on then tellClosed() end -- (another captain leads and is closed)
 	if was ~= on then W.Fire("SETTINGS", "drive") end
 	if on then tellPriceRaisedSoon() end
@@ -1532,7 +1550,7 @@ function DR.CheckLastRide()
 	if ch then ch.lastRide = nil end
 	if DR.ClearStay then DR.ClearStay() end
 	if W.Driver and type(W.Driver.SetOnline) == "function" then
-		local ok, err = pcall(W.Driver.SetOnline, false, nil, true)
+		local ok, err = pcall(W.Driver.SetOnline, false)
 		if not ok and W.Error then W.Error("lastRide SetOnline", err) end
 	else
 		DR.SetOpen(false)
@@ -2149,7 +2167,7 @@ local function shardsNeeded()
 	return n
 end
 
-function DR.ShardsShort()
+local function shardsShort()
 	if not (DR.on and DR.IsOpen()) or DR.Mode() ~= "sell" or o().needShards == false then return false end
 	local need = shardsNeeded()
 	local mine = DR.IsWarlock() and DR.Shards() or nil
@@ -2168,6 +2186,7 @@ function DR.ShardsShort()
 	end
 	return total <= need
 end
+function DR.ShardsShort() return DR.CharOnce(shardsShort) end -- (it only reads the settings)
 
 local lastShards, warnedAt
 function DR.ShardsChanged()

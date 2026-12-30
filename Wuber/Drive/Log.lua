@@ -10,7 +10,8 @@
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
 --   DR.LogGuildLanded (3.0.0: the 0g line of a guild ride known as one only after landing: Drive.Book),
 --   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks,
---   DR.MoreGold (3.0.0: the lines that hold more gold for a ride another line began),
+--   DR.MoreGold (3.0.0: the lines that hold more gold for a ride another line began), DR.RiderLines, DR.RiderKeys, DR.RidesCut,
+--   DR.LogRewritten (3.0.2),
 --   DR.RidesEdits (2.8.2: how many rides lines were rewritten in place, for Core.Wrapped's memory)
 -- Internals: (none)
 -- Uses: (none)
@@ -167,9 +168,11 @@ local function field(v, max)
 	return v
 end
 
+local cutOf = setmetatable({}, { __mode = "k" }) -- [a list of the log] = lines trimmed off its front this session (readFrom)
 local function trim(list, max, resetKey)
 	local over = #list - max
 	if over <= 0 then return end
+	cutOf[list] = (cutOf[list] or 0) + over
 	-- one move, not one table.remove per line (each of those shifts the whole list)
 	local n = #list
 	for i = 1, n - over do list[i] = list[i + over] end
@@ -214,10 +217,13 @@ end
 local function copperOf(v) return math.max(0, math.floor(tonumber(v) or 0)) end
 
 local medalVer, medalCache = 0, nil
+local mine = false -- (this file says DRIVE_LOG itself: what it changed in place is counted, ridesEdits)
 local function changed()
 	medalVer = medalVer + 1
 	medalCache = nil
+	mine = true
 	W.Fire("DRIVE_LOG")
+	mine = false
 end
 
 ---------------------------------------------------------------------------
@@ -1026,68 +1032,187 @@ DR.LogSince = sinceOf
 -- that says so itself ("0"), and only this long after that rider's last line: "0" is written for somebody not on the list as well.
 -- Worked out once, and again when a line came (a guild ride's line is raised in place: no such ride has a "0" line).
 local ONE_RIDE = 1800 -- payments this close together are one ride, as far as a line without the seventh field can tell
-local moreKept
+
+-- (3.0.2) A long history is read once, then only its new lines. A payment, a buyer's ask in public chat and the minute's tick each had
+-- all of up to 12,500 lines read again, by five readers: with 9,000 rides in the log 10 MB of garbage and a stutter every time.
+-- A reader keeps a mark for each list it reads. readFrom(mark, list) -> the first line it has not read, and how many of those it read
+-- went off the front since (line numbers fell by that); 1 and nil: read all of it (another list, sorted anew, a line changed in place).
+local function readFrom(mark, list)
+	local n, cut = #list, cutOf[list] or 0
+	local gone = cut - (mark.cut or 0)
+	local at = (mark.n or 0) - gone -- where the last line it read stands now
+	local from = 1
+	if mark.list == list and mark.edits == ridesEdits and at >= 0 and at <= n and (at == 0 or list[at] == mark.last) then
+		from = at + 1
+	else
+		gone = nil
+	end
+	mark.list, mark.edits, mark.cut, mark.n, mark.last = list, ridesEdits, cut, n, list[n]
+	return from, gone
+end
+
+-- The lines of one rider: prev[line] is that rider's line before it (0: none), last[key] their newest. Lines are counted from the first
+-- one of this session, so a trimmed log moves none.
+local chains = { rides = { mark = {} }, team = { mark = {} } }
+local function chained(which, list)
+	local s = chains[which]
+	local from, gone = readFrom(s.mark, list)
+	local cut = s.mark.cut
+	if not gone then s.prev, s.last = {}, {} end
+	for id = cut - (gone or 0) + 1, cut do s.prev[id] = nil end
+	for i = from, #list do
+		local who = tostring(list[i]):match("^[^,]*,[^,]*,([^,]*)") -- (an old line may end with the name)
+		local k = who and who ~= "" and W.Key(who)
+		if k then s.prev[cut + i], s.last[k] = s.last[k] or 0, cut + i end
+	end
+	return s, cut
+end
+
+-- (3.0.2) How many ride lines, mine and the crew's, went off the front of the log this session.
+function DR.RidesCut()
+	local l = log()
+	return l and (cutOf[l.rides] or 0) + (cutOf[l.team] or 0) or 0
+end
+-- (3.0.2) The numbers of a rider's lines in the log: in rides and in team, each the oldest first.
+function DR.RiderLines(k)
+	local l, out = log(), { {}, {} }
+	if not l or not k then return out[1], out[2] end
+	for at, which in ipairs({ "rides", "team" }) do
+		local s, cut = chained(which, l[which])
+		local mine, id = out[at], s.last[k]
+		while id and id > cut do mine[#mine + 1], id = id - cut, s.prev[id] end
+		for i = 1, math.floor(#mine / 2) do mine[i], mine[#mine + 1 - i] = mine[#mine + 1 - i], mine[i] end
+	end
+	return out[1], out[2]
+end
+-- The key of everybody with a line in the log.
+function DR.RiderKeys()
+	local l, out = log(), {}
+	for _, which in ipairs(l and { "rides", "team" } or {}) do
+		local s, cut = chained(which, l[which])
+		for k, id in pairs(s.last) do if id > cut then out[k] = true end end
+	end
+	return out
+end
+
+-- What is known of the lines of one rider that hold more gold (DR.MoreGold), as { [the list] = { [line number] = ... } }.
+local function moreOf(who, rides, team)
+	local of, out = {}, { [rides] = {}, [team] = {} }
+	local mineAt, teamAt = DR.RiderLines(W.Key(who))
+	for _, list in ipairs({ rides, team }) do
+		for _, i in ipairs(list == rides and mineAt or teamAt) do
+			local at, copper, name, how, price, mark = tostring(list[i]):match("^(%d+),(%d+),([^,]*),[^,]*,?([^,]*),?([^,]*),?([^,]*)")
+			if name == who then
+				local mine = list == rides -- (a crew line names cashier and payee there)
+				of[#of + 1] = { list = list, i = i, seq = #of, at = tonumber(at), copper = tonumber(copper), hand = mine and how == "m",
+					price = mine and tonumber(price) or 0, more = mark == "0" }
+			end
+		end
+	end
+	table.sort(of, function(a, b)
+		if a.at ~= b.at then return a.at < b.at end
+		if a.more ~= b.more then return b.more end
+		return a.seq < b.seq
+	end)
+	local last, got, hand, price
+	for _, x in ipairs(of) do
+		local goesOn = x.more and last ~= nil and x.at - last <= ONE_RIDE
+		if not goesOn then got, hand, price = 0, 0, 0 end
+		last, price = x.at, math.max(price, x.price)
+		local cover = x.hand and 0 or math.min(hand, x.copper)
+		hand = x.hand and hand + x.copper or hand - cover
+		local now = got + x.copper - cover
+		if goesOn then
+			out[x.list][x.i] = { cover = cover, gold = got > 0, tip = price > 0 and math.max(0, now - price) - math.max(0, got - price) or 0 }
+		end
+		got = now
+	end
+	return out, of
+end
+
+local more = { rides = {}, team = {}, names = {}, redone = 0 } -- names: the riders with a "0" line; redone: times an older line's answer changed
+-- whether a line before `from` has another answer now
+local function answersMoved(was, is, from)
+	for i, x in pairs(was) do
+		local y = is[i]
+		if i < from and not (y and x.cover == y.cover and x.gold == y.gold and x.tip == y.tip) then return true end
+	end
+	for i in pairs(is) do if i < from and not was[i] then return true end end
+	return false
+end
 function DR.MoreGold()
 	local l = log()
 	if not l then return {} end
 	local rides, team = l.rides, l.team
-	local nr, nt = #rides, #team
-	local m = moreKept
-	if m and m.edits == ridesEdits and m.rides == rides and m.team == team and m.nr == nr and m.nt == nt and m.lr == rides[nr] and m.lt == team[nt] then return m.out end
-	local out = { [rides] = {}, [team] = {} }
-	local names, any = {}, false
+	local fromR, goneR = readFrom(more.rides, rides)
+	local fromT, goneT = readFrom(more.team, team)
+	local was, anew = more.out, goneR ~= 0 or goneT ~= 0 or not more.out
+	if not anew and fromR > #rides and fromT > #team then return was end
+	if anew then more.names = {} end
+	local look -- the riders to work out (again)
 	for _, list in ipairs({ rides, team }) do
-		for i = 1, #list do
+		for i = anew and 1 or list == rides and fromR or fromT, #list do
 			local line = tostring(list[i])
-			if line:sub(-2) == ",0" then
-				local who = line:match("^%d+,%d+,([^,]+),[^,]*,[^,]*,[^,]*,0$")
-				if who then names[who], any = {}, true end
+			local who
+			if line:byte(-1) == 48 and line:byte(-2) == 44 then -- ",0"
+				who = line:match("^%d+,%d+,([^,]+),[^,]*,[^,]*,[^,]*,0$")
+				if who then more.names[who] = true end
+			end
+			if not who and not anew and next(more.names) then
+				who = line:match("^%d+,%d+,([^,]*)")
+				if who and not more.names[who] then who = nil end
+			end
+			if who then
+				look = look or {}
+				look[who] = true
 			end
 		end
 	end
-	if any then
-		for _, list in ipairs({ rides, team }) do
-			for i = 1, #list do
-				local at, copper, who, how, price, mark = tostring(list[i]):match("^(%d+),(%d+),([^,]*),[^,]*,?([^,]*),?([^,]*),?([^,]*)")
-				local of = who and names[who]
-				if of then
-					local mine = list == rides -- (a crew line names cashier and payee there)
-					of[#of + 1] = { list = list, i = i, seq = #of, at = tonumber(at), copper = tonumber(copper), hand = mine and how == "m",
-						price = mine and tonumber(price) or 0, more = mark == "0" }
-				end
-			end
-		end
-		for _, of in pairs(names) do
-			table.sort(of, function(a, b)
-				if a.at ~= b.at then return a.at < b.at end
-				if a.more ~= b.more then return b.more end
-				return a.seq < b.seq
-			end)
-			local last, got, hand, price
-			for _, x in ipairs(of) do
-				local goesOn = x.more and last ~= nil and x.at - last <= ONE_RIDE
-				if not goesOn then got, hand, price = 0, 0, 0 end
-				last, price = x.at, math.max(price, x.price)
-				local cover = x.hand and 0 or math.min(hand, x.copper)
-				hand = x.hand and hand + x.copper or hand - cover
-				local now = got + x.copper - cover
-				if goesOn then
-					out[x.list][x.i] = { cover = cover, gold = got > 0, tip = price > 0 and math.max(0, now - price) - math.max(0, got - price) or 0 }
-				end
-				got = now
-			end
-		end
+	if not look and not anew then return was end
+	-- (a new table whenever an answer is another one: Core.Wrapped asks that)
+	local out = { [rides] = {}, [team] = {} }
+	for _, list in ipairs(anew and {} or { rides, team }) do for i, x in pairs(was[list]) do out[list][i] = x end end
+	for who in pairs(look or {}) do
+		local new, of = moreOf(who, rides, team)
+		for _, x in ipairs(of) do out[x.list][x.i] = new[x.list][x.i] end
 	end
-	moreKept = { edits = ridesEdits, rides = rides, team = team, nr = nr, nt = nt, lr = rides[nr], lt = team[nt], out = out }
+	-- (a list whose own lines moved is read anew by everybody who asks about it)
+	if goneR == 0 and answersMoved(was[rides], out[rides], fromR) or goneT == 0 and answersMoved(was[team], out[team], fromT) then more.redone = more.redone + 1 end
+	more.out = out
 	return out
+end
+-- Somebody else says the log changed: any line may be another one now, so all of it is read anew.
+W.Listen("DRIVE_LOG", function() if not mine then ridesEdits = ridesEdits + 1 end end)
+
+-- Where the lines from `since` on begin: every line was written after the one before it, so the place is found in a few looks. 1 (read
+-- them all) for a list that is not in the order of time or has a line without one.
+local order = setmetatable({}, { __mode = "k" }) -- [list] = { mark, fine, at }
+local function lineAt(line) return tonumber((tostring(line):match("^(%d+),"))) end
+local function firstSince(list, since)
+	local o = order[list]
+	if not o then o = { mark = {} } order[list] = o end
+	local from, gone = readFrom(o.mark, list)
+	if not gone then o.fine, o.at = true, 0 end
+	for i = from, #list do
+		if not o.fine then break end
+		local at = lineAt(list[i])
+		if at and at >= o.at then o.at = at else o.fine = false end
+	end
+	if not o.fine then return 1 end
+	local lo, hi = 1, #list + 1
+	while lo < hi do
+		local mid = math.floor((lo + hi) / 2)
+		if lineAt(list[mid]) >= since then hi = mid else lo = mid + 1 end
+	end
+	return lo
 end
 
 -- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none), and what DR.MoreGold knows of it.
 -- When `reset` and `resetKey` are passed, lines predating the earnings reset report copper = 0.
-local function eachRide(list, since, fn, reset, resetKey)
+local function eachRide(list, since, fn, reset, resetKey, from)
 	local goOn = DR.MoreGold()[list] or {}
-	for idx, line in ipairs(list) do
-		local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
+	for idx = from or since > 0 and firstSince(list, since) or 1, #list do
+		local at, copper, rest = tostring(list[idx]):match("^(%d+),(%d+),(.*)$")
 		at = tonumber(at)
 		if at and at >= since then
 			local parts = {}
@@ -1096,7 +1221,7 @@ local function eachRide(list, since, fn, reset, resetKey)
 			local more = goOn[idx]
 			if more then c = c - more.cover end
 			if resetKey and isBeforeEarningsReset(reset, resetKey, idx, at) then c = 0 end
-			fn(at, c, parts, more)
+			fn(at, c, parts, more, idx)
 		end
 	end
 end
@@ -1125,8 +1250,8 @@ function DR.LogTotals(since, scope)
 			t.copper, t.rides = t.copper + copper, t.rides + (more and 0 or 1)
 		end, l.earningsReset, "teamN")
 	end
-	for _, line in ipairs(l.asks) do
-		local at, want = tostring(line):match("^(%d+),(%a+),")
+	for i = firstSince(l.asks, since), #l.asks do
+		local at, want = tostring(l.asks[i]):match("^(%d+),(%a+),")
 		if at and tonumber(at) >= since then
 			t.asks = t.asks + 1
 			if want == "match" then t.match = t.match + 1 end
@@ -1192,8 +1317,8 @@ function DR.Hours(days, scope)
 	end
 	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
 	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
-	for _, line in ipairs(l.asks) do
-		local at = tonumber(tostring(line):match("^(%d+),"))
+	for i = firstSince(l.asks, since), #l.asks do
+		local at = lineAt(l.asks[i])
 		if at and at >= since then
 			local b = out[hourOf(at)]
 			b.asks = b.asks + 1
@@ -1231,8 +1356,8 @@ local function slots(days, scope)
 	end
 	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
 	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
-	for _, line in ipairs(l.asks) do
-		local at = tonumber(tostring(line):match("^(%d+),"))
+	for i = firstSince(l.asks, since), #l.asks do
+		local at = lineAt(l.asks[i])
 		if at and at >= since then
 			local s = slot(wdayOf(at), hourOf(at))
 			s.asks = s.asks + 1
@@ -1344,37 +1469,24 @@ end
 -- (2.6.3, 263-D12) Consecutive server days with at least one paid fare (copper > 0).
 -- Returns streakDays, hasToday (true when today has a paid fare; false when the streak
 -- ended yesterday and one fare today keeps it; 0, false when yesterday was missed).
-local streakCache
+-- (3.0.2) The days with a paid fare are kept, and only the log's new lines are looked at: this is asked at every line of the log.
+local paid = { rides = {}, team = {} }
 function DR.Streak(atSec)
 	local l = log()
 	if not l then return 0, false end
 	local today = serverDayNum(atSec)
-	local nr, nt = #l.rides, #l.team
-	local lr, lt = l.rides[nr], l.team[nt]
-	local c = streakCache
-	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
-		return c.n, c.hasToday
+	DR.MoreGold() -- (first: it may give an older line another answer)
+	local fromR, goneR = readFrom(paid.rides, l.rides)
+	local fromT, goneT = readFrom(paid.team, l.team)
+	if goneR ~= 0 or goneT ~= 0 or paid.redone ~= more.redone then paid.days, paid.redone, fromR, fromT = {}, more.redone, 1, 1 end
+	if fromR <= #l.rides or fromT <= #l.team then
+		local function mark(at, copper) if copper > 0 then paid.days[serverDayNum(at)] = true end end
+		eachRide(l.rides, 0, mark, nil, nil, fromR)
+		eachRide(l.team, 0, mark, nil, nil, fromT)
 	end
-	local paidDays = {}
-	local function mark(at, copper)
-		if copper > 0 then
-			local d = serverDayNum(at)
-			if d <= today then paidDays[d] = true end
-		end
-	end
-	eachRide(l.rides, 0, mark)
-	eachRide(l.team, 0, mark)
-	local hasToday = paidDays[today] == true
-	local start = hasToday and today or (today - 1)
-	local n = 0
-	if paidDays[start] then
-		local d = start
-		while paidDays[d] do
-			n = n + 1
-			d = d - 1
-		end
-	end
-	streakCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n, hasToday = hasToday }
+	local hasToday = paid.days[today] == true
+	local d, n = hasToday and today or today - 1, 0
+	while paid.days[d] do n, d = n + 1, d - 1 end
 	return n, hasToday
 end
 
@@ -1387,7 +1499,7 @@ function DR.TonightRides(atSec)
 	local nr, nt = #l.rides, #l.team
 	local lr, lt = l.rides[nr], l.team[nt]
 	local c = tonightCache
-	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
+	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt and c.edits == ridesEdits and c.cut == DR.RidesCut() then
 		return c.n
 	end
 	local n = 0
@@ -1397,40 +1509,34 @@ function DR.TonightRides(atSec)
 	end
 	eachRide(l.rides, since, count)
 	eachRide(l.team, since, count)
-	tonightCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n }
+	tonightCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, edits = ridesEdits, cut = DR.RidesCut(), n = n }
 	return n
 end
 
 -- (2.6.4, 06b) All-time and current-shift paid rides from this account's own log (account-wide, like trips).
-local helpedCache
+-- (3.0.2: the total is kept and only new lines are added to it; the shift's are read from its start on)
+local helped = { mark = {} }
 function DR.RidersHelped()
 	local l = log()
 	if not l then return 0, 0 end
 	local sh = l.shift
 	local openShift = type(sh) == "table" and tonumber(sh.start) and not sh.stop
 	local shiftStart = openShift and tonumber(sh.start) or nil
-	local nr = #l.rides
-	local lr = l.rides[nr]
-	local c = helpedCache
-	if c and c.l == l and c.nr == nr and c.lr == lr and c.shiftStart == shiftStart then
-		return c.total, c.tonight
-	end
-	local total, tonight = 0, 0
 	local goOn = DR.MoreGold()[l.rides]
-	for i = 1, nr do
-		local line = l.rides[i]
-		local at, copper = tostring(line):match("^(%d+),(%d+),")
-		copper = tonumber(copper) or 0
-		if copper > 0 and not (goOn[i] and goOn[i].gold) then
-			total = total + 1
-			if shiftStart then
-				at = tonumber(at)
-				if at and at >= shiftStart then tonight = tonight + 1 end
-			end
+	local function countFrom(from, since)
+		local n = 0
+		for i = from, #l.rides do
+			local at, copper = tostring(l.rides[i]):match("^(%d+),(%d+),")
+			if (tonumber(copper) or 0) > 0 and not (goOn[i] and goOn[i].gold) and (not since or tonumber(at) >= since) then n = n + 1 end
 		end
+		return n
 	end
-	helpedCache = { l = l, nr = nr, lr = lr, shiftStart = shiftStart, total = total, tonight = tonight }
-	return total, tonight
+	local from, gone = readFrom(helped.mark, l.rides)
+	if gone ~= 0 or helped.redone ~= more.redone then helped.total, helped.redone, helped.tonight, from = 0, more.redone, nil, 1 end
+	if from <= #l.rides or helped.start ~= shiftStart then helped.tonight = nil end
+	helped.total = helped.total + countFrom(from)
+	if not helped.tonight then helped.start, helped.tonight = shiftStart, shiftStart and countFrom(firstSince(l.rides, shiftStart), shiftStart) or 0 end
+	return helped.total, helped.tonight
 end
 
 -- (2.6.3, 263-D12) True when tonight's paid total strictly beats every earlier server day
@@ -1575,12 +1681,6 @@ end
 -- on now is not counted: lines from after the rider joined this queue are left out.
 -- (3.0.0) The times come from the customer book's index of the log (Drive.Book, DR.RideTimes), which reads the log again only when a line of
 -- it changed: a buyer's ask, a rating and the minute's tick fire DRIVE_LOG too.
-W.Listen("DRIVE_LOG", function()
-	streakCache = nil
-	tonightCache = nil
-	helpedCache = nil
-end)
-
 -- The time of a log line with what its seventh field says in the fraction (one number a line: the log has 12,500), and
 -- whether such a line begins a ride. last: the time of the rider's line before it.
 local MARK_AT = { ["1"] = 0.25, h = 0.5, ["0"] = 0.75 }
@@ -1617,11 +1717,17 @@ end
 -- The last `limit` (default 5) of those rides, newest first (#837: the tooltip on the queue row's ride count).
 -- Grouped as DR.RideCount counts them. -> { total, rides = { { at, dest, paid, price, tip }, ... }, avgTip }.
 -- price and tip are nil when no line of the ride says the fare (a crew mate's line, an old line); avgTip is
--- over the listed rides that have a tip, or nil when none says the fare. Reads the whole log once, then keeps the answer.
--- The answer is kept until the log changes (the tooltip asks on every hover; 50,000 lines took 0.037 s to read):
+-- over the listed rides that have a tip, or nil when none says the fare. Reads this rider's lines (DR.RiderLines).
+-- The answer is kept until the log changes (the tooltip asks on every hover):
 -- DRIVE_LOG throws it away, and a log whose lists are other tables or another length is read again.
 local recentKept, recentRides, recentTeam, recentRideN, recentTeamN = {}, nil, nil, 0, 0
 W.Listen("DRIVE_LOG", function() recentKept = {} end)
+-- (3.0.2) The lines were put in another order or some went from the middle (Drive.Core merges the old addon's log): nothing kept holds. The
+-- ends of the lists do not always tell it: a doubled line that goes and an older one that comes leave length and last line as they were.
+function DR.LogRewritten()
+	ridesEdits, medalVer = ridesEdits + 1, medalVer + 1
+	recentKept = {}
+end
 
 function DR.RecentRides(name, limit)
 	local out = { total = 0, rides = {} }
@@ -1640,11 +1746,12 @@ function DR.RecentRides(name, limit)
 	local had = recentKept[keep]
 	if had and had.before == before then return had.out end
 	local lines = {}
+	local ridesAt, teamAt = DR.RiderLines(k)
 	for _, list in ipairs({ l.rides, l.team }) do
 		local mine = list == l.rides -- "name,dest,how,price"; a team line has no how or price
 		local nKey = mine and "ridesN" or "teamN"
-		for idx, line in ipairs(list) do
-			local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
+		for _, idx in ipairs(mine and ridesAt or teamAt) do
+			local at, copper, rest = tostring(list[idx]):match("^(%d+),(%d+),(.*)$")
 			local who = rest and rest:match("^([^,]*)")
 			at = tonumber(at)
 			if at and who ~= "" and W.Key(who) == k and not (before and at >= before) then
@@ -1862,6 +1969,8 @@ local function gaveFive(ratings)
 	end
 	return false
 end
+-- (3.0.2) What the log's rides say is kept (facts), and only new lines are read: this is asked at every payment.
+local facts = { mark = {} }
 local function medalStats()
 	local l = log()
 	if not l then return noFacts() end
@@ -1880,55 +1989,74 @@ local function medalStats()
 		and (c.out.hasShift or c.openN == openCount(l.open)) then
 		return c.out
 	end
-	local out = noFacts()
-	local shEnd = shStart and (shStop or now()) or nil
-	local shiftPaid, openHourPaid = 0, false
-	local riders, places, times = {}, {}, {}
-	eachRide(rides, 0, function(at, copper, parts, more)
+	local goOn = DR.MoreGold()[rides]
+	local s, cut = chained("rides", rides)
+	local from, gone = readFrom(facts.mark, rides)
+	if gone ~= 0 or facts.redone ~= more.redone or facts.offset ~= offset then
+		facts.redone, facts.offset, from = more.redone, offset, 1
+		facts.out, facts.places, facts.hours, facts.times = noFacts(), {}, {}, {}
+	end
+	local out, places, times = facts.out, facts.places, facts.times
+	-- whether an older line of the same rider is a paid ride too
+	local function rodeBefore(idx)
+		local id = s.prev[cut + idx]
+		while id and id > cut do
+			local x = goOn[id - cut]
+			local copper = tonumber((tostring(rides[id - cut]):match("^%d+,(%d+),"))) or 0
+			if not (x and x.gold) and copper - (x and x.cover or 0) > 0 then return true end
+			id = s.prev[id]
+		end
+		return false
+	end
+	eachRide(rides, 0, function(at, copper, parts, more, idx)
 		if copper <= 0 then return end
 		if not out.hasTip and tipOf(copper, parts, more) > 0 then out.hasTip = true end
 		if more and more.gold then return end -- (its ride is counted)
 		out.paidRides = out.paidRides + 1
-		times[#times + 1] = at
+		if not out.rushHour then times[#times + 1] = at end
 		local rname = parts[1]
-		if rname and rname ~= "" and W.Key then
-			local rk = W.Key(rname)
-			if rk and rk ~= "" and not riders[rk] then
-				riders[rk] = true
-				out.riders = out.riders + 1
-			end
-		end
+		if rname and rname ~= "" and W.Key(rname) and not rodeBefore(idx) then out.riders = out.riders + 1 end
 		local place = parts[2]
-		if place and place ~= "" then
+		if place and place ~= "" and not places[place] then
+			places[place] = true
 			if not out.farPost and W.PlaceFamily then
 				local fam = W.PlaceFamily(place)
 				if fam ~= nil and fam ~= "city" then out.farPost = true end
 			end
-			if W.PlaceKey then
-				local pk = W.PlaceKey(place)
-				if pk and pk ~= "" and not places[pk] then
-					places[pk] = true
-					out.places = out.places + 1
-				end
+			local pk = W.PlaceKey and W.PlaceKey(place)
+			if pk and pk ~= "" and not places["key:" .. pk] then
+				places["key:" .. pk] = true
+				out.places = out.places + 1
 			end
 		end
-		if not out.nightShift and type(date) == "function" then
-			local h = hourOf(at + offset)
-			if h and h >= 0 and h < 5 then out.nightShift = true end
+		if type(date) == "function" then
+			if not out.nightShift then
+				local h = hourOf(at + offset)
+				if h and h >= 0 and h < 5 then out.nightShift = true end
+			end
+			facts.hours[hourKey(at)] = true
 		end
-		if shStart and at >= shStart and at <= shEnd then
-			shiftPaid = shiftPaid + 1
-		elseif not openHourPaid and type(l.open) == "table" and type(date) == "function"
-			and (tonumber(l.open[hourKey(at)]) or 0) > 0 then
-			openHourPaid = true
-		end
-	end)
-	out.maxShift = shiftPaid
-	out.hasShift = shiftPaid >= 1 or openHourPaid
-	if #times >= 3 then
+	end, nil, nil, from)
+	if not out.rushHour and #times >= 3 then
 		table.sort(times)
 		for i = 1, #times - 2 do
-			if times[i + 2] - times[i] <= 1200 then out.rushHour = true break end
+			if times[i + 2] - times[i] <= 1200 then out.rushHour, facts.times = true, {} break end
+		end
+	end
+	local all = out
+	out = {}
+	for k, v in pairs(all) do out[k] = v end
+	-- the shift, and the hours the driver was open, are another answer every time
+	if shStart then
+		local shEnd = shStop or now()
+		eachRide(rides, shStart, function(at, copper, _, more)
+			if copper > 0 and at <= shEnd and not (more and more.gold) then out.maxShift = out.maxShift + 1 end
+		end)
+	end
+	out.hasShift = out.maxShift >= 1
+	if not out.hasShift and type(l.open) == "table" then
+		for hk in pairs(facts.hours) do
+			if (tonumber(l.open[hk]) or 0) > 0 then out.hasShift = true break end
 		end
 	end
 	out.fiveStars = gaveFive(ratings)

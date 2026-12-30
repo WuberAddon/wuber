@@ -14,7 +14,7 @@
 local _, W = ...
 W.Module("Core.PioneerList", {})
 -- BEGIN PIONEERS (tools/pioneer-list.py)
-W.PIONEER_LEFT = 1000
+W.PIONEER_LEFT = 0
 W.PIONEER_LIST = {
 }
 -- END PIONEERS

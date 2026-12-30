@@ -429,12 +429,15 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	ok(P.MarkTop(bob) >= 28, "MarkTop reserves height for toprank holder")
 	W.drivers[bob].state = "paused"
 	W.Fire("DRIVERS")
+	w:advance(1.1) -- (3.0.3: the marks follow the drivers once a second)
 	eq(P.TopRankHolder(unit), nil, "paused driver loses toprank nameplate holder")
 	W.drivers[bob].state = "closed"
 	W.Fire("DRIVERS")
+	w:advance(1.1)
 	eq(P.TopRankHolder(unit), nil, "closed/non-selling driver gets no toprank nameplate holder")
 	W.drivers[bob].state = "open"
 	W.Fire("DRIVERS")
+	w:advance(1.1)
 	ok(P.TopRankHolder(unit) ~= nil, "re-opened driver regains toprank nameplate holder")
 
 	-- No new network messages were sent for any of this

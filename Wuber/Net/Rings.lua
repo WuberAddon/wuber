@@ -128,12 +128,23 @@ local function pairHash(a, b)
 	return h
 end
 
+-- (3.0.3) The number of a pair never changes, and the ring is sorted every second: kept once worked out, for 400 names at most.
 local orderMe, orderFn
+local hashOf, hashN = {}, 0
+local function myHash(key)
+	local h = hashOf[key]
+	if not h then
+		h = pairHash(orderMe, key)
+		if hashN >= 400 then hashOf, hashN = {}, 0 end
+		hashOf[key], hashN = h, hashN + 1
+	end
+	return h
+end
 local function byOrder(me)
 	if orderMe ~= me then
-		orderMe = me
+		orderMe, hashOf, hashN = me, {}, 0
 		orderFn = function(a, b)
-			local ha, hb = pairHash(me, a.key), pairHash(me, b.key)
+			local ha, hb = myHash(a.key), myHash(b.key)
 			if ha ~= hb then return ha < hb end
 			return a.key < b.key
 		end

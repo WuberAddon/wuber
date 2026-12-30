@@ -181,11 +181,11 @@ local function ignored(key)
 			local c = DR.customers[key]
 			if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then return true end
 		end
-		if type(DR.CustomerFacts) == "function" then
-			local ok, f = pcall(DR.CustomerFacts, key)
-			if ok and type(f) == "table" and type(f.last) == "number" then
+		if type(DR.LastRideOf) == "function" then
+			local ok, last = pcall(DR.LastRideOf, key)
+			if ok and type(last) == "number" then
 				local epoch = type(time) == "function" and time() or nil
-				if epoch and epoch - f.last <= BZ.WINDOW then return true end
+				if epoch and epoch - last <= BZ.WINDOW then return true end
 			end
 		end
 	end

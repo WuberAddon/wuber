@@ -144,7 +144,7 @@ test("log reason: an invite that does not go out, or is turned away, and what co
 	eq(D.InviteAgain(r.key), true) has(c, "invite.again turned-away-before")
 	D.TurnedAway(r) D.SetPaused(true) D.InviteAgain(r.key) has(c, "invite.held second-try-waits")
 	D.SetPaused(false) r.state = "invited" r.turned = 1
-	ok(D.TurnedAway(r)) D.SetOpen(false) D.InviteAgain(r.key) has(c, "invite.held no-second-try-any-more")
+	ok(D.TurnedAway(r)) D.SetOpen(false, nil, true) D.InviteAgain(r.key) has(c, "invite.held no-second-try-any-more")
 	has(c, "invite.failed in-another-group")
 	party.InviteUnit = invite
 end)

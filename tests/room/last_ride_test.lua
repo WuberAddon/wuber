@@ -42,7 +42,7 @@ local function addRider(DR, name, state, extra)
 	return c
 end
 
-test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and finished riders are ignored", function()
+test("last ride: the question before raid summons (3.0.3: Stop asks nothing) has Last ride, Cancel, Yes; each button works and finished riders are ignored", function()
 	local w, a, DR = makeDriver()
 	local D = a.W.Driver
 	addGroupBots(w, a, { "Bob Two", "Cal Three" }, "Bob Two")
@@ -50,11 +50,11 @@ test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and 
 	-- Paid rider still in group (not gone) must NOT count as unfinished
 	addRider(DR, "Cal Three", "paid", { order = 2, paidAt = a.W.Now() - 5, gone = false })
 
-	D.SetOnline(false)
+	D.SetMode("raid")
 	w:advance(1)
 	local dlg = a.env.StaticPopupDialogs and a.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 	local shown = a.env.StaticPopup_FindVisible and a.env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
-	ok(dlg and shown, "Close popup shown for 1 unfinished rider")
+	ok(dlg and shown, "the question is shown for 1 unfinished rider")
 	eq(dlg and dlg.text, "1 rider is still with you. Stop anyway?", "only unfinished rider counted")
 	eq(dlg and dlg.button1, "Last ride", "button1 is Last ride")
 	eq(dlg and dlg.button2, "Cancel", "button2 is Cancel")
@@ -68,7 +68,7 @@ test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and 
 	eq(DR.LastRide(), false, "Cancel does not start Last ride")
 
 	-- Last ride keeps open and turns Last ride on
-	D.SetOnline(false)
+	D.SetMode("raid")
 	w:advance(1)
 	dlg = a.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 	a.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
@@ -77,8 +77,8 @@ test("last ride: Close dialog has Last ride, Cancel, Yes; each button works and 
 	ok(DR.IsOpen(), "Last ride keeps driver open")
 	eq(DR.LastRide(), true, "Last ride is active")
 
-	-- Yes (OnAlt) still closes at once
-	D.SetOnline(false)
+	-- Yes (OnAlt) closes and goes over
+	D.SetMode("raid")
 	w:advance(1)
 	dlg = a.env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 	a.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")

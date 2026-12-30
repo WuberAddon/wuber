@@ -513,7 +513,7 @@ Mod.Acts = {
 	-- the end of the ten minutes: stop taking riders
 	stop = function()
 		D.SetOnline(false)
-		if IsOpen() then return false, "riders" end -- (it asks first while riders are still there)
+		if IsOpen() then return false, "refused" end
 		D.DelistOnOffline()
 		return true
 	end,

@@ -48,8 +48,8 @@ test("r50 M: a long auto-block reason wraps and the row grows, the next row sits
 	T.clean(w)
 end) end)
 
--- guard: a rider who is still with the driver (joined) still makes Close ask; paid is finished even before leaving
-test("r50 M: Close still asks about a rider in the group, and does not ask about one who already paid", function()
+-- guard: a rider who is still with the driver (joined) makes the switch to raid summons ask (3.0.3: Stop asks nothing); paid is finished even before leaving
+test("r50 M: the switch to raid summons still asks about a rider in the group, and does not ask about one who already paid", function()
 	for _, paid in ipairs({ false, true }) do
 		local w = T.newWorld()
 		local d = T.driver(w, T.ANITA)
@@ -62,7 +62,7 @@ test("r50 M: Close still asks about a rider in the group, and does not ask about
 		local c = DR.customers[key(T.TESTCHAR)]
 		ok(c and c.state == "joined", "setup: joined")
 		if paid then DR.SetState(c, "paid") c.gone = false end
-		d.W.Driver.SetOnline(false)
+		d.W.Driver.SetMode("raid")
 		w:advance(1)
 		local shown = d.env.StaticPopup_FindVisible and d.env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 		if shown then d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS") end

@@ -38,9 +38,10 @@ X.same("a driver opens, changes the price, moves, pauses, goes on, closes, opens
 	local function told(what, fn) P.wait(w, 150, "the rider hears: " .. what, function() return fn(r.W.drivers[P.key(P.DRIVER)]) end) end
 	DR.SetPrice(13000)
 	told("1g 30s", function(x) return x and x.price == 13000 end)
+	local paused = w.time
 	DR.SetPaused(true)
 	told("paused", function(x) return x and x.state == "paused" end)
-	P.idle(w, 100)
+	P.idle(w, paused + 102.5 - w.time) -- (3.0.3: the rider hears of it sooner than main's; the driver goes on at the same moment in both)
 	DR.SetPaused(false)
 	told("open", function(x) return x and x.state == "open" end)
 	for _, n in ipairs({ P.CLICK1, P.CLICK2, P.DRIVER }) do w:move(n, "Crossroads") end
