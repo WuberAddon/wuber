@@ -230,4 +230,6 @@ UI\Stow\List.lua
 # BEGIN FEATURES (written by lua5.1 tools/features.lua --write, never by hand)
 Features\BagMarks\Feature.lua
 Features\BagMarks\Marks.lua
+Features\RidingSOS\Feature.lua
+Features\RidingSOS\SOS.lua
 # END FEATURES

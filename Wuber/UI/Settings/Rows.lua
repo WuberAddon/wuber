@@ -414,6 +414,7 @@ function PAGES.riding()
 	extras[#extras + 1] = switch("glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
 		W.L["Shows other drivers' GLOW UP over their heads while they're open as drivers. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		{ hidden = not Mod.OnlyChanged("glowOthers", db().glowOthers == false) })
+	for _, group in ipairs(W.FeatureSettingsGroups("riding")) do groups[#groups + 1] = group end
 	for _, r in ipairs(Mod.FeatureItems("riding")) do extras[#extras + 1] = r end
 	groups[#groups + 1] = { id = "extras", title = W.L["Extras"], rows = extras }
 	return Mod.ForAdvanced(groups, MORE)
@@ -1071,6 +1072,15 @@ function PARTS.choice(r, item, page)
 	for _, ch in ipairs(item.choices) do need = need + math.ceil(N(T.FitWidth(nil, ch.label, "sub", "medium")) or 0) + 2 end
 	local pad = math.floor((room - math.max(0, page.width - WIN_W) - 4 - need) / n / 2)
 	local s = T.Segmented(r, item.choices, item.value, function(v) page:Do(item.id, "value", v) end, room, 30, pad >= 7 and pad < 13 and { pad = pad } or nil)
+	for i, choice in ipairs(item.choices) do
+		if choice.texture then
+			local segment = s.buttons[i]
+			local icon = segment:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(22, 22)
+			icon:SetPoint("CENTER", segment)
+			icon:SetTexture(choice.texture)
+		end
+	end
 	st.controls[item.id] = s
 	function s.Sync(self, it) if self.value ~= it.value then self:SetValue(it.value) end end
 	return s
@@ -1412,6 +1422,10 @@ end
 -- a click or a new value: the act, what it says, and the page as it stands after it
 function Page:Do(id, field, v)
 	local item = self.items[id]
+	if item and item.commit and field then
+		local ok, accepted, words = W.Safe("feature setting", item.commit, v)
+		return self:Said(id, ok and accepted ~= false, words)
+	end
 	local arg = { id = id }
 	for k, x in pairs(item and item.arg or {}) do arg[k] = x end
 	if field then arg[field] = v end

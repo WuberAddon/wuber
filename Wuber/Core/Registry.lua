@@ -5,7 +5,7 @@
 -- W.CheckModules runs once, at PLAYER_LOGIN. And the features (docs/FEATURES.md): a folder Wuber/Features/<Name>/ declares
 -- itself once through W.Feature; the login start, the on/off switch, the settings rows, the cards and the words follow from that.
 -- API: W.Module, W.Mod, W.modules, W.CheckModules, W.Feature, W.features, W.FEATURE_PARTS, W.FeatureOn, W.FeatureShown, W.SetFeature,
---   W.FeatureSetting, W.FeatureCards, W.FeatureCommand
+--   W.FeatureSetting, W.FeatureSettingsGroups, W.FeatureCards, W.FeatureCommand
 -- Internals: (none)
 -- Uses: (none)
 -- Later: Core.Runtime (W.OnLogin, W.Safe, W.Fire, W.Print), Core.Locale (Locale.Add), Net.Base (W.NetKind, netHandler), UI.Settings.Rows
@@ -80,6 +80,7 @@ end
 -- BEGIN FEATURES (written by lua5.1 tools/features.lua --write, never by hand)
 W.FEATURE_PARTS = {
 	"Features.BagMarks.Feature", "Features.BagMarks.Marks",
+	"Features.RidingSOS.Feature", "Features.RidingSOS.SOS",
 }
 -- END FEATURES
 
@@ -179,6 +180,19 @@ function W.SetFeature(id, on)
 	end
 	W.Fire("SETTINGS", "feature." .. id)
 	return true
+end
+
+-- Custom Settings groups supplied by running features. The feature owns values and commits.
+function W.FeatureSettingsGroups(page)
+	local groups = {}
+	for _, f in ipairs(W.features) do
+		local rows = f.running and W.FeatureShown(f.id) and codeOf(f, "SettingsGroup")
+		if rows then
+			local ok, group = W.Safe("feature " .. f.id, rows, page)
+			if ok and group then groups[#groups + 1] = group end
+		end
+	end
+	return groups
 end
 
 -- The cards features put on a screen (place: "home"), under each other from `top` down. draw(parent, width, pad, top) gives the

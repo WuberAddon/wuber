@@ -371,7 +371,11 @@ test("features: a /reload with the 2.9.5 file list (no feature file loads) leave
 		return old
 	end })
 	eq(#W.features, 0, "no feature is there")
-	eq(list(W.MissingParts(), ","), "Features_BagMarks_Feature,Features_BagMarks_Marks", "what is missing")
+	local expected = {}
+	for _, module in ipairs(W.FEATURE_PARTS) do expected[#expected + 1] = module:gsub("%.", "_") end
+	ok(#expected > 0, "features are listed in the current build")
+	table.sort(expected)
+	eq(list(W.MissingParts(), ","), list(expected, ","), "every declared feature module is missing")
 	local st = settings(w, c)
 	ok(st.controls.sound, "Settings is built")
 	c.W.UI.CloseSettings()

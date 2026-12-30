@@ -2,6 +2,7 @@
 local function data(g)
 	local W, d = g.W, g.data or {}
 	W.SetAdvanced(d.adv == true)
+	if d.sos then W.SetFeature("ridingsos", true) end
 	for _, name in ipairs(d.hidden or {}) do W.HideDriver(name) end
 	W.db.onlyWhenOpened = d.quiet
 	if d.off then
@@ -28,6 +29,8 @@ return {
 	frame = function(g) return g.UI.settings.riding end,
 	data = data,
 	states = {
+		{ id = "sos", title = "Riding SOS controls", data = { sos = true }, after = to("sosEnabled"),
+			shows = { "Enable SOS", "SOS icon", "Maximum SOS fare" } },
 		{ id = "first", title = "a new player", shows = { "No pop-ups", "Flight offers" } },
 		{ id = "changed", title = "quiet, most of it off", data = { quiet = true, off = true }, shows = { "No pop-ups", "Flight offers" } },
 		{ id = "suggestions", title = "Advanced: what may come up", data = { adv = true }, after = to("flightOffers"), shows = { "Flight offers", "Suggestions" } },
