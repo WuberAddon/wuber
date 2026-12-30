@@ -301,7 +301,7 @@ function Views.driver(arg, out)
 	local fare = house and W.L["On the house"] or money(price)
 	local label = W.Lf("Summon me · %s", fare)
 	if why == "here" then
-		local place = tostring(call(W.AlreadyAt, d.dest) or d.dest)
+		local place = W.PlaceLabel(tostring(call(W.AlreadyAt, d.dest) or d.dest))
 		label = W.Lf("You're already in %s.", place)
 		out.stop = { text = W.Lf("This driver summons to %s, where you are now. Go back and pick a driver going somewhere else.", place) }
 	elseif why then
@@ -428,7 +428,7 @@ function Views.place(arg, out)
 	end
 	local words
 	if why == "here" then
-		words = W.Lf("You're already in %s.", tostring(call(W.AlreadyAt, place) or place))
+		words = W.Lf("You're already in %s.", W.PlaceLabel(tostring(call(W.AlreadyAt, place) or place)))
 	elseif why then
 		words = why == "purse" and needWords(plan.need) or BLOCK_TEXT[why] or W.L["Can't request"]
 		if why == "group" then
@@ -797,7 +797,7 @@ function Views.answer(arg, out)
 end
 
 -- (3.0.0) the button says where to: over it stand other drivers, who go elsewhere and want gold
-function Mod.RaidLabel(info) return S(info.place) and W.Lf("Summon me to %s", info.place) or W.L["Summon me"] end
+function Mod.RaidLabel(info) return S(info.place) and W.Lf("Summon me to %s", W.PlaceLabel(info.place)) or W.L["Summon me"] end
 -- { view = "raid" }: the raid leader runs summons and the player is not on the list yet, or is.
 --   queued, ask     the button: to ask, or to take it back
 function Views.raid(_, out)
@@ -989,7 +989,7 @@ Mod.Acts = {
 	end,
 	town = function(place)
 		ui.bountyRequested = true
-		UI.SetSearch(place)
+		UI.SetSearch(W.PlaceLabel(place))
 		return true
 	end,
 	pinFor = pinFor,

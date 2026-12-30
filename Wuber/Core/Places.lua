@@ -9,7 +9,7 @@
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace, W.OwnWay, W.DoorAt, W.HereIs, W.YardsApart, W.YardsTo, W.FarFrom, W.PlaceNamed, W.PlaceOfMap, W.PlaceBefore, W.ZoneSaid, W.INSTANCE_PLACE,
 --   W.NICKS, W.PlaceWords (3.0.0: a text's words, lower case, the letters of every language kept); Mod.nickList (Drive.Places)
--- Internals: call, exact, english, latin, otherWords, bare, bareWhole, among, ownNames, instanceHere, zoneAt, typedWhole, WINGS, MAP_PLACE, AREAS, LATIN, ZONE_WORDS, SIDE_OF, F, N,
+-- Internals: call, exact, english, latin, otherWords, bare, bareWhole, among, ownNames, gameName, TOWN_LANGS, instanceHere, zoneAt, typedWhole, WINGS, MAP_PLACE, AREAS, LATIN, ZONE_WORDS, SIDE_OF, F, N,
 --   DOORS, SECOND, secondDoor, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown, zoneWords, doorHere, readHere
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
@@ -23,7 +23,8 @@
 --
 --   W.PLACES               the list (see the fields below)
 --   W.PlaceLabel(name)     the text to SHOW for a place (a name or a W.PLACES entry): the client's own map name for a
---                          city or zone when Wuber shows a language, else the English name given. Display only.
+--                          city or zone when Wuber shows a language, on a Spanish client the game's name of a town or dungeon too,
+--                          else the English name given. Display only.
 --   W.NormPlace(text)      "Light's Hope" -> "lights hope"
 --   W.FindPlace(text)      a place from what a rider typed ("uc", "org", "booty"), or nil
 --   W.SearchPlaces(text)   every place that starts with / contains what was typed
@@ -410,7 +411,8 @@ fathom=Blackfathom Deeps;jail=Blackrock Mountain]] } }) do
 end
 
 -- The text to SHOW for a place. Given a place name (or a W.PLACES entry): for a city or zone with a map, on a client whose
--- language Wuber shows, the client's own map name; otherwise exactly what was given (nil stays nil). The English name
+-- language Wuber shows, the client's own map name; for a town or dungeon on a Spanish client, the game's own name of it (gameName);
+-- otherwise exactly what was given (nil stays nil). The English name
 -- stays the identity everywhere it is sent, saved, compared or looked up: use this only at a draw call.
 local shownByName = {}
 for _, p in ipairs(W.PLACES) do
@@ -420,6 +422,10 @@ end
 -- "Winterspring" for Winterquell): Wuber's own word for it, when the language file has one. Only used when the
 -- client's name is the English one unchanged, so a client that names it itself always wins.
 local ZONE_WORDS = W.LWords(function() return { Winterspring = W.LC("zone", "Winterspring") } end)
+-- The languages whose towns and dungeons are shown by the game's own name too (gameName): the ones whose screens were read with them.
+-- Another one is its code here; the names come from the game.
+local TOWN_LANGS = { esES = true, esMX = true }
+local gameName -- (below)
 function W.PlaceLabel(place)
 	local given = place
 	if type(place) == "table" then given = place.name end
@@ -427,7 +433,8 @@ function W.PlaceLabel(place)
 	local loc = W.Locale
 	if not (loc and loc.Active and loc.Active()) then return given end
 	local p = shownByName[given]
-	if not p or not (C_Map and C_Map.GetMapInfo) then return given end
+	if not p then return loc.Code and TOWN_LANGS[loc.Code()] and gameName(given) or given end
+	if not (C_Map and C_Map.GetMapInfo) then return given end
 	local okc, info = pcall(C_Map.GetMapInfo, p.mapID)
 	if okc and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
 		if info.name == given and ZONE_WORDS[given] and ZONE_WORDS[given] ~= given then return ZONE_WORDS[given] end
@@ -647,16 +654,18 @@ end
 
 -- The names this client itself has for the places, when it plays in another language than English: [name] = the place, and the same
 -- as a list { name, place, bare = its plain letters, where it has others }. nil on an English client, and until the game answers.
+-- gameName(name): the game's name of a town or dungeon as it writes it: a dungeon's by the number of its inside where it has one alone,
+-- else the first area's.
 local ownNames
 do
-	local names, list, lang
+	local names, list, lang, written
 	function ownNames()
 		local code = str(call(GetLocale)) or "enUS"
 		if code == "enUS" or code == "enGB" then return nil end
 		if names and lang == code then return names, list end
 		local CM = C_Map
 		if type(CM) ~= "table" then return nil end
-		local t, l = {}, {}
+		local t, l, areas, insides = {}, {}, {}, {}
 		local function add(text, p)
 			local n = wordsOf(text)
 			while n and n ~= "" do
@@ -669,7 +678,11 @@ do
 			end
 		end
 		for name, ids in AREAS:gmatch("([^;%d\n]+) ([%d ]+)") do
-			for id in ids:gmatch("%d+") do add(W.Plain(call(CM.GetAreaInfo, tonumber(id))), byName[W.NormPlace(name)]) end
+			for id in ids:gmatch("%d+") do
+				local own = str(W.Plain(call(CM.GetAreaInfo, tonumber(id))))
+				add(own, byName[W.NormPlace(name)])
+				areas[name] = areas[name] or own
+			end
 		end
 		for id, p in pairs(MAP_PLACE) do
 			local info = W.Plain(call(CM.GetMapInfo, id))
@@ -679,11 +692,19 @@ do
 		local here, inside = W.Plain(call(GetRealZoneText)), instanceId()
 		for id, name in pairs(W.INSTANCE_PLACE) do
 			local zone = W.Plain(call(GetRealZoneText, id))
-			if zone ~= here or id == inside then add(zone, byName[W.NormPlace(name)]) end
+			if zone ~= here or id == inside then
+				add(zone, byName[W.NormPlace(name)])
+				insides[name] = insides[name] == nil and str(zone) or false -- (false: a place with more than one inside)
+			end
 		end
 		if #l == 0 then return nil end
-		names, list, lang = t, l, code
+		for name, own in pairs(insides) do areas[name] = own and own ~= "" and own or areas[name] end
+		names, list, lang, written = t, l, code, areas
 		return names, list
+	end
+	function gameName(name)
+		local own = ownNames() and written[name]
+		return own ~= "" and own or nil
 	end
 end
 
