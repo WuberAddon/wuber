@@ -23,7 +23,7 @@ local LIST = {
 	{ kind = "words", screen = "^console_reply_on/folded", detail = "^71 words", reason = "(2.9.2) folded console with the 1-line Places summary pill below active riders" },
 	{ kind = "words", screen = "^yd_first/folded$", detail = "^7[1-7] words", reason = "(3.0.0) the whole setup of a driver on one page, by request: five lines and eleven answers of one to four words, in place of ten pages" },
 	{ kind = "words", screen = "^yd_open/folded$", detail = "^7[1-8] words", reason = "(3.0.0) the same page while an Open waits: the button has one word more" },
-	{ kind = "words", screen = "^settings_sound/folded$", detail = "^7[1-3] words", reason = "(3.0.0) a page of Settings: six rows, each with a line that says what it does, a page you chose to open" },
+	{ kind = "words", screen = "^settings_sound/folded$", detail = "^7[1-8] words", reason = "(3.0.0; 3.0.1: and Button sounds) a page of Settings: seven rows, each with a line that says what it does, a page you chose to open" },
 	-- (3.0.0) The new Ride home shows two more drivers, and a card or a notice over it is counted with it. One line for each picture, and
 	-- for each language whose number is another one, with exactly what the whole tour counted on 23 Dec (every window, size and look): one
 	-- word more is a find again

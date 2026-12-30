@@ -8,15 +8,14 @@ local function driver()
 end
 
 for _, chosen in ipairs({ 0, 60 }) do
-	test("v300 screens: open for 15 minutes after a raid is for once, the chosen clock (" .. chosen .. ") stays", function()
+	test("v300 screens: open for 15 minutes after a raid is for once, whatever an earlier version saved (" .. chosen .. ")", function()
 		local w, _, W, DR = driver()
 		local D = W.Driver
-		D.SetShiftMinutes(chosen)
+		W.Char().shiftMinutes = chosen -- (3.0.2: the shift timer is gone)
 		DR.raidEnded = true
 		ok(D.ShowRaidCard(), "control: the card")
 		ok(D.OpenFromRaidCard())
 		w:advance(5)
-		eq(D.ShiftMinutes(), chosen)
 		eq(D.ShiftTimerText(), "Open for 15 more minutes")
 		w:advance(15 * 60)
 		eq(DR.IsOpen(), false, "closed after 15 minutes, with nobody waiting")

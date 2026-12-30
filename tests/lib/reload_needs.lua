@@ -41,7 +41,7 @@ Needs.KNOWN = {
 	["Net/Transport.lua"] = { ["Net.ChannelSpread"] = SPREAD,
 		proofWanted = "nothing is missing for good: a driver's mark may turn gold a little later, by a question of its own, until the restart" },
 	["Net/RingTurn.lua"] = { ["Net.ChannelSpread"] = SPREAD },
-	["Net/Beacons.lua"] = { VigHides = "a driver with a false mark is listed like any other, without the gold, until the restart",
+	["Net/Beacons.lua"] = { VigHides = "a driver whose message fits no version is listed like any other until the restart",
 		VigHeard = GOLD, sentD = GOLD, CountBelieved = COUNT, VigLooks = "a title is compared with fewer names, as in 2.9, until the restart", ["Net.Vig"] = "every driver is listed as an older Wuber lists them, whatever version their message names, until the restart" },
 	["Net/Rides.lua"] = { VigShow = GOLD .. " (the request goes out before this is asked)" },
 	["Net/Inbox.lua"] = { VigOther = GOLD .. " (so there is no proven name to keep apart from another)", VigHeard = GOLD, ["Net.Vig"] = GOLD, ["Net.ChannelSpread"] = SPREAD, ["Net.Call"] = CALL },

@@ -193,11 +193,11 @@ test("v3 shell glass: every theme colours the glass, its line, the tab strip and
 end)
 
 test("v3 shell glass: until the new pictures are there the 2.9 handset is drawn, and it asks for no new file", function()
-	-- (a /reload straight after the update: the game knows the files of the newest release packed for the tests, and no other)
+	-- (a /reload straight after the update from 2.9: the game knows the files of 2.9.33, and no other)
 	local Old = dofile(T.dir .. "/lib/oldwuber.lua")(H)
 	local w = T.newWorld()
 	local c = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, screenW = 1920, screenH = 1080,
-		saved = { Wuber = { coach = true } }, knownFiles = { Wuber = Old.get(Old.versions[#Old.versions]).known } })
+		saved = { Wuber = { coach = true } }, knownFiles = { Wuber = Old.get("2.9.33").known } })
 	c.W.Char().frontDoor = true
 	w:advance(10)
 	-- (at login W.MissingParts asks for the number of one new picture, on a texture that is never shown: so it knows a restart is due)

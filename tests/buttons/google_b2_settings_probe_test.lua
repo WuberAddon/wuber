@@ -112,6 +112,10 @@ local PROBES = {
 		prep = function(W) W.Drive.SetOpt("skipLowOffers", false) end,
 		get = function(W) return W.Drive.opts().skipLowOffers ~= false end },
 	-- (3.0.0: a price typed here takes lower offers by itself; emptied, they are skipped again)
+	{ key = "drive.regularsAfter", sec = "driving", adv = true, kind = "field", alt = "7",
+		get = function(W) local r = W.Char().regulars; return r and r.after and tostring(r.after) or "" end },
+	{ key = "drive.regularsOff", sec = "driving", adv = true, kind = "field", alt = "15",
+		get = function(W) local r = W.Char().regulars; return r and r.off and tostring(r.off) or "" end },
 	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "1g 70s",
 		get = function(W)
 			local v = tonumber(W.Char().lowestPrice)
@@ -245,6 +249,8 @@ local PROBES = {
 	-- Map (Simple + Pioneer Advanced)
 	{ key = "mapPins", sec = "map", adv = false, kind = "toggle",
 		get = function(W) return W.db.mapPins ~= false end },
+	{ key = "dangerMarks", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.dangerMarks == true end },
 	{ key = "minimap", sec = "map", adv = false, kind = "toggle",
 		get = function(W) return not W.db.minimapHidden end },
 	{ key = "myEmblem", sec = "map", adv = true, optional = true,
@@ -253,6 +259,8 @@ local PROBES = {
 	-- Sound and effects (Simple)
 	{ key = "sound", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.sound ~= false end },
+	{ key = "clickSound", sec = "sound", adv = false, kind = "toggle",
+		get = function(W) return W.db.clickSound ~= false end },
 	{ key = "soundMaster", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.soundMaster == true end },
 	{ key = "driverSounds", sec = "sound", adv = false, kind = "segmented", alt = "fares",

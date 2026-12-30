@@ -493,6 +493,51 @@ local function Driver(key)
 	return nil
 end
 
+-- (3.0.2) Pins that lie on each other: whichever was drawn last got every click. Crowd(pin, list, size) -> the place and its drivers under this
+-- pin, cheapest first, or nil when it stands by itself. A click then opens the place's list, and the player chooses. size: how wide a pin is
+-- drawn; two of them lie on each other when their middles are closer than OVER of that. Only drivers to the same place who are not paused.
+local OVER = 0.6
+local function Middle(f)
+	local x, y = f:GetCenter()
+	x, y = W.Num(x), W.Num(y)
+	local s = W.Num(f:GetEffectiveScale()) or 1
+	if x and y then return x * s, y * s, s end
+end
+local function Crowd(pin, list, size)
+	local d = Driver(pin.key)
+	if not d or not W.Str(d.dest) then return nil end
+	local x, y, s = Middle(pin)
+	if not x then return nil end
+	local near, all = (size * s * OVER) ^ 2, { d }
+	for _, p in ipairs(list) do
+		local o = p ~= pin and p.key ~= nil and p.key ~= W.myKey and p:IsShown() and Driver(p.key) or nil
+		if o and o.state ~= "paused" and W.Str(o.dest) and (o.dest == d.dest or W.SamePlace(o.dest, d.dest)) then
+			local ox, oy = Middle(p)
+			if ox and (ox - x) ^ 2 + (oy - y) ^ 2 < near then all[#all + 1] = o end
+		end
+	end
+	if #all < 2 or pin.key == W.myKey then return nil end
+	table.sort(all, function(a, b)
+		local pa, pb = W.Num(a.price) or 0, W.Num(b.price) or 0
+		if pa ~= pb then return pa < pb end
+		return a.key < b.key
+	end)
+	return d.dest, all
+end
+-- the lines of such a pin's card: everybody there with their fare (the first CROWD_LINES), and what a click does
+local CROWD_LINES = 8
+local function CrowdLines(all)
+	local lines = {}
+	for i = 1, math.min(#all, CROWD_LINES) do
+		local d = all[i]
+		local fare = W.GuildRideWith(d) and W.L["On the house"] or W.Money(W.Num(d.price) or 0)
+		lines[i] = { W.ShowName(Mod.Text(d.name, "?"), "driver", "as") .. " · " .. fare .. (d.state == "busy" and W.L[" · busy"] or ""), "white" }
+	end
+	if #all > CROWD_LINES then lines[#lines + 1] = { "...", "muted" } end
+	lines[#lines + 1] = { W.L["Click to see every driver here."], "glow" }
+	return lines
+end
+
 local function Chosen()
 	local ride = W.ride
 	if type(ride) == "table" and LIVE[ride.state] and ride.driverKey then return ride.driverKey end
@@ -520,6 +565,8 @@ Mod.CREATOR_LEVEL = CREATOR_LEVEL
 Mod.CREATOR_SCALE = CREATOR_SCALE
 Mod.Canvas = Canvas
 Mod.Chosen = Chosen
+Mod.Crowd = Crowd
+Mod.CrowdLines = CrowdLines
 Mod.ClickOver = ClickOver
 Mod.DOT = DOT
 Mod.Driver = Driver

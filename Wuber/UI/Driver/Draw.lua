@@ -301,7 +301,7 @@ local function factsData(out, arg)
 	out.list = list
 	if not RaidMode() then
 		local level, ago = dr("DangerLevel")
-		level = N(level) or 0
+		level = UI.DangerOn() and N(level) or 0
 		if level >= 1 then
 			n = item(list, n + 1, "danger", "shield", level >= 2 and "danger2" or "danger1", W.L["Danger nearby · riders are warned"],
 				dangerTip(level, N(ago)), W.L["Danger nearby"])

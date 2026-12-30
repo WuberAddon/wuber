@@ -395,7 +395,7 @@ local function noteInto(out, rv, stranger)
 		else
 			-- enemies near the summon spot (5.6): the higher of the live message's level and the driver's own
 			local g, level, secs = rv.raw.ritual, UI.DangerOf(UI.Driver(rv.driverKey))
-			if type(g) == "table" and (N(g.danger) or 0) > level then level, secs = N(g.danger), nil end
+			if UI.DangerOn() and type(g) == "table" and (N(g.danger) or 0) > level then level, secs = N(g.danger), nil end
 			head, body = UI.DangerLine(level, secs, rv.short)
 			if head then
 				kind, title = "danger", head

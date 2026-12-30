@@ -1405,7 +1405,8 @@ local function leave(name, after, why)
 	S.leaving[l] = true
 	local was, waited, round = planned(l), false, 0
 	local function go()
-		if type(W.InCombat) == "function" and W.InCombat() then
+		local fight = type(W.InCombat) == "function" and W.InCombat()
+		if fight or BaseMod.leaveShut() then
 			waited = true
 			-- (2.6.6: also the moment the fight ends, not up to 5 s later; a one-slot rider's swap waits on this leave.
 			-- Whichever comes first goes; the other is spent.)
@@ -1416,7 +1417,7 @@ local function leave(name, after, why)
 				round = round + 1
 				go()
 			end
-			if type(W.AfterCombat) == "function" then W.AfterCombat(again) end
+			if fight and type(W.AfterCombat) == "function" then W.AfterCombat(again) end
 			W.After(5, again)
 			return
 		end

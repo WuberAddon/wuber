@@ -694,8 +694,10 @@ local function driversOf(out)
 			lines[#lines + 1] = o.short .. " · " .. fare(o)
 				.. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or wait and " · " .. wait or "")
 		end
-		lines[#lines + 1] = open and W.Lf("Click to book %s.", d.short) or W.L["Click to see this driver."]
-		pinOffer(e, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n"), "driver", d.key)
+		-- (3.0.2) several drivers: the click opens the place's list, never the page of the one who speaks for it
+		local many = #g > 1
+		lines[#lines + 1] = many and W.L["Click to see every driver here."] or open and W.Lf("Click to book %s.", d.short) or W.L["Click to see this driver."]
+		pinOffer(e, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n"), many and "place" or "driver", many and d.dest or d.key)
 	end
 	UI.CutAfter(pins, n)
 end
@@ -896,6 +898,12 @@ Mod.Acts = {
 		end
 		UI.Picked("request") -- (the driver on the next page's button is this one: the player chose)
 		if UI.Show("confirm", key) == false then return false, "closed" end
+		return true
+	end,
+	-- a pin of several drivers: the list of that place
+	place = function(place)
+		if not S(place) then return false, "place" end
+		if UI.Show("book", place) == false then return false, "closed" end
 		return true
 	end,
 	-- your own pin

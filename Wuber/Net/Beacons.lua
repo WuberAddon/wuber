@@ -15,7 +15,7 @@
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
 --   W.GlowTier, W.GlowOf (2.9.0 GLOW UP: a driver's tier as heard),
 --   W.Unchecked, NETK.{REACH_AGAIN,REACH_SETTLE,REACH_SILENT,REACH_SAVED}, Mod.bounced, Mod.reached, Mod.restoreReach (2.9.14: whom my whispers get to),
---   Mod.list, Mod.waiting, Mod.waitsFor, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list), Mod.toldFirst, NETK.REACH_FIRST (2.9.21), Mod.checking (3.0.0),
+--   Mod.list, Mod.waiting, Mod.waitsFor, Mod.takenBack, W.AskingDrivers, NETK.{REACH_GATE,REACH_HOLD,REACH_MOSTLY,REACH_TOLD,REACH_OPEN,REACH_QUEUE} (2.9.15: the one way onto the list), Mod.toldFirst, NETK.REACH_FIRST (2.9.21), Mod.checking (3.0.0), Mod.tooLow (3.0.1),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{PRICE_SETTLE,PRICE_SLIP,PRICE_KEEP,RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: glowRow, otherType, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
@@ -94,11 +94,27 @@ function W.HiddenByMe(key)
 	return key ~= nil and h[key] == true
 end
 
--- Whether this driver is not offered to the player: hidden by them, or left out for a false VIG mark (Net.Vig). Every list,
--- pin, card and suggestion asks this; what is no offer (a crew, a clicker, a rider) asks W.HiddenByMe.
+-- (3.0.1) The lowest fare is W.MIN_PRICE for everybody: whether this row asks less. Never in WUBER HOUR, which has a lower fare of
+-- its own. A row known from others' tables carries no mark of that hour: then the hour's price in that hour says enough.
+function Mod.tooLow(d)
+	local price = tonumber(d.price)
+	if not price or price <= 0 or price >= W.MIN_PRICE or d.wuberHour == true then return false end
+	return not (d.told and price <= W.WUBER_HOUR_PRICE and W.WuberHourHeard())
+end
+-- The same for a driver by key (d: their row, when it is not on the list yet). Not the driver of my ride: it goes on until it is cleared.
+local function cheap(key, d)
+	d = d or key and (W.drivers[key] or W.hiddenDrivers[key])
+	if type(d) ~= "table" or not Mod.tooLow(d) then return false end
+	local r = W.ride
+	return not (type(r) == "table" and W.Key(r.driverKey) == key)
+end
+
+-- Whether this driver is not offered to the player: hidden by them, (3.0.1) a fare under the lowest one, or left out because their D
+-- fits no version (Net.Vig fit). Every list, pin, card and suggestion asks this; what is no offer (a crew, a clicker, a rider) asks W.HiddenByMe.
 function W.IsHidden(key)
 	if W.HiddenByMe(key) then return true end
-	return Mod.anyMarked == true and W.VigHides(W.Key(key)) == true
+	key = W.Key(key)
+	return cheap(key) or Mod.anyMarked == true and W.VigHides(key) == true
 end
 
 -- The row of a driver heard now, offered to me or not.
@@ -608,7 +624,14 @@ local function hourLook()
 			end
 		end
 	end
-	if any then W.DriversChanged() end
+	if not any then return end
+	for key, d in pairs(W.drivers) do -- (3.0.1: the hour's fare is under the lowest one again)
+		if cheap(key, d) then
+			W.hiddenDrivers[key] = d
+			W.drivers[key] = nil
+		end
+	end
+	W.DriversChanged()
 end
 local function watchHour()
 	if hourWatched then return end
@@ -1202,7 +1225,7 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if type(ride) == "table" and ride.driverKey == key then ride.showPass = d.showPass == true or nil end
 	-- (2.9.9: does it fit the version it names? Only a D that got this far is judged: it takes the row, W.IsHidden says which)
 	if vig.fit then W.Safe("vig", vig.fit, key, addr, f, viaComm) end
-	if W.IsHidden(key) then
+	if cheap(key, d) or W.IsHidden(key) then
 		-- kept aside: no card, pin, toast or nameplate badge
 		W.LogState("driver.left-out", W.HiddenByMe(key) and "on-my-hidden-list" or "not-shown-here", W.HiddenByMe(key) and key or nil, nil, "out:" .. key)
 		W.hiddenDrivers[key] = d
@@ -1331,7 +1354,7 @@ function W.DriversSorted()
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
-		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then
+		if not (anyHidden and W.IsHidden(key)) and not cheap(key, d) and not (ours and drs and drs ~= "" and drs ~= ours) then
 			list[#list + 1] = d
 			stand[d] = (d.told == true and 2 or 0) + (d.wuberHour == true and d.state == "open" and 0 or 1)
 			fare[d] = orderPrice(d)
@@ -1368,7 +1391,7 @@ function W.Prominence(d)
 	local price = orderPrice(d)
 	local anyHidden = maybeHidden()
 	for key, o in pairs(W.drivers) do
-		if o.state == "open" and not (anyHidden and W.IsHidden(key)) and not (DL and DL.Quiet(o)) then
+		if o.state == "open" and not (anyHidden and W.IsHidden(key)) and not cheap(key, o) and not (DL and DL.Quiet(o)) then
 			local less = orderPrice(o) < price and 1 or 0
 			if o.told then toldN, toldCheaper = toldN + 1, toldCheaper + less
 			else n, cheaper = n + 1, cheaper + less end

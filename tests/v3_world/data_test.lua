@@ -135,7 +135,8 @@ local STATES = {
 		eq(#d.drivers, 1, "one pin a place")
 		eq(d.drivers[1].count, "2") eq(d.drivers[1].key, "cal cole", "the open driver speaks for it, dearer or not")
 		eq(d.drivers[1].tag, "90s", "with her price")
-		ok(d.drivers[1].offer.tip:find("· busy", 1, true) and d.drivers[1].offer.tip:find("Click to book Cal.", 1, true), "both are named")
+		ok(d.drivers[1].offer.tip:find("· busy", 1, true) and d.drivers[1].offer.tip:find("Click to see every driver here.", 1, true), "both are named, and the click favours neither (3.0.2)")
+		eq(d.drivers[1].offer.act, "place") eq(d.drivers[1].offer.arg, "Gadgetzan")
 	end },
 	{ id = "many_places", set = function(s)
 		for i, at in ipairs({ "Gadgetzan", "Ratchet", "Everlook", "Undercity" }) do driver(s, "driver " .. i, at, "open", 4000 + i * 1000) end

@@ -34,7 +34,7 @@ return {
 		{ id = "price_told", title = "the setup's other answer: tell them my price", data = { opts = { skipLowOffers = false } }, after = to("drive.skipLowOffers"),
 			shows = { "Skip requests that offer less than my price", "Lowest price I accept" } },
 		{ id = "price_open", title = "lower offers are heard, down to a price", after = to("drive.lowestPrice", put("drive.lowestPrice", "1g 50s")),
-			shows = { "Lowest price I accept", "WUBER HOUR" } },
+			shows = { "Lowest price I accept", "Regulars: rides needed", "WUBER HOUR" } },
 		{ id = "inviting", after = to("drive.maxGroup"), shows = { "Group size", "Pause driving when I am away, in an instance or on a flight" } },
 		{ id = "trades", after = to("drive.whisperMode"), shows = { "How whispers leave", "Chat box", "Whisper to riders already in a group" } },
 		{ id = "leavers", title = "in somebody else's crew", data = { member = true }, after = to("drive.acceptUnder"),

@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "3.0.0"
+W.VERSION = "3.0.2"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -868,8 +868,10 @@ W.DEFAULTS = {
 	sound = true,
 	soundMaster = false,    -- true: Wuber's sounds play on the Master channel
 	leadSound = true,       -- the sound for a new chat request
+	clickSound = true,      -- the soft pop of every button (3.0.1)
 	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
 	mapPins = true,         -- drivers on the world map
+	dangerMarks = false,    -- warn when enemy players were seen near a summon spot (3.0.2: off until switched on)
 	lastDest = nil,         -- the destination picked last time
 	rides = {},             -- the rider's trip history, newest last, at most 100 (W.AddTrip)
 	chars = {},             -- per character (W.Char()): driver settings
@@ -1129,8 +1131,7 @@ W.CHAR_DEFAULTS = {
 	ruleset = nil,          -- the ruleset the game last named for this character (W.Ruleset; used only with no realm name)
 	realmAsked = nil,       -- 2.9.6: the server id on which this character saw UI.Bird's realm type question
 	rank = nil,             -- { n = verified summons, seen = { [riderKey] = day } }: made by Drive.Rank on first use
-	shiftMinutes = 0,       -- 2.6.3 part-time clock: 0 = until I close, else 15 / 30 / 60
-	shiftEndsAt = 0,        -- 2.6.3 part-time clock: wall-clock time() when the timed shift ends (0 = none)
+	shiftEndsAt = 0,        -- 2.6.3 raid end card: wall-clock time() when its 15 minutes end (0 = none)
 	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line

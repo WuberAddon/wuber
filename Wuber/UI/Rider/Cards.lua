@@ -357,7 +357,11 @@ end
 -- PvP near the summon spot: the driver's beacon (D field 18, kept by Net on the
 -- driver as danger = level 0..2 and dangerAt = GetTime() of the fight; also read: dangerSecs, or
 -- the raw "level:seconds") or, during a ride, the live tracker's G. Returns level (0 when unknown), seconds since (or nil).
+-- (3.0.2) Nothing is said of it while "Danger warnings" is off, as it is at first: mobs brought to a dungeon's door by other players marked drivers
+-- who had no danger near them. What drivers send stays as it was.
+function UI.DangerOn() return type(W.db) == "table" and W.db.dangerMarks == true end
 function UI.DangerOf(d)
+	if not UI.DangerOn() then return 0, nil end
 	local raw = type(d) == "table" and (d.raw or d) or nil
 	if type(raw) ~= "table" then return 0, nil end
 	local level, secs = raw.danger, N(raw.dangerSecs)

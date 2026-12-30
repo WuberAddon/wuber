@@ -613,7 +613,7 @@ local function leave(name, after, why)
 	if type(LeaveChannelByName) ~= "function" then if after then after() end return end
 	local was, waited = n ~= nil and n == lower(W.CHANNEL), false
 	local function go()
-		if type(W.InCombat) == "function" and W.InCombat() then
+		if type(W.InCombat) == "function" and W.InCombat() or BaseMod.leaveShut() then
 			waited = true
 			W.After(5, go)
 			return

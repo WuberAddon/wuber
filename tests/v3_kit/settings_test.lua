@@ -88,6 +88,7 @@ local CHANGED = {
 
 -- every saved value of old that new does not have the same
 local function mayChange(path, was, now, old)
+	if now == nil and path:find("^chars%.[^%.]+%.shiftMinutes$") then return true end -- (3.0.2: the shift timer is gone, its minutes are cleared)
 	local rule = CHANGED[path]
 	if type(rule) ~= "table" then return rule ~= nil end
 	return was == rule.from and now == rule.to and old.drive[rule.once] == nil

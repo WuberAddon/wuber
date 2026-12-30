@@ -125,15 +125,16 @@ test("streak_records: console shows Day N, once-a-day keep-streak nudge only whi
 	d.W.Driver.RefreshNow()
 	ok(hasText(d, "Day 5 of your streak."), "shows Day 5 of your streak after fare")
 
-	-- 6. Streak line sits ABOVE the timed-shift line (09a)
-	d.W.Driver.SetShiftMinutes(15)
+	-- 6. Streak line sits ABOVE the line that counts the raid end card's 15 minutes (09b)
+	local ch = d.W.Char()
+	ch.shiftEndsAt, ch.shiftOnce = d.env.time() + 15 * 60, 15
 	d.W.Driver.RefreshNow()
 	local v = d.W.Driver.ui and d.W.Driver.ui.console
 	ok(v and v.streakLine and v.streakLine:IsShown(), "streakLine widget shown")
 	ok(v and v.shiftLine and v.shiftLine:IsShown(), "shiftLine widget shown")
 	local sy = v.streakLine:GetTop() or 0
 	local ty = v.shiftLine:GetTop() or 0
-	ok(sy > ty, "streak line is above timed-shift line")
+	ok(sy > ty, "streak line is above the line of the 15 minutes")
 
 	-- 7. Switching to Raid mode hides streak line
 	d.W.Drive.SetMode("raid")

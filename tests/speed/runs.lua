@@ -133,7 +133,7 @@ Runs.BUDGET = {
 	msgs_back = { ops = 150000, api = 1500, new = 20 },
 	-- (version 3: 192000 to 205000, 2738 and 127. The box to search a place with its three buttons, and "Also called", are made when the
 	-- driver first chooses a place)
-	sheet1 = { ops = 210000, api = 3000, new = 150 },
+	sheet1 = { ops = 222000, api = 3000, new = 150 }, -- (3.0.1: every fare on the list is held against the lowest one)
 	-- (with that sheet still open over the console: 132000. What other drivers ask is counted again every two seconds, not at each redraw)
 	drive_refresh = { ops = 150000, api = 1500, new = 20 },
 	ride3 = { ops = 1000000, api = 2000, new = 20 },

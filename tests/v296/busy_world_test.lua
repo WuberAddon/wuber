@@ -130,7 +130,7 @@ for seed in (os.getenv("WUBER_BUSY_SEEDS") or "1"):gmatch("%d+") do
 		-- and the marks did what they are for
 		local r = marked.riders[RIDERS]
 		for _, name in ipairs(REAL) do eq(r.W.IsVig(name), true, name .. " in gold") end
-		eq(r.W.IsHidden(FALSE[2]), true, "the wrong proof: left out")
+		eq(r.W.IsHidden(FALSE[2]), false, "the wrong proof: listed like everybody else (3.0.1)")
 		for _, name in ipairs(FALSE) do eq(r.W.IsVig(name), false, name) end
 	end)
 end

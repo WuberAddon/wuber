@@ -200,6 +200,9 @@ end
 
 -- [acts]
 local Acts = {}
+
+-- several drivers of one place under one pin: the list of the place; true when it opened
+function Acts.crowd(place) return W.Map.BookPlace(place) end
 -- a click on a pin: Wuber opens on that driver (never a paused one, never yourself). The player picked them: the first click on the
 -- button of the page that opens counts at once. said: a driver's key, or what the card under the mouse says, { key =, price =, place = }:
 -- then nothing opens when the driver is dearer or goes elsewhere by now -> false, "price" or "place" (the rule of the slots).
@@ -559,6 +562,11 @@ local function Tooltip(pin)
 	if not d then return end
 	Says(pin, d.key, W.Num(d.price) or 0, d.dest)
 	local title, lines = Tip({ d = d })
+	-- (3.0.2) several drivers on one spot: the card names them all, and the click opens their list. The chosen driver's pin stays theirs
+	local place, all
+	if not pin.chosen then place, all = BaseMod.Crowd(pin, BaseMod.pins, PIN * Drawn(pin, pin.fit or 1)) end
+	pin.crowd = place
+	if place then title, lines = W.Lf("To %s", W.PlaceLabel(place)), BaseMod.CrowdLines(all) end
 	local words = title
 	for _, line in ipairs(lines) do words = words .. "\n" .. tostring(line[2]) .. " " .. tostring(line[1]) end
 	if pin.tipWords == words and T.TipOwner() == pin then return end -- (a redraw that changed nothing on it)
@@ -569,7 +577,12 @@ end
 -- what a pin may do on a click, with the game's Gamepad UI on too
 local function OnPinClick(pin)
 	W.Safe("map pin", function()
-		if not pin.data or not pin.data.can then return end
+		if not pin.data then return end
+		if pin.hover and pin.crowd then -- (what its card says)
+			if Acts.crowd(pin.crowd) then T.TipHide(pin) end
+			return
+		end
+		if not pin.data.can then return end
 		if Press(pin, Mod, Again) then T.TipHide(pin) elseif pin.hover then Tooltip(pin) end
 	end)
 end

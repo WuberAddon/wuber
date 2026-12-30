@@ -473,6 +473,11 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 -- driver said nothing yet, and reads the one row it was given: nothing is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
 
+-- (3.0.1, Net/Beacons.lua, three lines: a fare under the lowest one is offered to nobody. cheap reads the one row it is asked about, a
+-- told row as well: it is left out like any other, and never warned of, sent or saved. hourLook, two lines, lays the rows that WUBER
+-- HOUR alone let ask less aside when the hour is over; a told row never has that mark, and one with such a fare is dropped there.)
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 3
+
 -- (3.0.0, Net/Discovery.lua Mod.placePicked: whom to ask once more at a place picked. A told row's driver is asked too, one plain question
 -- inside the usual cap, as nobody heard them say so themselves; nothing is taken from the row, saved, counted, picked or booked.)
 READERS["Net/Discovery.lua"] = READERS["Net/Discovery.lua"] + 1

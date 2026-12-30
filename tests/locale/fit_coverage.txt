@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1410
+count	1409
 drawn	 · away
 drawn	 · off
 drawn	 · ready
@@ -87,7 +87,6 @@ drawn	%d trips
 drawn	%d waiting
 drawn	%d%% tip
 drawn	%dg / hour
-drawn	%dm
 drawn	%dnd
 drawn	%drd
 drawn	%dst
@@ -319,6 +318,7 @@ drawn	Bring %d clickers
 drawn	Bring clickers
 drawn	Busy & few drivers
 drawn	Busy hour in %d min
+drawn	Button sounds
 drawn	Button: your click sends them.
 drawn	Buyer is at an Inn.
 drawn	Buyer is not at an Inn.
@@ -368,7 +368,6 @@ drawn	Click again to leave
 drawn	Click again to reset
 drawn	Click portals for a Warlock. Agree on your share first.
 drawn	Click to add
-drawn	Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned.
 drawn	Click to see this driver.
 drawn	Click to see your month
 drawn	Click what you want Wuber to do.
@@ -836,8 +835,6 @@ drawn	Open a few hours to find your best ones
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
 drawn	Open drivers in %s now (%d): lowest %s, middle %s, highest %s
 drawn	Open drivers now: lowest %s, middle %s, highest %s
-drawn	Open for %d minute
-drawn	Open for %d minutes
 drawn	Open for 15 minutes
 drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
@@ -846,7 +843,6 @@ drawn	Open needs 2 others in your group to click the portal: invite them from Cr
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
 drawn	Open the Helper from its icon by your clock, tick this character, then type /reload.
 drawn	Open trade
-drawn	Open until I close
 drawn	Open up
 drawn	Open with my crew on call
 drawn	Open · waiting for riders
@@ -1192,6 +1188,7 @@ drawn	The game refused the trade
 drawn	The island
 drawn	The lights over other drivers' heads.
 drawn	The network is unavailable
+drawn	The pop when you click something in Wuber.
 drawn	The portal is up
 drawn	The short line a driver adds under their place.
 drawn	The summon is at %s: check your world map to see it.

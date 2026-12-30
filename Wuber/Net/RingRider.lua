@@ -561,6 +561,7 @@ function applyRow(row, from, place, t, me)
 		L.changed = true
 		return false
 	end
+	if W.Mod("Net.Beacons").tooLow({ price = row.price, told = true }) then return false end -- (3.0.1: under the lowest fare: not listed, so nobody is asked)
 	if toldCount() >= K.TOLD_MAX or base().away(key, t) then L.st.refused = L.st.refused + 1 return false end -- (2.9.15: nor a name that bounced lately)
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
 	if not W.Mod("Net.Beacons").list(key, buildRow(row, place, from, t), from, function() applyRow(row, from, place, t, me) end) then return false end

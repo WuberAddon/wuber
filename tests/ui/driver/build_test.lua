@@ -126,8 +126,7 @@ test("ui.driver.build: E1-12 status strip gold and fare pill stay clear in folde
 	ok(not s.gold:IsTruncated(), "gold text is not truncated")
 	ok(not s.rides:IsTruncated(), "rides text is not truncated")
 	-- a short take beside a short fare: both on the line, side by side
-	-- (2.9.1) the Part-time clock is on this line now and takes its room: beside the long Thunder Bluff fare the short take
-	-- may stay stacked, so the fare is a shorter one here
+	-- (beside the long Thunder Bluff fare the short take may have no room, so the fare is a shorter one here)
 	copper = 5000
 	W.Drive.Dest = function() return "Orgrimmar" end
 	W.Driver.RefreshNow()

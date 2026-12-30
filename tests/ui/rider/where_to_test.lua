@@ -109,15 +109,9 @@ test("ui.rider.where_to: Summon me clicks WuberRequestButton -> W.Booking.Start 
 
 	local home = openSimpleHome(w, r)
 	local wh = home.where
-	-- (3.0.0) No tile is selected on open; the button asks for the choice and books nothing
-	eq(wh.selectedPlace, nil, "no tile selected on open")
-	eq(wh.go.title:GetText(), "Choose a place")
-	r:clickOn(wh.go)
-	eq(W.Booking.State().active == true, false, "nothing is booked by it")
-	-- First tile (Booty Bay): price 1g..3g -> up to 3g
-	r:clickOn(wh.tiles[1])
-	W.UI.RefreshNow()
-	eq(wh.selectedPlace, "Booty Bay", "tapping tile 1 selects Booty Bay")
+	-- (3.0.2) The first tile with a driver is selected on open (Booty Bay): price 1g..3g -> up to 3g
+	eq(wh.selectedPlace, "Booty Bay", "the first town with a driver is selected on open")
+	eq(W.Booking.State().active == true, false, "and nothing is booked by it")
 	eq(wh.go.title:GetText(), "Summon me", "gold button reads Summon me")
 	ok((wh.go.sub:GetText() or ""):find("to Booty Bay", 1, true) ~= nil, "second line names Booty Bay")
 	ok((wh.go.sub:GetText() or ""):find("up to 3g", 1, true) ~= nil, "second line shows up to 3g")

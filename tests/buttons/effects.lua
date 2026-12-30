@@ -223,7 +223,6 @@ G.rider3 = {
 	{ id = "Start driving <Button> @Decide.lua", action = "click", on = "yd_open", expect = "changed" },
 	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "trips", expect = "changed" },
 	{ id = "Camp Mojache <Button> @FlightMap.lua", action = "click", on = "flightmap_page", expect = "same", why = "a flight path that no open driver serves: its row says so and has nothing to open (no arrow)" },
-	{ id = "-- <Button> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {
 	{ id = "You Drive, You Decide <Button> @Draw.lua", skip = "a click opens the You Drive, You Decide card beside or over the window, so the walk's later clicks could hit the card; the row and the card with the big button are clicked in tests/youdecide/you_decide_test.lua" },
@@ -276,10 +275,6 @@ G.rider4 = {
 	{ id = "[pill] <Button> @Messages.lua", action = "click", on = "tip_chip", expect = "same", why = "the switch that sends this message by itself: its knob and colour move and no word does (what the click switches: tests/dec/dec_r_lines_test.lua)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", action = "click", on = "rank_own", expect = "changed" },
 	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "tip_edge", expect = "changed" },
-	{ id = "-- <Button> @State.lua", action = "click", on = "rank_card", expect = "changed", why = "the part-time clock: off, then 15, 30 and 60 minutes, and off again" },
-	{ id = "15m <Button> @State.lua", action = "click", on = "rank_own", expect = "changed" },
-	{ id = "30m <Button> @State.lua", action = "click", on = "tip_edge", expect = "changed" },
-	{ id = "60m <Button> @State.lua", action = "click", on = "tip_long", expect = "changed" },
 	{ id = "Send the greeting by itself <Button> @Messages.lua", action = "click", on = "tip_chip", expect = "same", why = "the switch that sends this message by itself: its knob and colour move and no word does (what the click switches: tests/dec/dec_r_lines_test.lua)" },
 }
 G.rider5 = {
@@ -333,7 +328,6 @@ G.rider5 = {
 	{ id = "More <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "-- <Button> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Your name <Frame> @Sheets.lua", action = "click", on = "sheet_places", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 }
 G.driver1 = {
@@ -414,10 +408,6 @@ G.driver1 = {
 	{ id = "Wait for them <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "same", why = "this answer is the lit one already (the default): a click on it changes nothing" },
 	{ id = "Stay open <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "same", why = "the light moves to this answer, no word changes; what it sets is proven in tests/youdecide/you_decide_test.lua" },
 	{ id = "Done <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
-	{ id = "-- <Button> @State.lua", action = "click", on = "console_open", expect = "changed", why = "the part-time clock: off, then 15, 30 and 60 minutes, and off again" },
-	{ id = "15m <Button> @State.lua", action = "click", on = "button_summoning", expect = "changed" },
-	{ id = "30m <Button> @State.lua", action = "click", on = "button_portal", expect = "changed" },
-	{ id = "60m <Button> @State.lua", action = "click", on = "button_waiting", expect = "changed" },
 }
 G.driver2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -512,7 +502,6 @@ G.driver3 = {
 	{ id = "Save <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "changed" },
 	{ id = "[pill] <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "same", why = "the switch that sends this message by itself: its knob and colour move and no word does (what the click switches: tests/dec/dec_r_lines_test.lua)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "-- <Button> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "{summoner} <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "changed" },
 	{ id = "{caster} <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "changed" },
 	{ id = "Send the greeting by itself <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "same", why = "the switch that sends this message by itself: its knob and colour move and no word does (what the click switches: tests/dec/dec_r_lines_test.lua)" },
@@ -635,6 +624,8 @@ G.settings1 = {
 	{ id = "Count a smaller payment as paid <Button> @Find.lua", action = "click", on = "settings_search_pay", expect = "changed" },
 	{ id = "Lowest price I accept <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What Wuber sends <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
+	{ id = "Regulars: rides needed <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" }, -- (3.0.2) "price" is in their words
+	{ id = "Regulars: percent off <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What riders see about you <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "WUBER HOUR <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What would this line do? <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
@@ -907,7 +898,6 @@ G.rider6 = {
 	{ id = "STOWAWAYS <Button> @FlightMap.lua", action = "click", on = "pay_part", expect = "changed" },
 	{ id = "Tell a Warlock <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "-- <Button> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Raid summons are stopped <Button> @Toasts.lua", skip = "what the off button of the console said: it goes away by itself before the walk clicks it" },
 }
 
@@ -1000,6 +990,8 @@ E.settings = {
 	{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.lowestPrice", label = "Lowest price I accept", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.regularsAfter", label = "Regulars: rides needed", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true, probe = "b2" },
@@ -1061,6 +1053,7 @@ E.settings = {
 	{ key = "drive.shareNotes", label = "Sharing notes with your own accounts", sec = "driving", adv = true, probe = "b2" },
 
 	-- Map (Simple + Pioneer Advanced)
+	{ key = "dangerMarks", label = "Danger warnings", sec = "riding", adv = false, probe = "b2" },
 	{ key = "mapPins", label = "Drivers on the world map", sec = "map", adv = false, probe = "b2" },
 	{ key = "minimap", label = "Minimap button", sec = "map", adv = false, probe = "b2" },
 	{ key = "myEmblem", label = "Show my Pioneer emblem", sec = "map", adv = true, probe = "b20", optional = true,
@@ -1068,6 +1061,7 @@ E.settings = {
 
 	-- Sound and effects (Simple)
 	{ key = "sound", label = "Sounds", sec = "sound", adv = false, probe = "b2" },
+	{ key = "clickSound", label = "Button sounds", sec = "sound", adv = false, probe = "b2" },
 	{ key = "soundMaster", label = "Play Wuber sounds on the Master channel", sec = "sound", adv = false, probe = "b2" },
 	{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false, probe = "b2" },
 	{ key = "leadSound", label = "Zensunim ping", sec = "sound", adv = false, probe = "b2" },

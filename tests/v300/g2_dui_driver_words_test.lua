@@ -31,20 +31,21 @@ test("driver words: a shift that brought nothing says 0g, never \"free\"", funct
 	T.clean(w)
 end)
 
-test("driver words: open for fifteen minutes this once, whatever clock was chosen", function()
+test("driver words: open for fifteen minutes this once, whatever an earlier version saved", function()
 	local w, _, W, DR = driver()
 	local D = W.Driver
-	D.SetShiftMinutes(60)
+	W.Char().shiftMinutes = 60 -- (3.0.2: the shift timer is gone)
 	DR.raidEnded = true
 	ok(D.ShowRaidCard(), "setup: the card")
 	ok(D.OpenFromRaidCard())
 	w:advance(5)
-	D.SetShiftMinutes(60)
-	eq(W.Char().shiftOnce, nil, "a clock chosen while open counts from then on")
+	eq(W.Char().shiftOnce, 15, "the card's own")
+	eq(D.ShiftTimerText(), "Open for 15 more minutes")
+	eq(D.SetShiftMinutes, nil, "nothing sets another time")
 	T.clean(w)
 end)
 
-test("driver words: open for fifteen minutes: with a rider still to go the line says fifteen, not the chosen clock", function()
+test("driver words: open for fifteen minutes: with a rider still to go the line says fifteen, not what an earlier version saved", function()
 	local w, _, W = driver()
 	local D, c = W.Driver, W.Char()
 	ok(W.Drive.SetOpen(true) ~= false)

@@ -6,7 +6,7 @@
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
 --   (D.SetOnline(false) asks "N riders are still with you. Stop anyway?" when riders are listed: D.RidersListed() -> how many),
 --   D.CanPause, D.SetPaused, D.AdvertPlan([which]), D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
---   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
+--   D.CrewShards, D.ShiftTimerText, D.CheckShiftTimer (both: the raid end card's 15 minutes),
 --   D.RidersHelpedText, D.ConsoleHasCard, D.SetMode, D.CalmSegmented, D.PlaceModeBar,
 --   Mod.Data({ view = "row" | "state" | "fare" | "take" }, out), Mod.Offers() (the buttons round the big one as they are now), Mod.Acts
 -- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
@@ -76,8 +76,8 @@ local STRIP_H = 34
 -- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
 -- space". One card holds both: the big button's slot at its top (104: the docked button's two-line title and three
 -- lines of words in the long languages and Chinese, clear of the row), then Open / Pause / Advertise as the card's bottom
--- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
--- status line above it (placeStatus). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
+-- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: Skip is on the
+-- status line above it (layStatus). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
 -- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
 -- placed (out of a fight), as before.
 local SLOT_H = 72 -- (2.9.5) slimmer again on the owner's repeated ask: one-line title, up to two lines of words
@@ -540,43 +540,11 @@ function setOnline(on, waitCrew)
 end
 
 ---------------------------------------------------------------------------
--- Part-time clock (2.6.3: 15, 30, 60 minutes, or until I close)
+-- The raid end card's 15 minutes: they run, the page says how many are left, and at the end Last ride finishes the riders who wait.
+-- (3.0.2: the shift timer, 15 / 30 / 60 minutes on a button, is gone; nothing else sets an end.)
 ---------------------------------------------------------------------------
 
-local SHIFT_CHOICES = { 0, 15, 30, 60 }
-local SHIFT_VALID = { [0] = true, [15] = true, [30] = true, [60] = true }
-
-function D.ShiftMinutes()
-	local c = Char()
-	local m = c and N(c.shiftMinutes)
-	if m and SHIFT_VALID[m] then return m end
-	return 0
-end
-
-function D.SetShiftMinutes(mins)
-	local c = Char()
-	if not c then return 0 end
-	local m = N(mins)
-	if not m or not SHIFT_VALID[m] then m = 0 end
-	c.shiftMinutes = m
-	if IsOpen() and not RaidMode() and D.Role() == "driver" and not (DR.LastRide and DR.LastRide()) then
-		c.shiftEndsAt, c.shiftOnce = m > 0 and (nowWall() + m * 60) or 0, nil
-	end
-	W.Fire("SETTINGS", "shiftMinutes")
-	D.Refresh()
-	return m
-end
-
-function D.CycleShiftMinutes()
-	local cur = D.ShiftMinutes()
-	for i, m in ipairs(SHIFT_CHOICES) do
-		if m == cur then
-			local nxt = SHIFT_CHOICES[(i % #SHIFT_CHOICES) + 1]
-			return D.SetShiftMinutes(nxt)
-		end
-	end
-	return D.SetShiftMinutes(0)
-end
+local ONCE = 15 -- minutes
 
 function D.ShiftTimerText()
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
@@ -586,36 +554,22 @@ function D.ShiftTimerText()
 	local rem = ends - nowWall()
 	if DR.LastRide and DR.LastRide() then
 		if rem > 0 then return nil end
-		local mins = N(c.shiftOnce) or D.ShiftMinutes() -- (this once: the raid card's fifteen)
-		if mins <= 0 then mins = 30 end
-		local shiftRow = W.Plural(mins, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting.")
-		return shiftRow, "amber"
+		return W.Plural(ONCE, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting."), "amber"
 	end
 	if rem > 0 then
 		local mins = math.max(1, math.ceil(rem / 60))
-		local shiftRow = W.Plural(mins, "Open for %d more minute", "Open for %d more minutes")
-		return shiftRow, "muted"
+		return W.Plural(mins, "Open for %d more minute", "Open for %d more minutes"), "muted"
 	end
 	return nil
 end
 
-local wasOpen, wasSellOpen
-local function syncShiftEndsAt()
+local wasSellOpen
+local function noteOpen()
 	local c = Char()
 	if not c then return end
-	local openNow = IsOpen()
-	local raidNow = RaidMode()
+	local openNow, raidNow = IsOpen(), RaidMode()
 	local sellOpenNow = openNow and not raidNow
-	if openNow then
-		if wasOpen == false and not raidNow and D.Role() == "driver" then
-			local mins = D.ShiftMinutes()
-			c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
-		end
-		wasOpen = true
-	else
-		c.shiftEndsAt, c.shiftOnce = 0, nil
-		wasOpen = false
-	end
+	if not openNow then c.shiftEndsAt, c.shiftOnce = 0, nil end
 	if wasSellOpen == true and not sellOpenNow and not raidNow and not dr("WantedBy") and D.Role() == "helper" then
 		D.HelperShiftEnded()
 	end
@@ -624,7 +578,7 @@ end
 
 W.Listen("SETTINGS", function(key)
 	if key == "drive" then
-		syncShiftEndsAt()
+		noteOpen()
 		D.Refresh()
 	end
 end)
@@ -644,8 +598,13 @@ function D.CheckShiftTimer()
 end
 
 W.OnLogin(function()
-	wasOpen = IsOpen()
-	wasSellOpen = wasOpen and not RaidMode()
+	-- (3.0.2) what the shift timer of an earlier version saved: its minutes, and an end that is not the raid end card's
+	local c = Char()
+	if c then
+		c.shiftMinutes = nil
+		if not N(c.shiftOnce) then c.shiftEndsAt, c.shiftOnce = 0, nil end
+	end
+	wasSellOpen = IsOpen() and not RaidMode()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
 
@@ -716,10 +675,9 @@ function D.OpenFromRaidCard()
 		call(DR.SetMode, "sell")
 	end
 	if not D.SetOnline(true) then return false end
-	-- (3.0.0) for this once: the part-time clock the driver chose stays for the next Open
-	syncShiftEndsAt()
+	-- for this once: the next Open has no end
 	local c = Char()
-	if c then c.shiftEndsAt, c.shiftOnce = nowWall() + 15 * 60, 15 end
+	if c then c.shiftEndsAt, c.shiftOnce = nowWall() + ONCE * 60, ONCE end
 	D.Refresh()
 	return true
 end
@@ -1177,7 +1135,7 @@ end
 -- Version 3: what the rows round the big button say (Mod.Data) and what their buttons do (Mod.Acts).
 -- Mod.Data({ view = }, out) -> out filled again, or nil: there is nothing to show now. Views:
 --   "row"    the buttons, each an offer or nil: go (Open or Start; posts: that click also posts the advert), close, pause, advert,
---            pick (Warlocks), skip, gift (both carry the rider they are about, arg.key), clock (the part-time clock)
+--            pick (Warlocks), skip, gift (both carry the rider they are about, arg.key)
 --   "state"  word, tone, dim (closed), me (my key, for a Pioneer's badge), key ("open" "paused" "closed" "combat", with an r before it: raid summons), live (riders can come),
 --            twice (the big button beside it says the same: the word is left out; arg.button: that button's title now)
 --   "fare"   text, price, hour (WUBER HOUR's name while it runs), act, tip, tipTitle: nil for a crew helper
@@ -1251,11 +1209,6 @@ local function advertTip()
 		.. "\n\n" .. W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you."]
 		.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 end
-local function clockTip()
-	local m = D.ShiftMinutes()
-	return (m == 0 and W.L["Open until I close"] or W.Plural(m, "Open for %d minute", "Open for %d minutes"))
-		.. "\n\n" .. W.L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."]
-end
 local function skipTip() return D.ActionTip("skip") end
 local function giftTip() return D.ActionTip("gift") end
 
@@ -1276,7 +1229,7 @@ local function skipOff(c)
 end
 
 local function rowData(out)
-	for _, k in ipairs({ "go", "close", "pause", "advert", "pick", "skip", "gift", "clock" }) do out[k] = nil end
+	for _, k in ipairs({ "go", "close", "pause", "advert", "pick", "skip", "gift" }) do out[k] = nil end
 	local open, paused, raid = IsOpen(), IsPaused(), RaidMode()
 	if runs() then
 		if open then
@@ -1302,9 +1255,6 @@ local function rowData(out)
 			else
 				offerIn(out, "advert", W.L["Advertise"], "advert", W.L["Open first, then advertise"], advertTip, W.L["Advertise"], "dark")
 			end
-			local m = D.ShiftMinutes()
-			-- (Simple: only while a time is set, to switch it off)
-			if m > 0 or W.Advanced and W.Advanced() then offerIn(out, "clock", m == 0 and "--" or W.Lf("%dm", m), "clock", nil, clockTip, W.L["Part-time clock"], m > 0 and "violet" or "dark") end
 		end
 	end
 	out.posts = out.go ~= nil and not raid and openPosts()
@@ -1435,7 +1385,6 @@ Mod.Acts = {
 		toast(D.AdvertWhy(why, wait), "warn")
 		return false, why
 	end,
-	clock = function() return D.CycleShiftMinutes() end,
 	warlocks = function() return D.ShowSheet("raidpick") end,
 	sheet = function() return D.ShowSheet("sheet") end,
 	earnings = function() return D.ShowScreen("earnings") end,
@@ -1504,9 +1453,9 @@ local function paintAdvert(v, row, waits)
 	flashAdvert(b, row.flash)
 end
 
--- the status strip, always one line: the dot and the word, the part-time clock, the shards, the fare ("50s to Undercity": a button, the
+-- the status strip, always one line: the dot and the word, the shards, the fare ("50s to Undercity": a button, the
 -- sheet) and at the right today's take ("8g today (16)": a click, Earnings), or Skip in its place
-local STRIP = { dot = 10, left = 4, gap = 8, step = 5, h = 26, fare = 21, clock = 30, skip = 58 } -- fare: the pill's air and its chevron
+local STRIP = { dot = 10, left = 4, gap = 8, step = 5, h = 26, fare = 21, skip = 58 } -- fare: the pill's air and its chevron
 local function buildStatus(v)
 	local s = CreateFrame("Frame", nil, v)
 	s:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, -2)
@@ -1555,28 +1504,22 @@ local function buildStatus(v)
 	-- (round 9) the fare's room reaches under the take's frame: the fare is on top there, so a click
 	-- by its arrow opens the price sheet
 	fare:SetFrameLevel(today:GetFrameLevel() + 2)
-	-- the part-time clock right after the word it times, and Skip (or Gift ride) at the line's end, over the take
-	v.clock = T.Pill(s, "--", "dark", STRIP.clock, STRIP.h)
+	-- Skip (or Gift ride) at the line's end, over the take
 	v.skip = T.Pill(s, "", "dark", STRIP.skip, STRIP.h)
-	for b, air in pairs({ [v.clock] = 7, [v.skip] = 7 }) do -- (this line has no room to give away: less air at a pill's ends than elsewhere)
-		b.label:ClearAllPoints()
-		b.label:SetPoint("LEFT", b, "LEFT", air, 0)
-		b.label:SetPoint("RIGHT", b, "RIGHT", -air, 0)
-	end
-	T.Box(v.clock.label, v.clock, { min = STRIP.clock, pad = 14 }) -- (it grows to the right with its word: the mouse stays on it)
+	v.skip.label:ClearAllPoints() -- (this line has no room to give away: less air at a pill's ends than elsewhere)
+	v.skip.label:SetPoint("LEFT", v.skip, "LEFT", 7, 0)
+	v.skip.label:SetPoint("RIGHT", v.skip, "RIGHT", -7, 0)
 	T.Box(v.skip.label, v.skip, { min = STRIP.skip, pad = 14 }) -- (text fit) it grows to the left with its word
 	v.skip.label:SetText(W.L["Skip"])
 	v.skip:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-	for _, b in ipairs({ v.clock, v.skip }) do
-		b:SetFrameLevel(today:GetFrameLevel() + 3)
-		b:Hide()
-	end
+	v.skip:SetFrameLevel(today:GetFrameLevel() + 3)
+	v.skip:Hide()
 	v.status = s
 end
 
 -- How the strip shares its line, once for each set of words: measured, planned, placed. It never takes a second line, so what stands under
 -- it never moves for it. What it gives up, in this order, until all that is left stands whole in one line (LADDER): "today" of the take
--- and its silver; the fare a size smaller, twice; the take; the fare's place ("50s" alone: the tip says where to); the clock; the shards.
+-- and its silver; the fare a size smaller, twice; the take; the fare's place ("50s" alone: the tip says where to); the shards.
 -- While WUBER HOUR runs its name outlasts the place's, at last under the price in two small lines. The take is never larger than the fare.
 -- Every width is measured from the words alone, so the same words give the same plan however often it is asked and whatever stood before.
 local SIZES = { "body", "sub", "caption" } -- the fare's
@@ -1585,16 +1528,16 @@ local TAKE = { "sub", "sub", "caption" } -- the take's gold beside it
 local LADDER = {
 	{ 1, 1, "full" }, { 1, 1, "short" }, { 1, 2, "short" }, { 1, 3, "short" }, { 1, 1 }, { 1, 2 }, { 1, 3 },
 	{ 2, 1, "short" }, { 2, 2, "short" }, { 2, 3, "short" }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 4, 3, "short" }, { 4, 3 }, { 3, 1, "short" }, { 3, 1 }, { 3, 3 },
-	{ 1, 3, noClock = true }, { 3, 1, noClock = true }, { 3, 3, noClock = true }, { 3, 3, noClock = true, noFuel = true },
+	{ 3, 3, noFuel = true },
 }
 
--- m: room (the strip less the dot and the word), clock, fuel, skip (nil without) and fare[which][size], take.full and take.short [size],
+-- m: room (the strip less the dot and the word), fuel, skip (nil without) and fare[which][size], take.full and take.short [size],
 -- all with the air beside them -> the rung, and the room that is left over
 local function planStatus(m)
 	for i, r in ipairs(LADDER) do
 		local fare = m.fare and m.fare[r[1]]
 		if (fare or not m.fare) and not (m.skip and r[3]) then
-			local need = (r.noClock and 0 or m.clock) + (r.noFuel and 0 or m.fuel) + (fare and fare[r[2]] or 0)
+			local need = (r.noFuel and 0 or m.fuel) + (fare and fare[r[2]] or 0)
 				+ (m.skip or r[3] and m.take[r[3]][r[2]] or 0)
 			if need <= m.room or i == #LADDER then return r, m.room - need end
 		end
@@ -1635,14 +1578,13 @@ local function sized(fs, size, weight)
 	if fs.wuberBase ~= T.SIZE[size] or fs.wuberPx ~= T.SIZE[size] then T.SetFont(fs, size, weight) end
 end
 
-local LINE = { "word", "badge", "fare", "gold", "brief", "full", "short", "clock", "skip", "fuel", "epoch" }
+local LINE = { "word", "badge", "fare", "gold", "brief", "full", "short", "skip", "fuel", "epoch" }
 local function layStatus(v, d)
 	if not T.Changed(v.statusBox, d, LINE) then return end
 	local s, L = v.status, d.words
 	local full = SLOT_W - d.badge - STRIP.left - STRIP.dot - STRIP.gap
 	local m = v.statusMeasures or { take = { full = {}, short = {} } }
 	v.statusMeasures = m
-	m.clock = d.clock and math.max(STRIP.clock, wide(d.clock, "sub", "medium") + 14) + STRIP.step or 0
 	m.fuel = d.fuel + STRIP.step + 2
 	m.skip = d.skip and math.max(STRIP.skip, wide(d.skip, "sub", "medium") + 14) + STRIP.step or nil
 	m.fare = L and {} or nil
@@ -1658,8 +1600,8 @@ local function layStatus(v, d)
 	local word = wide(d.word, "body", "bold")
 	m.room = full - word
 	local r, left = planStatus(m)
-	-- a long state, "Last ride: 5 riders to go", stands in two small lines before the clock or the shards go
-	local small = r.noClock == true or r.noFuel == true or left < 0
+	-- a long state, "Last ride: 5 riders to go", stands in two small lines before the shards go
+	local small = r.noFuel == true or left < 0
 	if small then
 		word = twoLines(d.word)
 		m.room = full - word
@@ -1673,17 +1615,13 @@ local function layStatus(v, d)
 	sized(s.word, small and "caption" or "body", "bold")
 	s.word:SetText(d.word)
 	s.word:SetShown(d.word ~= "")
-	local clockOn, fuelOn = d.clock and not r.noClock, not r.noFuel
-	v.clock:SetShown(clockOn)
-	if clockOn then v.clock:SetWidth(m.clock - STRIP.step) end
+	local fuelOn = not r.noFuel
 	if m.skip then v.skip:SetWidth(m.skip - STRIP.step) end
 	s.fuel:SetShown(fuelOn)
 	local at = s.word
-	for _, part in ipairs({ clockOn and v.clock or false, fuelOn and s.fuel or false }) do
-		if part then
-			T.PlaceOnce(part, "LEFT", at, "RIGHT", STRIP.step, 0)
-			at = part
-		end
+	if fuelOn then
+		T.PlaceOnce(s.fuel, "LEFT", at, "RIGHT", STRIP.step, 0)
+		at = s.fuel
 	end
 	if L then
 		v.fare:SetWidth(m.fare[r[1]] and m.fare[r[1]][r[2]] or 60) -- (the room before the words: they are fitted to it as they are set)
@@ -1753,9 +1691,8 @@ local function drawStatus(v)
 	end
 	if s.wisps then showAt(s.wisps, d.live) end
 	textColourAt(s.word, T.RGB(d.dim and "quiet" or "white"))
-	-- the clock and Skip (Gift ride): the row's, on this line
+	-- Skip (Gift ride): the row's, on this line
 	local other = row.gift or row.skip
-	offerTo(v.clock, row.clock)
 	offerTo(v.skip, other)
 	W.Mod("UI.Driver.Draw").Shows("skip", v.skip, other and other.act .. " " .. tostring(other.arg.key or other.arg.kind) or nil)
 	showAt(v.fare, fare ~= nil)
@@ -1765,7 +1702,7 @@ local function drawStatus(v)
 	local key = fare and (fare.text .. "|" .. (fare.price or "") .. "|" .. (fare.hour or "")) or nil
 	if line.fare ~= key or line.epoch ~= drawEpoch then line.fare, line.epoch, line.words = key, drawEpoch, fare and fareWords(fare) end
 	line.word, line.badge, line.gold, line.brief, line.full, line.short = d.twice and "" or d.word, s.pioneerShift or 0, take.gold, take.brief, take.full, take.short
-	line.clock, line.skip, line.fuel = row.clock and row.clock.label or false, other and other.label or false, N(s.fuel.w) or 34
+	line.skip, line.fuel = other and other.label or false, N(s.fuel.w) or 34
 	layStatus(v, line)
 end
 -- [end]

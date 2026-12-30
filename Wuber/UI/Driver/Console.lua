@@ -1,6 +1,6 @@
 -- Module: UI.Driver.Console
 -- Purpose: Screens, sheets and the big button's dock (D.ShowScreen, D.ShowSheet, D.Slot, D.SyncDock),
---   the big button's place, Skip, the Part-time clock and the controls under it, built and painted, the scroll warnings, refresh, D.Build, the Drive tab, wiring.
+--   the big button's place, Skip and the controls under it, built and painted, the scroll warnings, refresh, D.Build, the Drive tab, wiring.
 -- API: D.ShowScreen, D.CurrentScreen, D.ShowSheet, D.SheetOpen, D.CloseSheets, D.PageOver, D.Slot, D.SlotWords, D.SyncDock, D.Refresh,
 --   D.PillKind, D.PillWord, D.ActionTipTitle, D.PillTipTitle, D.ActionTip, D.SkipTip, D.GiftTip, D.PillTip, D.CanGiftTarget, D.GiveRide (3.0.0),
 --   D.Whom(kind) (everybody Skip or Gift ride can be about now), D.SkipClick(key, named), D.GiftClick(key, named) (key: the rider the
@@ -62,7 +62,7 @@ function D.WrapLines(fs, n)
 end
 
 ---------------------------------------------------------------------------
--- The big button's place, the pills under it, Skip and the Part-time clock: built once (UI.Driver.Build's buildConsole), painted
+-- The big button's place, the pills under it and Skip: built once (UI.Driver.Build's buildConsole), painted
 -- each refresh (UI.Driver.Draw's drawConsole)
 ---------------------------------------------------------------------------
 

@@ -391,7 +391,7 @@ local function tour(w, c, steps, site)
 				local fill = type(o) == "table" and type(o.fill) == "table" and o.fill or nil
 				local before = fill and colourOf(fill)
 				-- (design 2) the walk itself flips the Sound switch, now straight on the Settings home: sound on for each press
-				if c.W and c.W.db then c.W.db.sound = true end
+				if c.W and c.W.db then c.W.db.sound, c.W.db.clickSound = true, true end -- (3.0.1: and "Button sounds")
 				local n0 = #c.sounds
 				local down = f:GetScript("OnMouseDown")
 				if down then down(f, "LeftButton") end
@@ -418,7 +418,7 @@ local function tour(w, c, steps, site)
 				w:advance(1.5)
 			end
 			if per[kind] <= 3 and f:IsVisible() and not off(f) then
-				if c.W and c.W.db then c.W.db.sound = true end
+				if c.W and c.W.db then c.W.db.sound, c.W.db.clickSound = true, true end
 				local n0 = #c.sounds
 				local skip
 				if e.click == "OnClick" then

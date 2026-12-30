@@ -9107,6 +9107,11 @@ function World:addClient(name, opts)
 	-- (3.0.0) the founder has no look of their own any more; the tests of the drawing that is left ask for the old one by name
 	-- (tests/lib/founder_look.lua)
 	if H.founderLook and client.W then client.W.IsCreator = client.W.IsFounder end
+	-- (3.0.1) a driver who asks under 1g is offered to nobody; the older tests in tests/lib/low_fares.lua have such drivers, and see them
+	-- (3.0.2) the danger mark is off until switched on; the older tests in tests/lib/danger_on.lua look at it, and have it on
+	if H.dangerOn and client.W and client.W.UI then client.W.UI.DangerOn = function() return true end end
+	local beacons = H.lowFares and client.W and client.W.modules and client.W.modules["Net.Beacons"] and client.W.Mod("Net.Beacons")
+	if beacons and beacons.tooLow then beacons.tooLow = function() return false end end
 	-- (2.4.8) Open needs the crew (DR.CrewShort: 3 of the crew in the group, sell mode). Older tests drive solo, so
 	-- they keep the behaviour from before the rule: it is off unless the test opts in, opts.crewRule at creation or
 	-- client.crewRule = true at run time (tests/driverpause/crew_ready_test.lua). Only the check is wrapped (through

@@ -4,7 +4,7 @@
 -- S.data(g) reads g.data:
 --   simple, closed, short (the crew is not in the group), paused, auto ("away" "flight" "instance" "crew"), helper, me (a class other than
 --   Warlock is told in the declaration), pioneer (its number)
---   last (riders to go on a last ride), clock (15, 30, 60), left (minutes until the shift ends)
+--   last (riders to go on a last ride), left (minutes left of the raid end card's 15)
 --   price, dest, places (2 or more: one price for so many places), hour (WUBER HOUR), today = { rides, copper }, shards
 --   advert: "ready" "due" "wait" "channel" "crew" "spam" "combat"
 --   plan = { title, sub, color, size }: what the big button says. next: the rider that Skip or Gift ride is about, S.rider(...)
@@ -90,7 +90,6 @@ function S.data(g)
 	local ch = W.Char()
 	ch.wizard, ch.welcomed = true, true
 	ch.crew = { { name = "Mia Runner", role = "lock", app = true }, { name = "Nia Walker", role = "helper", app = true } }
-	ch.shiftMinutes = d.clock or 0
 	W.db.holdTip = true
 	if D.SetupDue then D.SetupDue = always(false) end
 
@@ -114,7 +113,7 @@ function S.data(g)
 		D.Role, DR.Role = always("driver"), always("driver")
 		DR.Summoners = always({ "mia runner" })
 	end
-	ch.shiftEndsAt = d.left and g.env.time() + d.left * 60 - 5 or 0
+	ch.shiftEndsAt, ch.shiftOnce = d.left and g.env.time() + d.left * 60 - 5 or 0, d.left and 15 or nil
 
 	-- the crew, the fare, the day
 	DR.Crew = function()

@@ -56,7 +56,7 @@ end
 
 test("v3 maps mouse: a click on a pin opens the driver its card names, also when the list changed order under the mouse", function()
 	local w, r = world()
-	driver(r, "bob stone", { price = 50000, x = 0.500 }) driver(r, "mia runner", { price = 90000, x = 0.503 })
+	driver(r, "bob stone", { price = 50000, x = 0.500 }) driver(r, "mia runner", { price = 90000, x = 0.503, dest = "Crossroads" }) -- (3.0.2: one place would be the list's click)
 	open(w, r)
 	r:hoverOn(pinOf(r, "mia runner")) w:advance(0.5)
 	local at, log = r.mouseAt, watch(r)
@@ -69,17 +69,21 @@ test("v3 maps mouse: a click on a pin opens the driver its card names, also when
 end)
 
 test("v3 maps mouse: in a stack of drivers with random changes a click opens what the card says, or nothing", function()
-	local opened, looks = 0, 0
-	for seed = 1, 3 do
+	local opened, looks, lists, blank = 0, 0, 0, 0
+	for seed = 1, 6 do
 		local rnd = seed * 7919
 		local function pick(n) rnd = (rnd * 16807) % 2147483647 return rnd % n + 1 end
 		local w, r = world()
-		for i = 1, 8 do driver(r, "driver " .. i, { price = 1000 * i, x = 0.5 + i * 0.002 }) end
+		local many = seed % 2 == 1 and 8 or 3 -- (3.0.2: with few of them each place often has one driver, whose page the click opens)
+		for i = 1, many do driver(r, "driver " .. i, { price = 1000 * i, x = 0.5 + i * 0.002 }) end
 		open(w, r)
 		local log = watch(r)
-		r:hoverOn(pinOf(r, "driver " .. pick(8)))
+		local list -- (3.0.2) several drivers to one place under the mouse: the click opened that place's list
+		local show = r.W.UI.Show
+		r.W.UI.Show = function(a, b, ...) if a == "book" then list = b end return show(a, b, ...) end
+		r:hoverOn(pinOf(r, "driver " .. pick(many)))
 		for step = 1, 20 do
-			local key = "driver " .. pick(8)
+			local key = "driver " .. pick(many)
 			local d, what = r.W.drivers[key], pick(5)
 			if what == 1 then r.W.drivers[key] = not d and driver(r, key, { price = 1000 * pick(30) }) or nil
 			elseif d and what == 2 then d.state = d.state == "open" and "busy" or "open"
@@ -93,6 +97,18 @@ test("v3 maps mouse: in a stack of drivers with random changes a click opens wha
 			local f = r:clickAt(r.mouseAt.x, r.mouseAt.y)
 			looks = looks + 1
 			local got = log[2]
+			if list then
+				lists = lists + 1
+				if says == "" then blank = blank + 1 end
+				ok(says == "" or has(says, "To " .. list) and has(says, "Click to see every driver here."), ("seed %d, step %d: %q, and the list of %s opened"):format(seed, step, says, list))
+				eq(got, nil, "nobody was picked")
+				list = nil
+				r.W.UI.Toggle(false) w:advance(1)
+				r.W.Map.Open(BARRENS) w:advance(1)
+				local on = {}
+				for _, p in ipairs(pins(r)) do if p:IsVisible() then on[#on + 1] = p end end
+				r:moveMouse(5, 5) if #on > 0 then r:hoverOn(on[pick(#on)]) end w:advance(0.5) -- (the map is opened anew: the mouse comes onto a pin again)
+			end
 			if got then
 				opened = opened + 1
 				local g = r.W.drivers[got]
@@ -105,7 +121,7 @@ test("v3 maps mouse: in a stack of drivers with random changes a click opens wha
 		end
 		T.clean(w)
 	end
-	ok(opened >= 10, ("control: some clicks opened a page (%d of %d)"):format(opened, looks))
+	ok(opened >= 3 and lists - blank >= 10, ("control: some clicks opened a page (%d) and some a list (%d, %d of them with no card up), of %d"):format(opened, lists, blank, looks))
 end)
 
 test("v3 maps mouse: a price that rose a moment before the click opens nothing; read, it opens", function()

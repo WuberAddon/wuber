@@ -19,6 +19,7 @@ end
 local function data(g)
 	if g.data and g.data.lines then g.data.ready = ready(g.data.lines)(g) end
 	S.data(g)
+	g.W.db.dangerMarks = g.data ~= nil and g.data.danger ~= nil -- (3.0.2: "Danger warnings" are off until switched on)
 end
 local LEFT = { { key = "cal", name = "Cal Rider", at = 0, why = "left" }, { key = "dan", name = "Dan Hill", at = 0, why = "declined" } }
 local OWES = { { key = "tom", name = "Tom Marsh", due = 20000 } }

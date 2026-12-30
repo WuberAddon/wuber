@@ -1346,6 +1346,12 @@ local function otherChannels()
 	return out
 end
 
+-- (3.0.2) Whether the game may refuse a leave now: in a dungeon, raid, battleground or arena, and under an addon restriction, it said
+-- "blocked" to the player. Who wants to leave waits until they are out.
+function Mod.leaveShut()
+	return W.InInstance() == true or (type(W.Restricted) == "function" and W.Restricted() == true)
+end
+
 -- (2.7.3) The one place Wuber leaves a chat channel: a name of Wuber's own only (WuberNet, or a name of either faction's
 -- walk), never one of the game's or the player's (General, Trade, Services, LocalDefense, LookingForGroup, a custom
 -- channel of hers). Anything else is refused and counted (W.net.leaveRefused). Returns whether the leave was sent.
@@ -1564,7 +1570,7 @@ local function giveBackGameNumbers()
 	judgeReload()
 	if not entered or reloadOf or keepOurs then return end
 	if not keepFreeWaiting() then return end
-	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
+	if type(W.InCombat) == "function" and W.InCombat() or Mod.leaveShut() then return end -- (the next update or the 10 s check)
 	for _, name in ipairs(ourJoined()) do
 		local id = indexOfName(name)
 		local l = name:lower()
@@ -1705,8 +1711,8 @@ local function barChannel(why, delay, name)
 	bar.untilT = now() + NETK.BAR_WAITS[math.min(bar.n, #NETK.BAR_WAITS)]
 	if W.FindLog then W.FindLog.Channel("barred", why) end
 	local function leave()
-		if type(W.InCombat) == "function" and W.InCombat() then
-			W.After(5, leave) -- (the leave waits for the fight to end)
+		if type(W.InCombat) == "function" and W.InCombat() or Mod.leaveShut() then
+			W.After(5, leave) -- (the leave waits for the fight to end, 3.0.2: and until they are out of a dungeon)
 			return
 		end
 		Mod.leaveOurs(W.CHANNEL, "the-game-takes-nothing-there")

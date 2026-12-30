@@ -180,6 +180,11 @@ Mod.Acts = {
 		UI.Show("confirm", key)
 		return true
 	end,
+	-- (3.0.2) several drivers on one spot: the list of that place
+	place = function(place)
+		if not S(place) then return false, "place" end
+		return UI.Show("book", place) ~= false
+	end,
 	drive = function()
 		UI.SelectTab("Drive")
 		return true
@@ -304,6 +309,10 @@ local function sayPin(p)
 	local came = p.said == nil
 	p.said = W.Mod("UI.Rider.Cards").Shown(p.said, UI.Driver(p.key))
 	if came then p.said.newAt = nil end -- (the mouse has just come to it: nothing changed)
+	local Base = W.Mod("UI.Map.Base")
+	local place, all = Base.Crowd(p, p.among, MAP.pin)
+	p.crowd = place
+	if place then title, lines = W.Lf("To %s", W.PlaceLabel(place)), Base.CrowdLines(all) end
 	T.TipShow(p, title, lines, "ANCHOR_RIGHT")
 end
 
@@ -322,7 +331,11 @@ local function pinAt(m, i)
 	p.glyph:SetPoint("CENTER", p, "CENTER")
 	p.pulse = A.Pulse(p, { size = 60, colour = "magenta", alpha = 0.4, period = 3, rings = 1, start = false })
 	p:RegisterForClicks("LeftButtonUp")
-	safeScript(p, "OnClick", function(self) UI.Act(Mod, "open", self.said or self.key) end)
+	p.among = m.pins
+	safeScript(p, "OnClick", function(self)
+		if self.said and self.crowd then return UI.Act(Mod, "place", self.crowd) end -- (what its card says)
+		UI.Act(Mod, "open", self.said or self.key)
+	end)
 	safeScript(p, "OnEnter", function(self)
 		self.said = nil
 		sayPin(self)

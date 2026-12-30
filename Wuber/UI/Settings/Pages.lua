@@ -56,6 +56,11 @@ local function btn()
 	return type(b) == "table" and b or {}
 end
 -- (round 9) this window is a crew member: its passphrase and when riders are removed follow the captain's
+local function regular(which)
+	local r = char().regulars
+	local v = type(r) == "table" and tonumber(r[which]) or nil
+	return v and tostring(v) or ""
+end
 local function crewWindow()
 	local d = W.Drive
 	return type(d) == "table" and type(d.IsCaptain) == "function" and call(d.IsCaptain) == false
@@ -136,6 +141,8 @@ local VALUE = {
 		local d = DR()
 		return type(d.WuberHourOptedIn) == "function" and call(d.WuberHourOptedIn) == true
 	end,
+	["drive.regularsAfter"] = function() return regular("after") end,
+	["drive.regularsOff"] = function() return regular("off") end,
 	["drive.lowestPrice"] = function()
 		if dopts().skipLowOffers ~= false then return "" end -- (one typed long ago does nothing while lower offers are skipped)
 		local v = tonumber(char().lowestPrice)
@@ -322,6 +329,12 @@ end
 -- choose, to tell them the driver's price, has no box: while it is so its switch stands over the box
 local function price()
 	local tells = not Mod.Value("drive.skipLowOffers") and (tonumber(char().lowestPrice) or 0) <= 0
+	local regularsTip = W.L["Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log and never goes under 1g. Empty: off."]
+		.. "\n\n" .. W.L["Your own windows share this rule: switch on My own window for each other on the Crew page."]
+	-- the rule that counts is the one of the window that takes the riders: a friend's crew follows its captain's
+	local d = DR()
+	local friends = crewWindow() and not (W.InGroup() and call(d.IsLeader) == true) and call(d.BookOwn, W.Key(S(char().captain))) ~= true
+	local regularsSub = friends and W.L["Follows your driver's setting."] or W.L["Empty: off."]
 	return { id = "price", title = W.L["Price"], rows = {
 		switch("drive.skipLowOffers", W.L["Skip requests that offer less than my price"], "",
 			W.L["Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts."],
@@ -330,6 +343,9 @@ local function price()
 		item("short", "drive.lowestPrice", W.L["Lowest price I accept"], tells and W.L["Empty: off."] or W.L["Empty: lower offers are skipped."],
 			W.L["Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Empty: every offer below your price is skipped."],
 			{ room = 96, max = 16, mark = asked(), note = W.Lf("Wuber's lowest fare is %s, except during WUBER HOUR.", W.Money(W.MIN_PRICE)) }),
+		-- (3.0.2: back) a lower price for a rider who has had enough rides from this driver; off until both numbers are set
+		item("short", "drive.regularsAfter", W.L["Regulars: rides needed"], regularsSub, regularsTip, { room = 56, max = 2 }),
+		item("short", "drive.regularsOff", W.L["Regulars: percent off"], regularsSub, regularsTip, { room = 56, max = 2 }),
 		-- (2.9.1) WUBER HOUR: auto-join every day 16:20-17:19 realm time (off by default)
 		switch("drive.wuberHourAuto", W.L["WUBER HOUR"], W.L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."], -- the row's subtitle
 			W.L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."]), -- the row's tip
@@ -686,6 +702,12 @@ local SAVE = {
 		setOpt("showPass", on)
 	end,
 }
+for _, which in ipairs({ "after", "off" }) do
+	SAVE[which == "after" and "drive.regularsAfter" or "drive.regularsOff"] = function(text)
+		call(DR().SetRegularsPart, which, tonumber(((S(text) or ""):gsub("%s", ""))))
+		W.Fire("SETTINGS", "drive.regulars")
+	end
+end
 
 local function afterFight()
 	if not inCombat() then return false end

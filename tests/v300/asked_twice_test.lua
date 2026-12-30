@@ -126,11 +126,11 @@ for _, version in ipairs(Old.versions) do
 		test("asked twice: a driver with " .. version .. ", " .. lost.what .. ": one ride, one row, one fare", function() whole({ driver = version }, lost, MEANWHILE[1]) end)
 	end
 end
--- a rider who waits in the line: this Wuber's, and released ones, which ask twice only there (behind an invite they never did)
+-- a rider who waits in the line: this Wuber's, and released ones, which (before 3.0.0) ask twice only there (behind an invite they never did)
 for _, lost in ipairs(LOST) do
 	test("asked twice: a rider in the line, " .. lost.what .. ": one ride, one row, one fare", function() whole({ waits = true }, lost, MEANWHILE[1]) end)
 	for _, version in ipairs(Old.versions) do
 		test("asked twice: a rider with " .. version .. " in the line, " .. lost.what .. ": one ride, one row, one fare", function() whole({ rider = version, waits = true }, lost, MEANWHILE[1]) end)
-		test("asked twice: a rider with " .. version .. " invited at once, " .. lost.what .. ": one ride, one row, one fare", function() whole({ rider = version, asks = 1 }, lost, MEANWHILE[1]) end)
+		test("asked twice: a rider with " .. version .. " invited at once, " .. lost.what .. ": one ride, one row, one fare", function() whole({ rider = version, asks = version:find("^2%.") and 1 or nil }, lost, MEANWHILE[1]) end)
 	end
 end

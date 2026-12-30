@@ -160,12 +160,10 @@ for _, skin in ipairs(SKINS) do
 			w:advance(12)
 			local seen = { buttons = 0 }
 			report(w, "Drive Closed", sweep(d, "closed", seen), all)
-			-- the pill the maintainer saw at the Closed card's top-left: the Part-time clock (on the status line since 2.9.1)
+			-- the pill the maintainer saw at the Closed card's top-left, the Part-time clock, is gone (3.0.2)
 			local v = W.Driver.ui and W.Driver.ui.console
-			ok(v and v.clock and H.visible(v.clock), "the Part-time clock pill shows on the Closed card")
-			if v and v.clock and H.visible(v.clock) then
-				ok(words(v.clock.label) and H.visible(v.clock.label), "the clock pill has words: " .. tostring(v.clock.label:GetText()))
-			end
+			ok(v and H.visible(v.status), "control: the status line shows on the Closed card")
+			eq(v.clock, nil, "no Part-time clock on it")
 			ok(seen.buttons >= 8, "the Closed screen's buttons were looked at: " .. seen.buttons)
 			pcall(W.Driver.SetOnline, true) w:advance(3)
 			report(w, "Drive Open", sweep(d, "open"), all)

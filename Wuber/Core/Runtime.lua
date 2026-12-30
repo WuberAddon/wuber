@@ -643,6 +643,7 @@ end
 -- news (optional, true): this sound can wait, so it is not played at all while W.QuietWhy() has a reason.
 function W.Sound(which, news)
 	if not (W.db and W.db.sound and PlaySound) then return end
+	if which == "click" and W.db.clickSound == false then return end -- (3.0.1: "Button sounds" off)
 	if news and W.QuietWhy() then return end
 	local master = W.db.soundMaster == true
 	if playOne(W.SOUND[which] or which, master) then return end

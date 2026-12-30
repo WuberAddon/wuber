@@ -495,18 +495,15 @@ test("told 2915: a word that fails when it is taken holds up nobody else, and th
 	T.clean(w)
 end)
 
--- (Whoever is left out for a mark that is not theirs lies aside too, unasked: Net/Vig.lua settle puts them back.)
-test("told 2915: a driver left out for a mark who comes back into the list is asked like any other", function()
+-- (Whoever is left out because their D fits no version lies aside too, unasked: Net/Vig.lua settle puts them back.)
+test("told 2915: a driver left out by their version who comes back into the list is asked like any other", function()
 	local w, r = rider({ wait = 70 })
 	ok(r.W.SetRuleset("EU-RPPvP"), "setup: my type")
 	w:advance(3)
 	local key, V = r.W.Key("Far Aax"), r.W.Mod("Net.Vig")
 	local out, hides = {}, r.W.VigHides
-	for _, x in ipairs({ "Far Aax", "Near Aax" }) do
-		out[r.W.Key(x)] = true
-		V.marks()[r.W.Key(x)] = { row = r.W.Key(x), asks = 0, bare = 0, askAt = math.huge }
-	end
-	r.W.VigHides = function(k) return out[k] or hides(k) end -- (what a wrong proof does)
+	for _, x in ipairs({ "Far Aax", "Near Aax" }) do out[r.W.Key(x)] = true end
+	r.W.VigHides = function(k) return out[k] or hides(k) end -- (what two D that fit no version do)
 	r.W.Mod("Net.Beacons").anyMarked = true
 	w:addBot("Near Aax", { spot = SPOT })
 	say(w, r, "Far Aax") say(w, r, "Near Aax")
@@ -514,8 +511,9 @@ test("told 2915: a driver left out for a mark who comes back into the list is as
 	eq(row(r, "Far Aax"), nil, "setup: left out")
 	ok(r.W.hiddenDrivers[key], "setup: kept aside")
 	eq(questions(w, "Far Aax"), 0, "setup: not asked")
+	for k in pairs(out) do V.unfit()[k] = { n = 1, first = -math.huge, at = -math.huge, out = true } end -- (long ago: it counts no more)
 	out = {}
-	ok(r.W.SetRuleset("EU-PvE"), "setup: another type: what was judged in the old one says nothing here")
+	ok(r.W.SetRuleset("EU-PvE"), "setup: another type, so nothing vouches for them")
 	w:advance(1.2)
 	ok(row(r, "Near Aax"), "back in the list")
 	w:advance(5)

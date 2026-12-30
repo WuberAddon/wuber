@@ -494,7 +494,10 @@ local TAB_TIPS = W.LWords(function() return {
 	["Trips"] = W.L["Your rides, your rider level and the milestones you've earned."],
 	["Drive"] = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
 	-- (3.0.0) Wuber Eats (UI.Eats.Card adds the tab at login)
-	["Eats"] = W.L["A Mage can bring you food and water."],
+	-- (3.0.2) the Clickers tab stood here until 2.9: players look for it on this spot
+	["Eats"] = W.L["A Mage can bring you food and water."] .. "\n\n"
+		.. W.Lf("Looking for Clickers? They're on the Drive tab now: press \"%s\" to click for a Warlock. Warlocks who need clickers: \"%s\" is under Crew.",
+			W.L["I can click"], W.L["Find clickers"]),
 } end)
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.

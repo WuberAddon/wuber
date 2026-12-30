@@ -1,7 +1,7 @@
 -- 2.9.1: the Drive tab's status card holds the Drive row, and the card's top band is gone.
 -- The maintainer, testing the 2.9.0 RC: "the big button area and the buttons underneath it take up far too much
 -- vertical space in the main window". Now one card: the big button's slot at its top, Open / Pause / Advertise as its
--- bottom row (34 tall, 8 apart); the Part-time clock and Skip are on the status line above it. Also the
+-- bottom row (34 tall, 8 apart); Skip is on the status line above it. Also the
 -- "Checking if riders can see you..." row drew its title and the line under it on top of each other, and the
 -- "Ready to drive?" block under the card is slimmed to compact rows with inline buttons.
 -- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps, the status line, drawStatus), Build.lua (readyTitle,
@@ -99,29 +99,19 @@ test("drive status compact: one card holds the big button and the Drive row, und
 	eq(St.TOP_FIXED, 34 + 6 + 116 + 8, "the fixed top (was 254)")
 end)
 
-test("drive status compact: the Part-time clock is on the status line, one click away, with its tooltip and main's fill", function()
+-- (3.0.2: the Part-time clock, which stood between the word and the gauge, is gone)
+test("drive status compact: no Part-time clock on the status line: the shard gauge stands right after the word", function()
 	for _, size in ipairs({ "medium", "small" }) do
 		local w, d, v = console(size, false)
 		local how = size .. ": "
-		ok(v ~= nil and v.clock:IsVisible(), how .. "the clock shows")
-		local cr, sr, wr = H.rect(v.clock), H.rect(v.status), H.rect(v.status.word)
-		ok(cr.b >= sr.b - 0.5 and cr.b + cr.h <= sr.b + sr.h + 0.5, how .. "the clock is inside the status line")
-		ok(cr.l >= wr.l + wr.w, how .. "the clock is right after Closed / Open")
-		local fr = H.rect(v.status.fuel)
-		ok(fr.l >= cr.l + cr.w, how .. "the shard gauge follows the clock")
+		ok(v ~= nil and v.status:IsVisible(), how .. "control: the status line shows")
+		eq(v.clock, nil, how .. "no clock")
+		eq(d:button("--"), nil, how .. "nor a button with its word")
+		local sr, wr, fr = H.rect(v.status), H.rect(v.status.word), H.rect(v.status.fuel)
+		ok(fr.b >= sr.b - 0.5 and fr.b + fr.h <= sr.b + sr.h + 0.5, how .. "the shard gauge is inside the status line")
+		ok(fr.l >= wr.l + wr.w and fr.l <= wr.l + wr.w + 8, how .. "and right after Closed / Open, with no gap where the clock was")
 		local hr = H.rect(v.hero)
-		ok(cr.b >= hr.b + hr.h, how .. "the clock is above the card")
-		eq(d:topAt(v.clock), v.clock, how .. "the clock takes the click at its centre")
-		d:clickOn(v.clock)
-		w:advance(0.5)
-		eq((v.clock.label.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "15m", how .. "one click: 15 minutes")
-		ok(v.clock.wuberTip ~= nil or v.clock:GetScript("OnEnter") ~= nil, how .. "the clock keeps its tooltip")
-		-- (3.0.0) a button of the look like the others: violet while it runs, as quiet as Pause while it does not
-		eq(v.clock.style, "violet", how .. "15 minutes: it runs")
-		d:clickOn(v.clock) d:clickOn(v.clock) d:clickOn(v.clock)
-		w:advance(0.5)
-		eq(v.clock.label:GetText(), "--", how .. "three more clicks: off again")
-		eq(v.clock.style, "dark", how .. "and quiet")
+		ok(fr.b >= hr.b + hr.h, how .. "above the card")
 		eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 		T.clean(w)
 	end
@@ -249,7 +239,7 @@ test("drive status compact: Ready to drive block is slim with compact rows, inli
 	T.clean(w2)
 end)
 
-test("drive status compact: 2.9.1 WUBER HOUR flash, 67s status tag, clock clearance and in-console card work in compact layout", function()
+test("drive status compact: 2.9.1 WUBER HOUR flash, 67s status tag and in-console card work in compact layout", function()
 	local srvPre, srvActive = 1797783300, 1797783600
 	local w, d, v = console("small", true)
 	local W = d.W
@@ -275,14 +265,14 @@ test("drive status compact: 2.9.1 WUBER HOUR flash, 67s status tag, clock cleara
 	W.db.reduceMotion = false
 	W.Driver.RefreshNow()
 	w:advance(1)
-	ok(v.clock and v.clock:IsShown(), "Part-time clock shown during WUBER HOUR")
+	eq(v.clock, nil, "no Part-time clock during WUBER HOUR")
 	local fareTxt = v.fare and v.fare.text and v.fare.text:GetText() or ""
 	ok(fareTxt:find("67s", 1, true) ~= nil, "status line fare shows 67s: " .. fareTxt)
 	ok(fareTxt:find("WUBER HOUR", 1, true) ~= nil, "status line fare shows WUBER HOUR tag: " .. fareTxt)
-	local cr, fr2 = H.rect(v.clock), H.rect(v.fare)
+	local cr, fr2 = H.rect(v.status.fuel), H.rect(v.fare)
 	local gr2, rr2 = H.rect(v.status.gold), H.rect(v.status.rides)
 	local takeL = math.min(gr2.l, rr2.l)
-	ok(fr2.l >= cr.l + cr.w - 0.5 or fr2.b + fr2.h <= cr.b + 0.5, "WUBER HOUR fare clears Part-time clock")
+	ok(fr2.l >= cr.l + cr.w - 0.5 or fr2.b + fr2.h <= cr.b + 0.5, "WUBER HOUR fare clears the shard gauge")
 	ok(not v.today:IsShown() or fr2.l + fr2.w <= takeL + 0.5 or fr2.b + fr2.h <= math.min(gr2.b, rr2.b) + 0.5, "WUBER HOUR fare clears today's take text")
 	ok(v.advert and v.advert.whFlash and v.advert.whFlash:IsShown(), "gold Advertise flash shows on in-card Advertise pill")
 	ok(v.advert.whFlashAg and v.advert.whFlashAg:IsPlaying() == true, "gold Advertise flash animates")
@@ -433,7 +423,7 @@ test("drive status compact: Closed, Paused and Open in Small and Large under 2 l
 	ok(dir == nil or written == 12, "drive compact scenes written: " .. written)
 end)
 
-test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel if needed) and restores both when Skip hides", function()
+test("drive status compact: long Skip in deDE/ruRU stays clear of the shard gauge, which is there again when Skip hides", function()
 	for _, loc in ipairs({ "deDE", "ruRU" }) do
 		local w = T.newWorld()
 		w:setLocale(loc)
@@ -451,7 +441,7 @@ test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel i
 		w:advance(2)
 		local v = W.Driver.ui and W.Driver.ui.console
 		local how = loc .. ": "
-		ok(v and v.clock and v.clock:IsShown(), how .. "Part-time clock starts shown")
+		eq(v and v.clock, nil, how .. "no Part-time clock")
 		ok(v and v.status and v.status.fuel and v.status.fuel:IsShown(), how .. "shard gauge starts shown")
 		local realKind, realTarget = W.Driver.PillKind, W.Drive.SkipTarget
 		W.Drive.SkipTarget = function() return { name = "Dan Rider", key = "dan rider", state = "queued" }, "cast" end
@@ -459,19 +449,15 @@ test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel i
 		W.Driver.RefreshNow()
 		w:advance(1)
 		ok(v.skip:IsShown(), how .. "Skip pill is shown")
-		-- Skip never overlaps clock or shard gauge when shown
-		if v.clock:IsShown() then
-			ok(H.rect(v.clock).l + H.rect(v.clock).w <= H.rect(v.skip).l + 0.5, how .. "clock clears Skip")
-		end
+		-- Skip never overlaps the shard gauge when shown
 		if v.status.fuel:IsShown() then
 			ok(H.rect(v.status.fuel).l + H.rect(v.status.fuel).w <= H.rect(v.skip).l + 0.5, how .. "shard gauge clears Skip")
 		end
-		-- Hide Skip again: BOTH clock and shard gauge must come back cleanly
+		-- Hide Skip again: the shard gauge must come back cleanly
 		W.Driver.PillKind, W.Drive.SkipTarget = realKind, realTarget
 		W.Driver.RefreshNow()
 		w:advance(1)
 		ok(not v.skip:IsShown(), how .. "Skip pill hides again")
-		ok(v.clock:IsShown(), how .. "Part-time clock comes back after Skip hides")
 		ok(v.status.fuel:IsShown(), how .. "shard gauge comes back after Skip hides")
 		eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 		T.clean(w)

@@ -4,7 +4,7 @@
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GiftUndo, DR.GiftSettle, DR.GiftPaid, DR.GiftDue (3.0.0), DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.GuildHouseCheck, DR.GuildHouseSweep, DR.GuildHouseOn, DR.GuildHouseFree, DR.GuildHouseUnknown, DR.GuildHouseBooked, DR.GuildHouseLook, DR.GuildHouseWaits, DR.GuildHouseHint (3.0.0), DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
---   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.RideTimes (3.0.0: when a player paid, for Drive.Log's count of rides)
+--   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice, DR.RideTimes (3.0.0: when a player paid, for Drive.Log's count of rides)
 -- Internals: book, noteWuber, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
@@ -89,7 +89,7 @@ local BOOK = {
 	FUTURE = 86400,    -- a time from a crew window more than a day ahead of mine is not believed
 	HELLO_AGAIN = 10,  -- my BKH in answer to theirs, at most this often per window
 	ASK_QUIET = 90,    -- an open BKQ with no answer for this long is given up (asked again on a BKH)
-	KINDS = { BKH = true, BKQ = true, BKR = true, BKE = true },
+	KINDS = { BKH = true, BKQ = true, BKR = true, BKE = true, BKG = true },
 	HEARD_MAX = 2000,  -- players kept in appHeard (then it starts again)
 	HOLD_DAYS = 30,    -- "don't serve again until": this many days from the click
 }
@@ -104,6 +104,7 @@ local turn, turnN = {}, 0 -- [crew key] = turnN at the sync's last whisper to it
 local goneAt = {}  -- [crew key] = GetTime() the game said it is not online (not whispered until heard again)
 local ask = {}     -- [crew key] = { since, at, got = { [seq] = true } }: my open BKQ to that window
 local newMark = {} -- [crew key] = true: marked "My own account" just now (a BKH goes on the next tick)
+local ruleSent = {} -- [crew key] = { at, when }: the Regulars rule that window has from me (BKG)
 local appHeard, appHeardN = {}, 0 -- [key] = true: a Wuber addon message came from them (this session)
 
 local function stamp() return (type(time) == "function" and time()) or 0 end
@@ -230,7 +231,7 @@ function DR.SetBookOwn(key, on)
 		local ch = W.Char()
 		ch.bookOwn = nil
 	end
-	helloAt[k], replyAt[k], ask[k] = nil, nil, nil
+	helloAt[k], replyAt[k], ask[k], ruleSent[k] = nil, nil, nil, nil
 	-- round 12: newly marked: my BKH on the next tick (even with an empty book), so a window that has
 	-- notes for me answers at once instead of at its next 5-minute hello
 	newMark[k] = on or nil
@@ -409,14 +410,57 @@ local function apply(b, name, noteAt, gift, app, note, by)
 	return changed
 end
 
--- BKH / BKQ / BKR / BKE from a whisper (Drive.Team): true when it was one of the book's kinds.
+-- (3.0.2) The Regulars rule is one rule for the player's own windows (marked in both, as the notes): BKG~at~rides~percent,
+-- 0 for an empty box. The last change wins (ch.regularsAt, its time; a rule from 2.9 has none and is older than any
+-- change). A window that is not marked here never changes it.
+local function ruleAt()
+	local ch = DR.char()
+	return epoch(ch.regularsAt) or (type(ch.regulars) == "table" and 1 or 0)
+end
+
+local function ruleTouched(ch) ch.regularsAt = math.max(stamp(), ruleAt() + 1) end
+
+local function sendRule()
+	local at, t, here = ruleAt(), now(), {}
+	if at == 0 then return end
+	local r = type(DR.char().regulars) == "table" and DR.char().regulars or {}
+	for _, p in ipairs(DR.BookPeers()) do
+		here[p.key] = true
+		local sent = ruleSent[p.key]
+		if not sent or sent.at ~= at or t - sent.when >= BOOK.HELLO_EVERY then
+			ruleSent[p.key] = { at = at, when = t }
+			unqueue(p.key, { BKG = true })
+			queue(p.name, p.key, "BKG", at, r.after or 0, r.off or 0)
+		end
+	end
+	for k in pairs(ruleSent) do if not here[k] then ruleSent[k] = nil end end
+end
+
+local function heardRule(key, at, after, off)
+	if not at or not after or not off or at > stamp() + BOOK.FUTURE then return end
+	local mine = ruleAt()
+	if at < mine then ruleSent[key] = nil end -- theirs is the older one: they get mine on the next tick
+	if at <= mine then return end
+	local ch = DR.char()
+	after, off = math.min(99, after), math.min(DR.REGULAR_MAX_OFF, off)
+	ch.regulars = (after > 0 or off > 0) and { after = after > 0 and after or nil, off = off > 0 and off or nil } or nil
+	ch.regularsAt = at
+	ruleSent[key] = { at = at, when = now() }
+	call("Changed")
+	W.Fire("SETTINGS", "drive.regulars")
+end
+
+-- BKH / BKQ / BKR / BKE / BKG from a whisper (Drive.Team): true when it was one of the book's kinds.
 function DR.BookHeard(kind, key, sender, p)
 	if not BOOK.KINDS[kind] then return false end
+	if kind == "BKG" and key and key ~= W.myKey and not DR.BookOwn(key) then call("SteerRefused", key) end
 	-- only windows marked here as my own accounts (and still trusted crew), only while sharing is on
 	if not DR.BookShareOn() or not key or key == W.myKey or not DR.BookOwn(key)
 		or call("TrustKey", key) ~= true then return true end
 	p = type(p) == "table" and p or {}
-	if kind == "BKH" then
+	if kind == "BKG" then
+		heardRule(key, epoch(p[3]), count(p[4]), count(p[5]))
+	elseif kind == "BKH" then
 		local top, seenYou = epoch(p[3]) or 0, count(p[4]) or 0
 		local b = book(false)
 		local seen = b and tonumber(b.seen[key]) or 0
@@ -531,7 +575,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not k then return end
 	goneAt[k] = now()
 	unqueue(k)
-	ask[k], helloAt[k], replyAt[k] = nil, nil, nil
+	ask[k], helloAt[k], replyAt[k], ruleSent[k] = nil, nil, nil, nil
 end)
 
 W.OnLogin(function()
@@ -547,7 +591,8 @@ W.OnLogin(function()
 end)
 
 -- Once a second (Drive.Ready's DR.Tick): a BKH to each crew window newly heard (or every 5 min),
--- then one waiting message. Nothing at all while the book is empty.
+-- the Regulars rule to those that do not have it, then one waiting message. Nothing at all while the book is empty and the
+-- rule was never set.
 function DR.BookTick()
 	local b = book(false)
 	local t = now()
@@ -573,6 +618,7 @@ function DR.BookTick()
 		for k in pairs(helloAt) do if not here[k] then helloAt[k] = nil end end
 		for k in pairs(replyAt) do if not here[k] then replyAt[k] = nil end end
 	end
+	sendRule()
 	for id, e in pairs(pend) do
 		if t - (e.at or 0) > 60 then pend[id] = nil end
 	end
@@ -1097,6 +1143,67 @@ function DR.Customers(filter)
 		return x.key < y.key
 	end)
 	return out
+end
+
+---------------------------------------------------------------------------
+-- Regulars (step 1): a rider who has already had enough rides from THIS driver gets a lower price. The driver's own rule,
+-- off unless set, read from the driver's own earnings log (DR.CustomerFacts); no new line is sent to the rider (the lower price just appears in the normal price message) and nothing about the rider is saved.
+-- ch.regulars = { after = rides needed, off = percent off the driver's price }; ch.regularsAt: when it was changed, for the
+-- player's own windows (BKG, above).
+---------------------------------------------------------------------------
+
+DR.REGULAR_MAX_OFF = 50
+
+-- { after, off } while the rule is on, else nil.
+function DR.Regulars()
+	local ch = DR.char and DR.char()
+	local r = type(ch) == "table" and ch.regulars or nil
+	if type(r) ~= "table" then return nil end
+	local after, off = tonumber(r.after), tonumber(r.off)
+	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then return nil end
+	return { after = math.floor(after), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
+end
+
+-- Sets the rule; nil, or either number under 1, switches it off.
+function DR.SetRegulars(after, off)
+	local ch = DR.char and DR.char()
+	if type(ch) ~= "table" then return nil end
+	after, off = tonumber(after), tonumber(off)
+	ruleTouched(ch)
+	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then
+		ch.regulars = nil
+	else
+		ch.regulars = { after = math.min(99, math.floor(after)), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
+	end
+	if DR.Changed then DR.Changed() end
+	return DR.Regulars()
+end
+
+-- Sets one number ("after" rides needed 1 to 99, "off" percent 1 to 50); empty or under 1 clears it. The settings row uses
+-- this so a half-typed rule is kept but stays off. Returns the rule while it is on, else nil.
+function DR.SetRegularsPart(which, v)
+	local ch = DR.char and DR.char()
+	if type(ch) ~= "table" or (which ~= "after" and which ~= "off") then return nil end
+	local r = type(ch.regulars) == "table" and ch.regulars or {}
+	v = tonumber(v)
+	v = v and v >= 1 and math.min(which == "after" and 99 or DR.REGULAR_MAX_OFF, math.floor(v)) or nil
+	if r[which] ~= v then ruleTouched(ch) end -- (clicking through a box changes nothing for the other windows)
+	r[which] = v
+	ch.regulars = (r.after or r.off) and r or nil
+	if DR.Changed then DR.Changed() end
+	return DR.Regulars()
+end
+
+-- The price (copper) a regular pays for a ride to place, or nil: the rule is off, they are not yet a regular, or the lower
+-- price would not be under the driver's own. (3.0.2) Never under the lowest fare a driver can set (1g).
+function DR.RegularPrice(name, place)
+	local r = DR.Regulars()
+	if not r or not name then return nil end
+	if DR.CustomerFacts(name).fares < r.after then return nil end
+	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
+	local price = math.max(W.MIN_PRICE or 10000, math.floor(mine * (100 - r.off) / 100))
+	if price >= mine then return nil end
+	return price
 end
 
 ---------------------------------------------------------------------------

@@ -22,6 +22,8 @@ local META = {
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
 		{ key = "drive.lowestPrice", label = "Lowest price I accept", sec = "driving", adv = true },
+		{ key = "drive.regularsAfter", label = "Regulars: rides needed", sec = "driving", adv = true },
+		{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true },
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
 		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
@@ -435,25 +437,34 @@ test("probes2 b20 Settings Driving: a price saved while lower offers are skipped
 end)
 
 ---------------------------------------------------------------------------
--- 4. Driving (Advanced): the discount for regulars is gone (3.0.0)
+-- 4. Driving (Advanced): drive.regularsAfter + drive.regularsOff
 ---------------------------------------------------------------------------
 
-test("probes2 b20 Settings Driving: a rule for regulars saved by 2.9.x has no boxes and gives nobody a discount", function()
+test("probes2 b20 Settings Driving: regularsAfter and regularsOff require both fields and discount returning riders", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.Drive.SetPrice(10000) -- 1g
-	W.Char().regulars = { after = 2, off = 20 }
 	local log = W.Drive.Log and W.Drive.Log()
 	ok(type(log) == "table" and type(log.rides) == "table", "drive log rides table exists")
 	log.rides[#log.rides + 1] = "1700000100,10000,Bob Rider,Undercity,,10000"
 	log.rides[#log.rides + 1] = "1700010000,10000,Bob Rider,Undercity,,10000"
 
 	local st = openSection(ctx, "driving", true)
-	ok(st.controls["drive.lowestPrice"], "control: the page is there")
-	eq(st.controls["drive.regularsAfter"], nil, "no box for the rides")
-	eq(st.controls["drive.regularsOff"], nil, "no box for the percent")
-	eq(W.Drive.FareFor("Bob Rider", "Undercity"), 10000, "a rider with 2 rides: the driver's price")
-	eq(W.Drive.FareFor("Cal Newcomer", "Undercity"), 10000, "a new rider: the same")
+	local afterCtl = st.controls["drive.regularsAfter"]
+	local offCtl = st.controls["drive.regularsOff"]
+	ok(afterCtl and offCtl, "regularsAfter and regularsOff controls exist")
+
+	-- Setting only rides needed keeps discount inactive
+	commitEdit(c, w, afterCtl.edit, "2", "Regulars: rides needed EditBox")
+	eq(afterCtl:Text(), "2", "regularsAfter shows 2")
+	eq(W.Drive.RegularPrice("Bob Rider", "Undercity"), nil, "with only one number set, regular discount stays off")
+
+	-- Setting percent off activates 20% discount for Bob Rider (2 rides), leaving new riders un-discounted
+	commitEdit(c, w, offCtl.edit, "20", "Regulars: percent off EditBox")
+	eq(offCtl:Text(), "20", "regularsOff shows 20")
+	W.Char().price = 20000
+	eq(W.Drive.RegularPrice("Bob Rider", "Undercity"), 16000, "returning rider with 2 rides gets 20% off 2g (1g 60s)")
+	eq(W.Drive.RegularPrice("Cal Newcomer", "Undercity"), nil, "new rider gets no regular discount")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

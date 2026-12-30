@@ -21,7 +21,7 @@ local function size(f) return (select(2, f:GetFont())) end
 local RIDER = X.scene.rider
 local STATES = {
 	{ "open", {} }, { "closed", { closed = true } }, { "after a good day", { price = 15000, today = { 16, 180000 } } }, { "paused", { paused = true } },
-	{ "a clock", { clock = 30, left = 28 } }, { "Skip on the line", { next = RIDER("Dan Miller", "joined") } },
+	{ "15 minutes after a raid", { left = 13 } }, { "Skip on the line", { next = RIDER("Dan Miller", "joined") } },
 	{ "Gift ride on the line", { next = RIDER("Eve Moss", "waiting", { tries = 1 }) } }, { "a far place", { price = 125000, dest = "Light's Hope Chapel", today = { 3, 90000 } } },
 }
 -- the first text on show whose words match
@@ -51,8 +51,8 @@ end) end)
 test("slots-console: the day's rides, \"today (0)\", are not written bigger than the fare", function() X.real(function()
 	local s = X.drawn({}, { hd = true })
 	local bad = {}
-	-- (Skip and Gift ride stand in the take's place; a long place leaves it no room: Earnings and the pane say it)
-	local none = { ["Skip on the line"] = true, ["Gift ride on the line"] = true, ["a far place"] = true }
+	-- (Skip and Gift ride stand in the take's place: Earnings and the pane say it. 3.0.2: a long place leaves it room, the clock is gone)
+	local none = { ["Skip on the line"] = true, ["Gift ride on the line"] = true }
 	for _, st in ipairs(STATES) do
 		s:draw(st[2])
 		eq(s.D.ui.console.today:IsShown(), not none[st[1]], st[1] .. ": the take is there")

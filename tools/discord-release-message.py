@@ -13,6 +13,8 @@ audience notes; a lead-in that is only an audience word such as "Drivers:" keeps
 a lead-in, the first sentence is used without its bold marks), then the link and a last line "Get Wuber on CurseForge: <link>". A leading block
 that holds the CurseForge paste instructions (up to and including the first "---" line) is dropped. When the post would be too long,
 whole sections are dropped from the end (then whole bullets), so it never ends with a heading or a cut-off line.
+A release may carry its own post instead, in a hidden comment of the release body: "<!-- discord-post", the text on its own lines, "-->".
+It is used word for word when it starts with "**<name> is out**" and fits OWN_LIMIT; otherwise the post is built as above.
 """
 import json
 import re
@@ -20,6 +22,8 @@ import sys
 
 CURSEFORGE = "https://www.curseforge.com/wow/addons/wuber"   # every post ends with this link
 LIMIT = 1900          # Discord allows 2000 characters; keep a margin
+OWN_LIMIT = 1990      # a post written by hand is never cut, so it needs less margin
+OWN_POST = re.compile(r"<!--[ \t]*discord-post[ \t]*\n(.*?)\n[ \t]*-->", re.S)
 SKIP = {"translations"}   # sections not worth a Discord line
 # Sections meant for testers or the maintainer, never for players (matched on the lower-case heading).
 INTERNAL_HEADINGS = re.compile(
@@ -159,8 +163,18 @@ def render(name, url, summary, important, sections):
     return "\n\n".join(blocks)
 
 
+def own_post(name, body):
+    """The post written by hand in the release body's hidden discord-post comment, or None when there is none that can be used."""
+    m = OWN_POST.search((body or "").replace("\r\n", "\n"))
+    text = m.group(1).strip() if m else ""
+    return text if text.startswith("**%s is out**" % name) and len(text) <= OWN_LIMIT else None
+
+
 def build(name, url, body):
     name = (name or "").strip()
+    own = own_post(name, body)
+    if own:
+        return own
     summary, important, sections = parse_all(clean_body(body), name)
     rest = []
     for title, items in sections:

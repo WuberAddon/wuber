@@ -1,7 +1,7 @@
 -- Module: Net.Vig
 -- Purpose: other players' VIG marks (2.9.6): a claim ("1" in a D's field 25 or a Q's field 3) counts only with the proof
---   for that name; carries the proofs (kind VG), asks for a missing one, and says which driver is left out of my lists;
---   also (2.9.9) a driver whose own D does not fit the version it names, or names none, and one on a fixed list.
+--   for that name; carries the proofs (kind VG) and asks for a missing one (3.0.1: a claim without one is no gold, no more). Also
+--   (2.9.9) says which driver is left out of my lists: one whose own D does not fit the version it names, or names none.
 -- API: W.VigHeard, W.VigProven, W.VigLooks, W.VigOther, W.VigHides, W.VigShow,
 --   NETK.{VIG_SINCE,VIG_ASKS,VIG_ASKS_ALL,VIG_ASK_GAP,VIG_ANSWER,VIG_GRACE,VIG_CHECK_GAP,VIG_TEXTS,VIG_CHECKS,VIG_CHANNEL,
 --   VIG_PUBLIC,VIG_WAITERS,VIG_SERVED,VIG_REPLY,VIG_PER_MIN,VIG_MARKS,VIG_KEPT,VIG_KEPT_FOR,VIG_BUSY_WAIT,VIG_AGAIN,VIG_OWN,
@@ -21,10 +21,7 @@
 -- the game names as the message's sender, never for a name in a message. The stamp is a sum over the proof, the sender's own
 -- name, the public key and the world they know: when mine differs (cut short, another name for them, a newer key, somebody
 -- who takes another world for theirs) a failed check says nothing. In doubt there is no gold and the driver is listed like
--- everybody. Left out, for this session, is only a driver of 2.9.6 or newer, whose name can be read in one way only
--- (W.VigSpelling), who claims the mark in their own D, and whose proof is wrong or who has none after three answered questions
--- (judge; a proof that was lost on the way is never held against them). Never the driver of my own ride. Nobody is told,
--- nothing more is sent to them, and nothing of it is saved.
+-- everybody. (3.0.1) So is one whose proof is wrong, or who never sends one: they have no gold, and nothing else is different.
 -- (2.9.19) Saved is only a proof that checked out, with its sender, for the world it was checked in (W.db.vigKept, kept): when
 -- that same sender claims the mark again after a /reload or a login, the saved text is checked again as if it had just come,
 -- and nobody has to be asked. The saved text itself is never believed: one that fails is forgotten and means nothing more, the
@@ -33,7 +30,7 @@
 -- A proof is for one world: while mine is not known (W.RulesetKnown) none is checked. What was judged before stays as it is until
 -- another world is known: then all of it goes.
 -- A mark belongs to one sender, the address whose proof checked out (by). W.Key drops a realm, so two senders can share a key:
--- then the other one's messages change nothing of the mark, and nobody under that key is ever left out.
+-- then the other one's messages change nothing of the mark.
 -- A check is one sum of about a millisecond: one at a time, a second apart, never in combat, while I cast or while my own
 -- summon runs; a crew mate's summon is waited out for NETK.VIG_BUSY_WAIT s at most (busy).
 -- (2.9.15) The gold comes seconds after the row: whoever says they hold a proof (field 34) is asked for it soon, by a question of
@@ -53,7 +50,7 @@ local BaseMod, TransportMod = W.Mod("Net.Base"), W.Mod("Net.Transport")
 local BeaconsMod, DiscoveryMod = W.Mod("Net.Beacons"), W.Mod("Net.Discovery")
 local NETK, fb, now, myKey = BaseMod.NETK, BaseMod.fb, BaseMod.now, BaseMod.myKey
 
-NETK.VIG_SINCE = "2.9.6"  -- an older driver cannot hold a proof: never asked for one, never left out
+NETK.VIG_SINCE = "2.9.6"  -- an older driver cannot hold a proof: never asked for one
 NETK.VIG_ASKS = 3         -- questions for a proof to one driver, a session (one they answered while their proof did not come is not counted)
 NETK.VIG_ASKS_ALL = 6     -- ... and with those, whatever the answers
 NETK.VIG_ASK_GAP = 180    -- seconds between two of them (from the third on this many times the ones that were not counted)
@@ -82,12 +79,12 @@ NETK.FIT_KEEP = 700       -- ... and how long the last of them counts (a row liv
 local FORMAT, PIECE = "2", 60
 
 -- A mark, under the key of their row: row (that key), addr (who spoke last, as the game named them), two (two senders spoke),
--- d, q (what their last D and Q claim), new (2.9.6+), sure (one spelling), held (their D says they hold a proof), serial (a
+-- d, q (what their last D and Q claim), new (2.9.6+), held (their D says they hold a proof), serial (a
 -- proof that checked out), by (whose it is), both (another sender showed the same one), text, from (the last proof read and its sender),
 -- texts (sender -> how many were read), firm (a failure would count), failed, queued, checkAt, wrong, doubt (one came that says
 -- nothing), asks, sent (questions in all), askAt, sentAt, lastAsk, alone, told (when the last question for the proof alone went, whether a D came since), due, lost (their answer said a proof is held: it is due by then),
--- missed (how often it did not come), bare (D answers without a proof), kept (text is the saved one), looked (the saved ones
--- were looked through), hide.
+-- missed (how often it did not come), kept (text is the saved one), looked (the saved ones
+-- were looked through).
 local marks, order, first, count = {}, {}, 1, 0
 local world -- the one the marks were judged in: the last one known
 local todo, spent = {}, {}               -- keys with a proof to check, the oldest first; the times of the last minute's checks
@@ -97,7 +94,6 @@ local chanAt, chanDue, loginAt
 local pubAt, pubOut, served = nil, nil, {} -- the last proof put on the channel for riders who wait, since when one is on its way, who waited for one and when
 local pubBad, pubFails, pubWait = nil, 0 -- when one of those did not go or did not come back, how many in a row; since when one waits for room
 local busySince, keptLooked              -- since when a crew mate's summon holds the checks up; the saved proofs were tidied this session
-local sane, wanted                       -- whether the check itself works here (nil: not tried yet), and somebody hangs on it
 
 local function markOf(key, make)
 	local m = marks[key]
@@ -106,7 +102,7 @@ local function markOf(key, make)
 		marks[order[first]] = nil
 		order[first], first, count = nil, first + 1, count - 1
 	end
-	m = { row = key, asks = 0, bare = 0, texts = {} }
+	m = { row = key, asks = 0, texts = {} }
 	marks[key], order[first + count], count = m, key, count + 1
 	return m
 end
@@ -120,14 +116,6 @@ end
 local function same(a, b)
 	if a == b or not (a and b) then return a == b end
 	return a:lower():gsub("[%s%-]+", "-") == b:lower():gsub("[%s%-]+", "-")
-end
-
-local function judge(m)
-	local out = m.d == true and m.new == true and m.sure == true and m.serial == nil and not m.two
-		and (m.wrong == true or (m.bare >= NETK.VIG_ASKS and not m.held and not m.doubt))
-	if out and sane == nil then wanted = true end
-	m.hide = out and sane == true and type(W.ProofCheck) == "function"
-	if m.hide then BeaconsMod.anyMarked = true end
 end
 
 -- The row lies where W.IsHidden says: among the drivers, or aside with the hidden ones.
@@ -145,8 +133,6 @@ end
 local function speaks(m, addr)
 	if m.addr and not m.two and not same(m.addr, addr) then
 		m.two = true
-		judge(m)
-		settle(m)
 	end
 	m.addr = addr
 	return m.by == nil or same(m.by, addr)
@@ -154,25 +140,6 @@ end
 
 local function part()
 	return W.modules["Core.Proof"] and W.Mod("Core.Proof") or nil
-end
-
--- W.ProofCheck says false for a wrong proof and for a failure of its own alike. So before anybody is left out it has to solve
--- one sum of which the answer is known whatever the key: s = 2^340 - 1, whose cube is still below any key.
-local ABC = "\186\120\22\191\143\1\207\234\65\65\64\222\93\174\34\35\176\3\97\163\150\23\122\156\180\16\255\97\242\0\21\173"
-local function solves()
-	local P = part()
-	local hash = P and P.Sha256
-	if type(hash) ~= "function" or hash("abc") ~= ABC then return false end
-	local cube = ("0" .. ("f"):rep(84) .. "d" .. ("0"):rep(84) .. "2" .. ("f"):rep(85)):gsub("%x%x", function(h) return string.char(tonumber(h, 16)) end)
-	P.Sha256 = function(s) local i = s:byte(-1) return cube:sub(i * 32 + 1, i * 32 + 32) end
-	local ok, serial = pcall(W.ProofCheck, "999999." .. ("A"):rep(114) .. ("_"):rep(56) .. "8", "wuber")
-	P.Sha256 = hash
-	return ok and serial == 999999
-end
-local function trySane()
-	local ok, yes = pcall(solves)
-	sane, wanted = ok and yes, nil
-	for _, m in pairs(marks) do judge(m) settle(m) end
 end
 
 ---------------------------------------------------------------------------
@@ -201,14 +168,12 @@ function W.VigHeard(name, flag, row, held)
 		m.q = m.q or says -- (that channel crosses worlds, somebody else may have this name: a reason to ask, no more)
 	else
 		m.d, m.held, m.new = says, held == "1", W.VerAtLeast(row.ver, NETK.VIG_SINCE)
-		m.sure = select(2, W.VigSpelling(row.addr))
 		if whispered and m.sentAt then
 			-- (their answer: without a proof it counts against the claim; with one that then does not come, the question was lost
 			-- in a crowd and is not counted)
 			if says and m.new and t - m.sentAt <= NETK.VIG_ANSWER then m[m.held and "lost" or "due"] = t + NETK.VIG_GRACE end
 			m.sentAt = nil
 		end
-		judge(m) -- (Net.Beacons puts the row in its place right after this)
 	end
 end
 
@@ -318,8 +283,7 @@ end
 -- Whether this driver is left out of what offers drivers to a rider. Asked by W.IsHidden, which every list asks.
 function W.VigHides(key)
 	key = W.Key(key)
-	local m = marks[key]
-	if not (m and m.hide) and not leftOut(key) then return false end
+	if not leftOut(key) then return false end
 	local r = W.ride
 	return not (type(r) == "table" and W.Key(r.driverKey) == key) -- (my ride goes on as it is until it is cleared)
 end
@@ -483,8 +447,6 @@ local function checkOne(t)
 				m.wrong = true
 			end
 			m.queued = nil
-			judge(m)
-			settle(m)
 			W.DriversChanged()
 			return
 		end
@@ -576,7 +538,6 @@ local function look(t)
 	for key, m in pairs(marks) do
 		if m.due and t >= m.due then
 			m.due = nil
-			if not m.text then m.bare = m.bare + 1 judge(m) end
 		end
 		if m.lost and t >= m.lost then
 			m.lost = nil
@@ -587,7 +548,6 @@ local function look(t)
 				m.asks, m.missed = math.max(0, m.asks - 1), (m.missed or 0) + 1
 			end
 		end
-		if m.hide then settle(m) end
 		if world and not m.looked and claims(m) and not (m.serial or m.text) then recall(m, t) end
 		local d = may and claims(m) and not (m.serial or m.text or m.doubt or m.due or m.lost) and m.asks < NETK.VIG_ASKS
 			and (m.sent or 0) < NETK.VIG_ASKS_ALL and t >= m.askAt and W.drivers[m.row]
@@ -770,17 +730,10 @@ function Mod.tick()
 	if next(marks) == nil then return end
 	local here = W.RulesetKnown()
 	if world and here and here ~= world then -- (another one was picked: what was judged in the old one says nothing here)
-		for _, m in pairs(marks) do m.hide = nil settle(m) end
-		marks, order, first, count, todo, sane, wanted = {}, {}, 1, 0, {}, nil, nil
+		marks, order, first, count, todo = {}, {}, 1, 0, {}
 	end
 	world = here or world
-	if here and (wanted or todo[1]) and not busy(t) then
-		if wanted then
-			trySane()
-		elseif DiscoveryMod.capLeft(spent, t, NETK.VIG_CHECKS, 60) > 0 then
-			checkOne(t)
-		end
-	end
+	if here and todo[1] and not busy(t) and DiscoveryMod.capLeft(spent, t, NETK.VIG_CHECKS, 60) > 0 then checkOne(t) end
 	look(t)
 end
 
@@ -788,7 +741,7 @@ Mod.stamp = stamp
 function Mod.marks() return marks end
 function Mod.unfit() return unfit end
 function Mod.reset()
-	marks, order, first, count, todo, spent, sane, wanted, world = {}, {}, 1, 0, {}, {}, nil, nil, nil
+	marks, order, first, count, todo, spent, world = {}, {}, 1, 0, {}, {}, nil
 	owe, gave, sentAt, chanAt, chanDue, ownAsks = {}, {}, {}, nil, nil, {}
 	pubAt, pubOut, pubBad, pubFails, pubWait, served, busySince, keptLooked = nil, nil, nil, 0, nil, {}, nil, nil
 	unfit = {}

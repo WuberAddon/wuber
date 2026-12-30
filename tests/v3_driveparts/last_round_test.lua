@@ -32,17 +32,17 @@ test("v3 drive last: the waiting room tells nobody to wait while no rider can co
 	T.clean(w)
 end)
 
-test("v3 drive last: the line under the buttons has the clock in Simple only while a time runs", function()
+test("v3 drive last: the line under the buttons has no clock, in Simple and in Advanced", function()
 	local w, _, W = driver({ simple = true })
 	local Mod = W.Mod("UI.Driver.State")
 	local function clock() return (Mod.Data({ view = "row" }) or {}).clock end
 	W.SetAdvanced(false)
-	eq(clock(), nil, "Simple, none set")
-	W.Driver.ShiftMinutes = function() return 40 end
-	ok(clock(), "Simple, forty minutes left: there, to switch it off")
-	W.Driver.ShiftMinutes = function() return 0 end
+	ok((Mod.Data({ view = "row" }) or {}).advert, "control: the row's other buttons are read")
+	eq(clock(), nil, "Simple")
+	W.Char().shiftMinutes = 30 -- (3.0.2: the shift timer is gone; an earlier version's choice brings it back in neither)
+	eq(clock(), nil, "Simple, thirty minutes saved")
 	W.SetAdvanced(true)
-	ok(clock(), "Advanced: always")
+	eq(clock(), nil, "Advanced")
 	T.clean(w)
 end)
 

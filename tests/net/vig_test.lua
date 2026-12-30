@@ -1,5 +1,5 @@
--- Net/Vig.lua (2.9.6): the proof of a VIG mark on the wire, what a rider makes of a claim, and the drivers left out of
--- the lists. Each way in which an honest VIG could be left out by mistake has its test ("honest: ..."). Real network code
+-- Net/Vig.lua (2.9.6): the proof of a VIG mark on the wire, and what a rider makes of a claim. (3.0.1) A false claim
+-- means no gold and nothing else: that driver is listed, by their price, like everybody. The honest ones have tests of their own ("honest: ..."). Real network code
 -- on both sides (light clients), real proofs made with the test key.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -175,7 +175,8 @@ test("vig proof: a moment in which my world is not known forgets nothing; anothe
 	prove(w, r, "Thief Lock", (V.proof(OTHER)))
 	w:advance(100)
 	eq(r.W.IsVig(key), true, "proven")
-	eq(r.W.IsHidden("Thief Lock"), true, "and a wrong one left out")
+	eq(r.W.IsVig("Thief Lock"), false, "and a wrong one is no gold")
+	eq(r.W.IsHidden("Thief Lock"), false, "but listed")
 	local W, known, asked = r.W, r.W.RulesetKnown, asks(w, SPY)
 	W.RulesetKnown = function() end
 	for _ = 1, 5 do
@@ -185,7 +186,7 @@ test("vig proof: a moment in which my world is not known forgets nothing; anothe
 	W.RulesetKnown = known
 	w:advance(5)
 	eq(W.IsVig(key), true, "known again")
-	eq(W.IsHidden("Thief Lock"), true, "the wrong one is still left out")
+	eq(W.IsVig("Thief Lock"), false, "the wrong one still has no gold")
 	eq(asks(w, SPY), asked, "nothing is asked again")
 	-- not known, and then another one
 	W.RulesetKnown = function() end
@@ -265,34 +266,36 @@ end)
 -- 3. False marks
 ---------------------------------------------------------------------------
 
-test("vig false: a wrong proof is left out of every list for the session, and comes back when it is put right", function()
+test("vig false: a wrong proof is no gold, and the driver stays listed like everybody, also when the claim is taken back", function()
 	local w, d, r, key = scene({ mark = "wrong" })
 	eq(listed(r, key), true, "listed until it is certain")
 	w:advance(200)
 	eq(r.W.IsVig(key), false, "no gold")
-	eq(r.W.IsHidden(key), true)
-	eq(listed(r, key), false, "out of the list")
-	eq(r.W.drivers[key], nil)
-	ok(r.W.hiddenDrivers[key], "kept aside")
+	eq(marks(r)[key].wrong, true, "the proof was checked and is wrong")
+	eq(r.W.IsHidden(key), false)
+	eq(listed(r, key), true, "still in the list")
+	ok(r.W.drivers[key], "among the drivers")
+	eq(r.W.hiddenDrivers[key], nil, "not kept aside")
 	eq(r.W.HiddenByMe(key), false, "not the player's own doing")
 	eq(next(r.W.db.hidden or {}), nil, "nothing is saved")
-	local asked = sent(w, "Q", SPY, GOLD)
+	local proofs = asks(w, SPY)
 	w:advance(600)
-	eq(listed(r, key), false, "still out")
-	eq(sent(w, "Q", SPY, GOLD), asked, "and nothing more is sent to them")
+	eq(listed(r, key), true, "ten minutes later too")
+	eq(asks(w, SPY), proofs, "and nobody asks for the proof again")
 	-- the claim is taken back
 	d.W.VigFlag, d.W.VigProof = function() end, function() end
 	d.W.SendBeacon()
 	w:advance(12)
-	eq(listed(r, key), true, "claim withdrawn: listed at once")
+	eq(listed(r, key), true, "claim withdrawn: listed as before")
 	eq(r.W.IsHidden(key), false)
 	T.clean(w)
 end)
 
-test("vig false: a proof that comes after a wrong one puts the driver back, with the gold", function()
+test("vig false: a proof that comes after a wrong one gives the gold", function()
 	local w, d, r, key = scene({ mark = "wrong" })
 	w:advance(200)
-	eq(listed(r, key), false)
+	eq(listed(r, key), true)
+	eq(r.W.IsVig(key), false)
 	d.W.VigProof = function() return V.proof(GOLD) end
 	w:advance(330) -- (the next one on the channel)
 	eq(listed(r, key), true)
@@ -300,7 +303,7 @@ test("vig false: a proof that comes after a wrong one puts the driver back, with
 	T.clean(w)
 end)
 
-test("vig false: a claim without any proof is asked three times, minutes apart, and left out after the third answer", function()
+test("vig false: a claim without any proof is asked three times, minutes apart, and stays listed without the gold", function()
 	local w, _, r, key = scene({ mark = "bare" })
 	w:advance(150)
 	eq(asks(w, SPY), 1)
@@ -310,10 +313,11 @@ test("vig false: a claim without any proof is asked three times, minutes apart, 
 	eq(listed(r, key), true, "two")
 	w:advance(300)
 	eq(asks(w, SPY), 3)
-	eq(listed(r, key), false, "three")
+	eq(listed(r, key), true, "three")
 	eq(r.W.IsVig(key), false)
 	w:advance(900)
 	eq(asks(w, SPY), 3, "never a fourth")
+	eq(listed(r, key), true, "and listed for as long as they are open")
 	T.clean(w)
 end)
 
@@ -324,7 +328,7 @@ test("vig false: somebody else's proof is worth nothing to who sends it, whateve
 	prove(w, r, "Thief Lock", stolen)
 	w:advance(20)
 	eq(r.W.IsVig("Thief Lock"), false, "no gold for the thief")
-	eq(r.W.IsHidden("Thief Lock"), true)
+	eq(r.W.IsHidden("Thief Lock"), false, "listed like everybody")
 	eq(r.W.IsVig(OTHER), false, "and none for a name that was never heard")
 	eq(marks(r)[r.W.Key(OTHER)], nil)
 	-- the owner is not hurt by the copy
@@ -336,7 +340,7 @@ test("vig false: somebody else's proof is worth nothing to who sends it, whateve
 end)
 
 ---------------------------------------------------------------------------
--- 4. An honest VIG is never left out
+-- 4. Honest drivers
 ---------------------------------------------------------------------------
 
 test("vig honest: an older Wuber's mark or one of an unknown version: no gold, by its price, never asked, never left out", function()
@@ -514,7 +518,7 @@ test("vig honest: a name that can be read in more than one way: never left out, 
 			if text == wrong then ok(not W.IsVig(top.key), what .. ": not at the top") end
 			-- nor is a claim without any proof
 			local m = marks(r)[key]
-			if m then m.wrong, m.held, m.doubt, m.bare = nil, false, nil, 3 end
+			if m then m.wrong, m.held, m.doubt = nil, false, nil end
 			hear(w, r, name, { flag = "1" })
 			w:advance(3)
 			eq(listed(r, key), true, what .. ": and without one")
@@ -526,7 +530,8 @@ test("vig honest: a name that can be read in more than one way: never left out, 
 		hear(w, r, name, { flag = "1", held = "1" })
 		prove(w, r, name, wrong)
 		w:advance(20)
-		eq(listed(r, W.Key(name)), false, name)
+		eq(listed(r, W.Key(name)), true, name .. ": listed")
+		eq(W.IsVig(name), false, name .. ": no gold")
 	end
 	T.clean(w)
 end)
@@ -600,7 +605,7 @@ test("vig honest: nobody is asked with the window closed or in combat, and a rel
 	Swarm.setWindow(r2, true)
 	w:advance(30)
 	local m = marks(r2)[key]
-	ok(m == nil or (m.bare == 0 and m.asks <= 1), "the count starts from nothing")
+	ok(m == nil or m.asks <= 1, "the count starts from nothing")
 	eq(r2.W.IsHidden(key), false)
 	T.clean(w)
 end)
@@ -677,7 +682,7 @@ end)
 -- 6. Everything that offers a driver
 ---------------------------------------------------------------------------
 
-test("vig false: list, map, suggestions, favourites, places, adverts and the big button's booking all leave them out", function()
+test("vig false: list, map, suggestions, favourites, places, adverts and the big button's booking offer them as before", function()
 	local w = T.newWorld()
 	local r = T.rider(w, SPY)
 	T.settle(w)
@@ -729,20 +734,22 @@ test("vig false: list, map, suggestions, favourites, places, adverts and the big
 	eq(pins(), 1, "a pin before")
 	prove(w, r, GOLD, (V.proof(OTHER)))
 	w:advance(20)
-	eq(W.IsHidden(key), true)
-	eq(offers(), "", "offered nowhere")
-	eq(pins(), 0, "no pin")
+	eq(marks(r)[key].wrong, true, "known as false")
+	eq(W.IsHidden(key), false)
+	eq(offers(), before, "offered wherever they were")
+	eq(pins(), 1, "the pin stays")
 	-- another of their own beacons changes nothing
 	hear(w, r, GOLD, { flag = "1", held = "1", price = 5000 })
 	w:advance(3)
-	eq(offers(), "", "still offered nowhere")
-	-- "show all hidden drivers" is about the player's own choice
+	eq(offers(), before, "nor another")
+	-- only the player's own choice leaves them out
 	eq(W.ShowAllDrivers(), 0)
 	W.HideDriver(key, true)
+	w:advance(3)
+	eq(offers(), "", "blocked by the player")
 	eq(W.ShowAllDrivers(), 1)
 	w:advance(3)
-	eq(offers(), "", "nor after that")
-	-- what is no offer goes on: another driver is another driver
+	eq(offers(), before, "and back")
 	ok(W.HeardDriver(key), "known as a driver")
 	eq(W.HiddenByMe(key), false)
 	T.clean(w)
@@ -758,11 +765,11 @@ local STEPS = { "requesting", "accepted", "invited", "ingroup", "summoning", "po
 local function ride(at)
 	local w, d, r, key = scene({ mark = "bare" })
 	local W, log, hidden = r.W, {}, false
-	-- (the check has shown that it works: somebody else was left out already)
+	-- (the check has shown that it works: somebody else's was found false already)
 	hear(w, r, "Thief Lock", { flag = "1", held = "1" })
 	prove(w, r, "Thief Lock", (V.proof(OTHER)))
 	w:advance(15)
-	eq(W.IsHidden("Thief Lock"), true)
+	eq(marks(r)[W.Key("Thief Lock")].wrong, true)
 	local function step(name, fn)
 		fn()
 		w:advance(3)
@@ -770,7 +777,7 @@ local function ride(at)
 			marks(r)[key].wrong = true
 			d.W.SendBeacon()
 			hear(w, r, GOLD, { flag = "1", chat = "WHISPER" })
-			eq(marks(r)[key].hide, true, name .. ": the mark is known as false")
+			eq(W.IsVig(key), false, name .. ": the mark is known as false")
 		else
 			d.W.SendBeacon()
 			hear(w, r, GOLD, { flag = "1", chat = "WHISPER" })
@@ -802,7 +809,7 @@ local function ride(at)
 	return table.concat(log, " "), hidden, after
 end
 
-test("vig false: a ride under way goes on as if nothing were known, at every stage, until it is cleared", function()
+test("vig false: a ride under way goes on as if nothing were known, at every stage, and the driver is listed after it", function()
 	local plain, _, still = ride(nil)
 	eq(still, true, "a driver of whom nothing is known is listed after the ride")
 	ok(plain:find("requesting=requesting", 1, true) and plain:find("ingroup=ingroup", 1, true) and plain:find("summoning=summoning", 1, true)
@@ -810,8 +817,8 @@ test("vig false: a ride under way goes on as if nothing were known, at every sta
 	for _, at in ipairs(STEPS) do
 		local log, hidden, after = ride(at)
 		eq(log, plain, "the same ride with the mark found false at " .. at)
-		eq(hidden, false, at .. ": the driver of my ride is never left out")
-		eq(after, false, at .. ": left out once the ride is cleared")
+		eq(hidden, false, at .. ": never left out")
+		eq(after, true, at .. ": listed after the ride as well")
 	end
 end)
 

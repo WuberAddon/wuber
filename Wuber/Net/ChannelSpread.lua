@@ -375,6 +375,7 @@ end
 local function leave(e, l, why)
 	local t = now()
 	if e.leaveAt and t - e.leaveAt < K.STUCK then return end
+	if BaseMod.leaveShut() then S.sweepAt = S.sweepAt or t + 30 return end -- (3.0.2: looked at again until they are out)
 	e.leaveAt, S.leftAt = t, t
 	S.sweepAt = S.sweepAt or t + 30 -- (a join may still come in, late)
 	if BaseMod.leaveOurs(e.name, why or "a-short-look-is-over") then S.stats.leaves = S.stats.leaves + 1 end

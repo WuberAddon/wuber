@@ -1,5 +1,5 @@
 -- Driver: the row at the top of the Drive tab (UI/Driver/State.lua, UI/Driver/Console.lua): the state in one word, the fare, today's take,
--- the big button's place with Open or Close, Pause and Advertise under it, Skip and Gift ride, the part-time clock. Every state of the
+-- the big button's place with Open or Close, Pause and Advertise under it, Skip and Gift ride. Every state of the
 -- inventory (drive 3.1 to 3.5). The page under it has scenes of its own (consolebody*.lua), the raid's row too (slots_raid.lua).
 local S = assert(loadfile("tests/v3_slots_console/scene.lua"))()
 local FOLDED = { "folded" }
@@ -40,7 +40,7 @@ return {
 		{ id = "away", title = "paused by itself: away", data = { auto = "away", plan = AWAY }, shows = { { "Paused: away", anywhere = true }, "Stop driving", "Pause" } },
 		{ id = "crew_left", title = "open, a clicker left: no advert", data = { auto = "crew", advert = "crew", plan = CREW }, shows = { { "Paused: crew not complete", anywhere = true }, "Stop driving", "Pause", "Advertise" } },
 		{ id = "last", title = "last ride, five riders to go", data = { last = 5, next = DAN, plan = SUMMON, advert = "wait" }, shows = { "Last ride: %d riders to go", { "Summon %s", anywhere = true }, "Skip", "Stop driving" } },
-		{ id = "clock", title = "part-time: 30 minutes, 28 left", data = { clock = 30, left = 28 }, shows = { { "Open · waiting for riders", anywhere = true }, "%dm", "Stop driving", "Pause" } },
+		{ id = "clock", title = "open for 15 minutes after a raid, 13 left", data = { left = 13 }, shows = { { "Open · waiting for riders", anywhere = true }, "Stop driving", "Pause" } },
 		{ id = "hour", title = "WUBER HOUR in the fare", data = { hour = true, price = 6700 }, shows = { { "Open · waiting for riders", anywhere = true }, { "WUBER HOUR", part = true }, "Stop driving", "Pause" } },
 		{ id = "advert_due", title = "an advert is due", data = { advert = "due" }, shows = { { "Open · waiting for riders", anywhere = true }, "Advertise!", "Stop driving", "Pause" } },
 		{ id = "advert_no", title = "in no channel an advert can go to", views = FOLDED, data = { advert = "channel" }, shows = { { "Open · waiting for riders", anywhere = true }, "No channel", "Stop driving", "Pause" } },

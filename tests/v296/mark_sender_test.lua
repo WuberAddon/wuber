@@ -30,11 +30,12 @@ local function claim(w, r, name, proof, o)
 	local key = r.W.Key(name)
 	return r.W.IsVig(key), listed(r, key)
 end
--- somebody whose plain name has a wrong proof is left out: the check itself works here
+-- somebody whose plain name has a wrong proof: no gold, and known as wrong (the check itself works here), but listed (3.0.1)
 local function works(w, r)
 	local gold, there = claim(w, r, "Cy Plain", (V.proof(OTHER)))
 	eq(gold, false)
-	eq(there, false, "a wrong proof is still left out")
+	eq(there, true, "listed like everybody")
+	eq(r.W.Mod("Net.Vig").marks()[r.W.Key("Cy Plain")].wrong, true, "and the proof was found wrong")
 end
 
 test("296 mark: a proof counts in the world it was made for and in no other", function()
@@ -88,7 +89,8 @@ test("296 mark: while my world is not known there is no gold and nobody is left 
 	V.hear(w, r, GOLD, CLAIM)
 	V.hear(w, r, "Cy Plain", CLAIM)
 	eq(W.IsVig(GOLD), true, "gold")
-	eq(listed(r, "cy plain"), false, "and the wrong one is left out")
+	eq(W.IsVig("Cy Plain"), false, "and the wrong one has none")
+	eq(listed(r, "cy plain"), true, "but is listed")
 	eq(W.VigFlag(), "1")
 	-- another world is picked (a wrong pick put right): what was judged in the old one counts no more
 	now = "US-RP"
@@ -187,7 +189,7 @@ test("296 mark: a second sender's wrong proofs: nobody under that name is left o
 		w:advance(12)
 	end
 	V.hear(w, r, TWIN, CLAIM)
-	eq(listed(r, key), false, "one sender with wrong proofs: left out as ever")
+	eq(listed(r, key), true, "one sender with wrong proofs: listed as well (3.0.1)")
 	V.hear(w, r, GOLD, CLAIM)
 	eq(listed(r, key), true, "a second sender: shown at once")
 	V.prove(w, r, GOLD, (V.proof(GOLD)))

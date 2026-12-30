@@ -1,5 +1,5 @@
--- Version 3, "Where to?": no town is marked before the player picks one, so who only presses the biggest button lands nowhere they did not
--- choose. Two marks need no choice: the place they usually go, and the only place there is a driver to. Loaded by tests/run.lua.
+-- Version 3, "Where to?": one town is marked when the page opens, so one press on "Summon me" books (3.0.2; 3.0.0 asked for a choice first):
+-- the place the player usually goes, else the first one with a driver, never the town they stand in. Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -41,25 +41,36 @@ local function scene(list, o)
 	return S
 end
 
-test("v3 pick a place: with drivers to two towns none is marked, and the big button asks for the choice and does nothing else", function()
+test("v3 pick a place: with drivers to two towns the first is marked, one press books it, and a tap changes it", function()
 	local S = scene({ { "Ann Bay", "Booty Bay" }, { "Bea Rat", "Ratchet" } })
-	eq(S.marked(), nil)
-	eq(S.says(), "Choose a place")
-	local words = select(2, S.says():gsub("%S+", ""))
-	ok(words <= 3, "three words at most")
-	eq(S.safe(), false, "no safe button over it: a click can ask nobody")
-	local sent, top, high = S.r.sent, S.wh.go:GetTop(), S.wh.go:GetHeight()
-	S.r:clickOn(S.wh.go)
-	S.w:advance(1)
-	eq(S.W.Booking.State().active == true, false, "nobody is asked")
-	eq(S.UI.state.screen, "home", "and the page stays")
-	eq(next(S.W.db.watch), nil, "no bell")
-	eq(S.r.sent, sent, "nothing was sent")
+	eq(S.marked(), "Booty Bay")
+	eq(S.says(), "Summon me")
+	ok(S.wh.go.sub:GetText():find("Booty Bay", 1, true) and S.wh.go.sub:GetText():find("2g", 1, true), "the button says where to and the fare: " .. S.wh.go.sub:GetText())
+	eq(S.safe(), true)
+	local top, high = S.wh.go:GetTop(), S.wh.go:GetHeight()
 	S.tap("Ratchet")
 	eq(S.marked(), "Ratchet")
 	eq(S.says(), "Summon me")
-	eq(S.safe(), true)
 	ok(math.abs(S.wh.go:GetTop() - top) < 2 and math.abs(S.wh.go:GetHeight() - high) < 1, "the button stood still at the tap")
+	S.done()
+	S = scene({ { "Ann Bay", "Booty Bay" }, { "Bea Rat", "Ratchet" } })
+	S.w:advance(3) S.r:clickOn(S.wh.go) S.w:advance(1)
+	eq(S.W.ride and S.W.ride.dest, "Booty Bay", "one press asked the driver there")
+	S.done()
+end)
+
+test("v3 pick a place: the usual town takes the button when its driver is heard a moment later, and later on nothing moves", function()
+	local S = scene({ { "Ann Bay", "Booty Bay" } }, { rides = { "Ratchet", "Ratchet" } })
+	S.UI.Toggle(false) S.w:advance(1)
+	S.UI.Toggle(true) S.w:advance(0.4) S.UI.RefreshNow()
+	eq(S.marked(), "Booty Bay", "control: nobody goes to the usual town yet")
+	drives(S.w, S.r, "Bea Rat", "Ratchet") S.w:advance(0.5) S.UI.RefreshNow()
+	eq(S.marked(), "Ratchet", "their usual one")
+	S.done()
+	S = scene({ { "Ann Bay", "Booty Bay" } }, { rides = { "Ratchet", "Ratchet" } })
+	S.w:advance(3) S.UI.RefreshNow() S.w:advance(1)
+	S.drives("Bea Rat", "Ratchet")
+	eq(S.marked(), "Booty Bay", "the player has read it: it stays while the window is open")
 	S.done()
 end)
 
@@ -70,13 +81,13 @@ test("v3 pick a place: the only place there is a driver to is marked; so is the 
 	S.drives("Ann Bay", "Booty Bay")
 	eq(S.marked(), "Ratchet", "another driver opens: what the player has read stays, as long as the window is open")
 	S.UI.Toggle(false) S.w:advance(1) S.open()
-	eq(S.marked(), nil, "opened again: two places, so the player chooses")
+	eq(S.marked(), "Booty Bay", "opened again: the first of the two")
 	S.done()
 	S = scene({ { "Ann Bay", "Booty Bay" }, { "Bea Rat", "Ratchet" } }, { rides = { "Ratchet", "Ratchet" } })
 	eq(S.marked(), "Ratchet", "their own Ride again")
 	S.done()
 	S = scene({ { "Ann Bay", "Booty Bay" }, { "Bea Rat", "Ratchet" } }, { rides = { "Thunder Bluff" } })
-	eq(S.marked(), nil, "nobody goes to their usual place")
+	eq(S.marked(), "Booty Bay", "nobody goes to their usual place: the first that somebody goes to")
 	S.done()
 end)
 
@@ -88,8 +99,8 @@ test("v3 pick a place: never the town the player stands in, and it is no second 
 	eq(S.marked(), "Ratchet", "the only place they can go")
 	S.done()
 	S = scene({ { "Ann Org", "Orgrimmar" }, { "Bea Org", "Orgrimmar" }, { "Cal Rat", "Ratchet" }, { "Dan Bay", "Booty Bay" } }, { rides = { "Orgrimmar" } })
-	eq(S.marked(), nil, "their usual place is here: they choose")
-	eq(S.says(), "Choose a place")
+	eq(S.marked(), "Booty Bay", "their usual place is here: the first of the others, though more drivers come here")
+	eq(S.says(), "Summon me")
 	S.done()
 	-- three tiles are taken by places that are no way out: the only one that is has a tile all the same
 	S = scene({}, { rides = { "Thunder Bluff" } })
@@ -114,8 +125,8 @@ test("v3 pick a place: the window was opened before anybody was heard", function
 	S = scene({})
 	drives(S.w, S.r, "Ann Bay", "Booty Bay")
 	S.drives("Cal Rat", "Ratchet")
-	eq(S.marked(), nil, "two at once: the player chooses, and no town without a driver is held")
-	eq(S.says(), "Choose a place")
+	eq(S.marked(), "Booty Bay", "two at once: the first, and no town without a driver is held")
+	eq(S.says(), "Summon me")
 	S.done()
 end)
 
@@ -139,9 +150,7 @@ test("v3 pick a place: a dear driver is one like any other: the tile and the but
 	S.UI.RefreshNow()
 	eq(S.wh.count:GetText(), "2 drivers open right now")
 	eq(S.wh.tiles[1].sub:GetText() .. ", " .. S.wh.tiles[2].sub:GetText(), "from 12g, from 15g")
-	eq(S.marked(), nil)
-	eq(S.says(), "Choose a place")
-	S.tap("Booty Bay")
+	eq(S.marked(), "Booty Bay")
 	eq(S.says(), "Summon me")
 	ok(S.wh.go.sub:GetText():find("12g", 1, true), "the button names the fare: " .. S.wh.go.sub:GetText())
 	S.done()
@@ -155,16 +164,15 @@ test("v3 pick a place: a dear driver is one like any other: the tile and the but
 	end
 end)
 
--- (3.0.0) Two seconds after a login the first driver heard decided for the player: their town got the gold button and kept it.
-test("v3 pick a place: the first driver heard does not decide for the player when more come right after", function()
+test("v3 pick a place: the button does not go to another town when more drivers come right after", function()
 	local S = scene({ { "Ann Bay", "Booty Bay" } })
 	eq(S.says(), "Summon me", "control: the only town with a driver")
 	S.UI.Toggle(false) S.w:advance(1)
 	S.UI.Toggle(true) S.w:advance(0.4)
 	S.UI.RefreshNow()
 	S.drives("Bea Rat", "Ratchet", 10000)
-	eq(S.marked(), nil, "two towns: the player chooses")
-	eq(S.says(), "Choose a place")
+	eq(S.marked(), "Booty Bay", "the town the button named stays under the mouse")
+	eq(S.says(), "Summon me")
 	S.done()
 end)
 
@@ -194,8 +202,8 @@ test("v3 pick a place: while Wuber cannot send, no Summon me: the page says why,
 		S.W.net.cantSend = false
 		S.UI.RefreshNow()
 		S.w:advance(0.5)
-		eq(S.says(), tapped and "Summon me" or "Choose a place", "it can again")
-		if tapped then eq(S.wh.go.style, "primary") end
+		eq(S.says(), "Summon me", "it can again")
+		eq(S.wh.go.style, "primary")
 		S.done()
 	end
 end)

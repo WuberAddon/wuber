@@ -1,7 +1,6 @@
--- How a rider's rides are counted (2.9.13: every ride with a fare, also three in one evening; one ride paid in parts, or with a tip after
--- it, is one; a ride on the house is none; old log lines go by the clock). The discount those counts once gave is gone (3.0.0): a rule
--- saved by 2.9.x stands in every scene here and changes no fare. Today the count makes the Gift button glow (DR.GiftDue).
--- Loaded by tests/run.lua.
+-- Regulars (2.9.13): which rides count towards the lower price. Every ride with a fare does, also three in one evening; one ride
+-- paid in parts, or with a tip after it, is one; a ride on the house is none. Old log lines cannot tell and go by the clock.
+-- And: whose window's rule counts, and a deal in WUBER HOUR. Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, RIDER = T.ANITA, T.TESTCHAR
@@ -17,7 +16,7 @@ local function world()
 	T.settle(w)
 	T.goOnline(d)
 	w:advance(5)
-	d.W.Drive.char().regulars = { after = 3, off = 10 } -- (saved by 2.9.x)
+	d.W.Drive.SetRegulars(3, 10)
 	d.W.Drive.SetOpt("autoTrade", false)
 	r.W.db.autoAccept = false
 	return w, d, r
@@ -67,16 +66,15 @@ local function unlisted(d) d.W.Drive.customers[key(RIDER)] = nil return d.W.Driv
 
 local function facts(d) return d.W.Drive.CustomerFacts(RIDER) end
 
-test("regulars rides 1: three rides in one evening are three, and the fourth costs the same on both sides", function()
+test("regulars rides 1: three rides in one evening are three, and the fourth has the lower fare on both sides", function()
 	local w, d, r = world()
-	for i = 1, 3 do eq(ride(w, d, r), 2 * GOLD, "ride " .. i) end
+	for i = 1, 3 do eq(ride(w, d, r), 2 * GOLD, "ride " .. i .. ": not yet") end
 	ok(d.env.time() - facts(d).last < 1800, "control: all within half an hour")
 	eq(facts(d).rides, 3)
 	eq(unlisted(d).RideCount(RIDER), 3, "the number on a driver's row says the same")
 	eq(d.W.Drive.RecentRides(RIDER).total, 3)
 	eq(facts(d).tipTotal, 0, "and none of it is a tip")
-	eq(ride(w, d, r), 2 * GOLD, "the fourth")
-	eq(d.W.Drive.FaresSince(RIDER), 4)
+	eq(ride(w, d, r), 18000, "the fourth")
 	T.clean(w)
 end)
 
@@ -88,7 +86,7 @@ test("regulars rides 2: a fare in two parts, and a tip after the fare, are one r
 	eq(facts(d).rides, 2, "a tip in a second trade")
 	eq(facts(d).tipTotal, 3000)
 	eq(unlisted(d).RecentRides(RIDER).total, 2)
-	eq(ride(w, d, r), 2 * GOLD, "the normal fare")
+	eq(ride(w, d, r), 2 * GOLD, "two rides so far: the normal fare")
 	T.clean(w)
 end)
 
@@ -108,12 +106,12 @@ test("regulars rides 3: marked paid by hand, then traded, is one ride", function
 	T.clean(w)
 end)
 
-test("regulars rides 4: a ride on the house, a stranger's gold and a guild ride are no rides with a fare", function()
+test("regulars rides 4: a ride on the house, a stranger's gold and a guild ride are none towards the lower fare", function()
 	local w, d, r = world()
 	local DR, l = d.W.Drive, d.W.Drive.Log()
 	for _ = 1, 4 do ride(w, d, r, { 1000 }, function(c) ok(DR.GiftRide(c), "a gift") end) end
 	eq(facts(d).fares, 0, "gifts with a tip")
-	eq(DR.FaresSince(RIDER), 0)
+	eq(DR.RegularPrice(RIDER, "Ratchet"), nil)
 	local t = d.env.time()
 	for i = 1, 4 do
 		l.rides[#l.rides + 1] = table.concat({ t - i * 86400, 500, "Dan Miller", "Ratchet", "g", 0 }, ",")
@@ -145,43 +143,48 @@ test("regulars rides 5: old log lines go by the clock as before, and a new line 
 	T.clean(w)
 end)
 
-test("regulars rides 6: the normal fare for a regular outside WUBER HOUR, and in it what everybody pays", function()
-	for _, hour in ipairs({ false, true }) do
-		local w, d = world()
-		local DR = d.W.Drive
-		for i = 1, 3 do DR.Log().rides[i] = table.concat({ d.env.time() - i * 86400, 20000, "Dan Miller", "Ratchet", "t", 20000 }, ",") end
-		if hour then DR.WuberHourActive = function() return true end end
-		w:addBot("Dan Miller", { spot = "Orgrimmar" })
-		w:group({ ANITA, "Dan Miller" })
-		w:advance(3)
-		eq(DR.customers["dan miller"].price, hour and d.W.WUBER_HOUR_PRICE or 2 * GOLD)
-		T.clean(w)
-	end
-end)
-
-test("regulars rides 7: no window has a row for the discount: alone, in a friend's crew, in one's own", function()
-	local w = T.newWorld()
-	local d = T.driver(w, ANITA, { spot = "Ratchet" })
-	T.settle(w)
-	local function rows(when)
-		local n = 0
-		for _, card in ipairs(d.W.Mod("UI.Settings.Pages").Data("drivingAdv").groups) do
-			for _, row in ipairs(card.rows) do
-				n = n + 1
-				ok(row.id ~= "drive.regularsAfter" and row.id ~= "drive.regularsOff", when)
-			end
-		end
-		ok(n > 5, "control: the page has rows")
-	end
-	rows("a driver on their own")
-	d.W.Drive.char().captain = T.BOB
-	rows("a friend's crew")
-	d.W.Drive.SetBookOwn(key(T.BOB), true)
-	rows("a window of their own")
+test("regulars rides 6: in WUBER HOUR a regular never pays more than everybody else", function()
+	local w, d = world()
+	local DR = d.W.Drive
+	for i = 1, 3 do DR.Log().rides[i] = table.concat({ d.env.time() - i * 86400, 20000, "Dan Miller", "Ratchet", "t", 20000 }, ",") end
+	eq(DR.RegularPrice("Dan Miller", "Ratchet"), 18000)
+	DR.WuberHourActive = function() return true end
+	w:addBot("Dan Miller", { spot = "Orgrimmar" })
+	w:group({ ANITA, "Dan Miller" })
+	w:advance(3)
+	eq(DR.customers["dan miller"].price, d.W.WUBER_HOUR_PRICE)
 	T.clean(w)
 end)
 
-test("regulars rides 8: a regular invited by hand costs the same in every crew window, whatever rules the windows saved", function()
+test("regulars rides 7: a window in a friend's crew says that the captain's rule counts", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Ratchet" })
+	T.settle(w)
+	local function words()
+		local seen = {}
+		for _, card in ipairs(d.W.Mod("UI.Settings.Pages").Data("drivingAdv").groups) do
+			for _, row in ipairs(card.rows) do
+				if row.id == "drive.regularsAfter" or row.id == "drive.regularsOff" then seen[#seen + 1] = row.sub end
+			end
+		end
+		eq(#seen, 2)
+		eq(seen[1], seen[2])
+		return seen[1]
+	end
+	eq(words(), "Empty: off.", "a driver on their own")
+	d.W.Drive.char().captain = T.BOB
+	eq(words(), "Follows your driver's setting.")
+	d.W.Drive.SetBookOwn(key(T.BOB), true)
+	eq(words(), "Empty: off.", "the captain is a window of their own: one rule")
+	d.W.Drive.SetBookOwn(key(T.BOB), false)
+	w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })
+	w:group({ ANITA, T.BOB })
+	w:advance(2)
+	eq(words(), "Empty: off.", "a member who leads the group takes the riders by their own rule")
+	T.clean(w)
+end)
+
+test("regulars rides 8: a regular invited by hand costs the same in every crew window, by the rule of the one that leads", function()
 	for lead = 1, 2 do
 		local w = T.newWorld()
 		local names, cs = { ANITA, T.BOB }, {}
@@ -197,7 +200,7 @@ test("regulars rides 8: a regular invited by hand costs the same in every crew w
 		w:advance(5)
 		for i, c in ipairs(cs) do
 			c.W.Drive.char().price = 2 * GOLD
-			c.W.Drive.char().regulars = { after = 3, off = i == lead and 10 or 30 }
+			c.W.Drive.SetRegulars(3, i == lead and 10 or 30)
 			for n = 1, 3 do c.W.Drive.Log().rides[n] = table.concat({ c.env.time() - n * 86400, 20000, "Dan Miller", "Ratchet", "t", 20000 }, ",") end
 		end
 		w:addBot("Dan Miller", { spot = "Orgrimmar", acceptsInvites = true })
@@ -205,8 +208,7 @@ test("regulars rides 8: a regular invited by hand costs the same in every crew w
 		w:advance(6)
 		for _, c in ipairs({ cs[1], cs[2], mage }) do
 			local row = c.W.Drive.customers["dan miller"]
-			-- (the clicker's window hears of a rider invited by hand only when they agreed on another fare)
-			if row or c ~= mage then eq(row and row.price, 2 * GOLD, c.player.name .. ", window " .. lead .. " leads") end
+			eq(row and row.price, 18000, c.player.name .. ", window " .. lead .. " leads")
 		end
 		T.clean(w)
 	end

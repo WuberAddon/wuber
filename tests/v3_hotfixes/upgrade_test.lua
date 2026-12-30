@@ -20,6 +20,7 @@ local MEANT = {
 	{ "^drive%.iou", "no rainchecks" }, { "^drive%.floorAt$", "no rainchecks" }, { "^rainchecks", "no rainchecks" }, { "^rcFailed", "no rainchecks" },
 	{ "^coupons", "no coupons" }, { "^eatsCard$", "the card is no more" }, { "^nextStop$", "one switch for the suggestions" },
 	{ "^simpleNote$", "nothing opens by itself" },
+	{ "^chars%.[^.]+%.shiftMinutes$", "3.0.2: the shift timer is gone" },
 	-- (the third value: only when the old file said just that)
 	-- (stored for everybody: moves over once, never from "Off", and a later choice stays: tests/v3_remove_now/default_test.lua)
 	{ "^drive%.opts%.kickNow$", "the old default, \"When full\", is \"At once\"", false },

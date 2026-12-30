@@ -249,17 +249,21 @@ test("slots-console: a clicker's window has no Open, Close, Pause or Advertise, 
 	T.clean(w)
 end)
 
-test("slots-console: the part-time clock goes 15, 30, 60 and back to until I close, and the page says how long", function()
+-- (3.0.2: the shift timer, 15 / 30 / 60 minutes on a button, is gone)
+test("slots-console: no part-time clock on the page, closed or open, in Simple or Advanced, and nothing counts down", function()
 	local s = X.console({ open = true })
-	local seen = {}
-	for i, want in ipairs({ 15, 30, 60, 0 }) do
-		local b = s:need(s.d:button(i == 1 and "--" or ("%dm"):format(({ 15, 30, 60 })[i - 1])) or P.tipped(s.d, "Part-time clock"), "the clock")
-		s.d:clickOn(b)
-		s.w:advance(0.7)
-		eq(s.D.ShiftMinutes(), want, "click " .. i)
-		seen[i] = P.sees(s.d, "more minute")
+	for _, open in ipairs({ true, false }) do
+		if not open then ok(s.D.SetOnline(false), "control: closed") end
+		for _, advanced in ipairs({ true, false }) do
+			local how = (open and "open" or "closed") .. (advanced and ", Advanced" or ", Simple")
+			s.W.SetAdvanced(advanced)
+			s.D.RefreshNow()
+			s.w:advance(0.7)
+			ok(s.d:button(open and "Stop driving" or "Open"), how .. ": control: the row's buttons are there")
+			for _, word in ipairs({ "--", "15m", "30m", "60m" }) do eq(s.d:button(word), nil, how .. ": " .. word) end
+			eq(P.tipped(s.d, "Part-time clock"), nil, how .. ": no button with its tooltip")
+			ok(not P.sees(s.d, "more minute"), how .. ": nothing counts down")
+		end
 	end
-	eq(T.list(seen):find("false") ~= nil, seen[4] == false, "with no clock nothing counts down")
-	ok(seen[1] and seen[2] and seen[3] and not seen[4], "the page counts down while a clock runs")
 	s:done()
 end)

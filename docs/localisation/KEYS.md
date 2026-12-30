@@ -3093,10 +3093,6 @@ word comes from the client instead.
 | Posts one line in public chat, always starting [Wuber], so riders find you and get the addon. | UI/Driver/State.lua:1249 | sentence |  |  | glossary: rider |
 | Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you. | UI/Driver/State.lua:1251 | sentence |  |  |  |
 | At most once every 15 minutes, never in combat, only when you click. Change the line in Messages. | UI/Driver/State.lua:1252 | sentence |  |  |  |
-| Open for %d minute | UI/Driver/State.lua:1256 | plural | d |  |  |
-| Open for %d minutes | UI/Driver/State.lua:1256 | plural | d |  |  |
-| Open until I close | UI/Driver/State.lua:1256 | label |  |  |  |
-| Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned. | UI/Driver/State.lua:1257 | sentence |  |  | glossary: ride, rider |
 | Advert %dm | UI/Driver/State.lua:1264 (+2) | format | d |  |  |
 | In combat | UI/Driver/State.lua:1265 (+3) | label |  |  |  |
 | No channel | UI/Driver/State.lua:1266 (+2) | label |  |  |  |
@@ -3112,8 +3108,6 @@ word comes from the client instead.
 | Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes. | UI/Driver/State.lua:1293 | sentence |  |  | glossary: raid, summon, warlock |
 | Advertise! | UI/Driver/State.lua:1299 (+1) | sentence |  |  |  |
 | Open first, then advertise | UI/Driver/State.lua:1302 | sentence |  |  |  |
-| %dm | UI/Driver/State.lua:1306 | format | d |  |  |
-| Part-time clock | UI/Driver/State.lua:1306 | label |  |  |  |
 | Gift ride | UI/Driver/State.lua:1315 (+6) | label |  |  | glossary: ride |
 | Running | UI/Driver/State.lua:1326 | label |  |  |  |
 | Stopped | UI/Driver/State.lua:1326 | label |  |  |  |

@@ -293,13 +293,18 @@ test("ui.rider.worldmap: driver pins (merged per place, top three tagged), a pin
 		ok(wm.view:GetTop() - box.label:GetBottom() <= by, Mod.WM.BOX[cont].name .. " over its land")
 	end
 	ok(wm.focusRing:IsShown(), "a ring at the destination")
-	-- click: Confirm for that driver (not secure)
+	-- click: (3.0.2) with two drivers on the pin the list of the place, with one Confirm for that driver (not secure)
 	local got
 	local old = W.UI.Show
 	W.UI.Show = function(screen, key) got = { screen, key } end
+	local rat
+	for i = 1, wm.pinCount do if wm.pins[i] ~= gad then rat = wm.pins[i] end end
 	gad:Click()
+	ok(got and got[1] == "book" and got[2] == "Gadgetzan", "the list of the place, not one of its two drivers")
+	got = nil
+	r:clickOn(rat)
 	W.UI.Show = old
-	ok(got and got[1] == "confirm" and (got[2] == W.Key(ANITA) or got[2] == W.Key("Bea Bright")), "Confirm for the pin's driver")
+	ok(got and got[1] == "confirm" and got[2] == W.Key(T.BOB), "Confirm for the one driver of the pin")
 	clean(w)
 end)
 

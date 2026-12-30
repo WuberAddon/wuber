@@ -345,12 +345,6 @@ return {
 			local wiz = ctx.W.UI.drive and ctx.W.UI.drive.wizard
 			return wiz and wiz.frame and wiz.frame:IsShown() == true, "expected Wizard screen to be shown"
 		end },
-	{ id = "-- <Button> @State.lua", on = "console_open",
-		does = "Sets the part-time clock to 15 minutes, and the button says so.",
-		check = function(ctx)
-			local set = ctx.W.Driver.ShiftMinutes()
-			return set == 15 and hasText(ctx, "15m"), "expected the clock at 15m, got " .. tostring(set)
-		end },
 	{ id = "Whisper back: on <Button> @Mini.lua", on = "console_open",
 		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
 	-- "I can click" (UI/Driver/ICanClick.lua)

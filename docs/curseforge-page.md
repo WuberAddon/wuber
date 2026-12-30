@@ -235,12 +235,12 @@ Upgrading from 2.6.3: exit the game completely and start it again once; this upd
 
 ## New in 2.6.3
 
-Book a place with one click, clickable [Book] links on [Wuber] chat adverts, For you and Next stop suggestions, flight-master and dock offers, timed shifts, one-click chat replies, streaks, and all-time earnings.
+Book a place with one click, clickable [Book] links on [Wuber] chat adverts, For you and Next stop suggestions, flight-master and dock offers, one-click chat replies, streaks, and all-time earnings.
 
 - **Drivers show up sooner:** when a driver starts driving, riders who are looking for one now see them sooner, also on a busy evening.
 - **Summon by place and [Book] from chat:** pick a place and press **Summon me** so Wuber asks an open driver for you, and the next one if the first cannot take you (or pins your wish with an alert bell if nobody can). `[Wuber]` adverts in chat end with a clickable `[Book]` link that opens that driver's page.
 - **For you, Next stop, flights, and docks:** Ride home suggests your Hearthstone city while on cooldown, quest zones, ready hand-ins, and **Next stop** (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin). Wuber also offers an open driver at flight masters for undiscovered places and at docks or zeppelin towers.
-- **Timed shifts and one-click replies:** drivers can open for 15, 30 or 60 minutes (with a post-raid 15-minute offer), reply to chat requests with one click, toggle **Whisper back**, relay requests from clickers in other cities, and credit every portal clicker.
+- **One-click replies:** drivers can reply to chat requests with one click, toggle **Whisper back**, relay requests from clickers in other cities, and credit every portal clicker.
 - **Earnings, streaks, and settings:** Earnings shows all-time totals and best shift, the Drive console tracks day streaks and tonight milestones, Ride shows one clear button when nobody is open, Roleplay realms stay isolated to their own realm type, and Settings > Sound adds Zensunim ping and Master channel support.
 
 Upgrading from 2.6.2: exit the game completely and start it again once; this update adds new files.

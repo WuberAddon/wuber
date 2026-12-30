@@ -293,5 +293,23 @@ class PlayersOnly(unittest.TestCase):
         self.assertFalse(D.is_internal("**Fixed a thing.** (#12)"))
 
 
+class OwnPost(unittest.TestCase):
+    """A release body may carry its own Discord text in a hidden discord-post comment."""
+    NOTES = "# Wuber 9.9.9\n\nShort summary.\n\n### New\n- **Thing:** it works.\n"
+    OWN = "**Wuber 9.9.9 is out**\n\n\u2022 **Thing:** the whole sentence stays."
+
+    def body(self, own):
+        return self.NOTES + "\n<!-- discord-post\n" + own + "\n-->\n"
+
+    def test_used_word_for_word(self):
+        self.assertEqual(D.build("Wuber 9.9.9", "u", self.body(self.OWN)), self.OWN)
+        self.assertEqual(D.build("Wuber 9.9.9", "u", self.body(self.OWN).replace("\n", "\r\n")), self.OWN)
+
+    def test_built_post_when_it_cannot_be_used(self):
+        plain = D.build("Wuber 9.9.9", "u", self.NOTES)
+        for own in ("", "**Wuber 9.9.8 is out**\nold text", self.OWN + "x" * 2000):
+            self.assertEqual(D.build("Wuber 9.9.9", "u", self.body(own)), plain)
+
+
 if __name__ == "__main__":
     unittest.main()

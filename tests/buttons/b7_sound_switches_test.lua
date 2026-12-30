@@ -42,13 +42,14 @@ test("sound switches: fresh Sound page shows Master channel off and Zensunim pin
 	eq(lCtl.row.title:GetText(), "Zensunim ping", "Zensunim ping title matches approved words")
 	eq(lCtl.row.sub:GetText(), "A sound for each new chat request.", "Zensunim ping subline matches approved words")
 
-	-- Row order on Sound page: sound -> soundMaster -> driverSounds -> leadSound -> fx
+	-- Row order on Sound page: sound -> clickSound -> soundMaster -> driverSounds -> leadSound -> fx
 	local sTop = sCtl.row:GetTop()
 	local mTop = mCtl.row:GetTop()
 	local dTop = dCtl:GetParent():GetTop()
 	local lTop = lCtl.row:GetTop()
 	local fTop = fCtl:GetParent():GetTop()
-	ok(sTop > mTop and mTop > dTop, "Master channel row sits directly under Sounds and above Driver sounds")
+	local cTop = st.controls.clickSound.row:GetTop()
+	ok(sTop > cTop and cTop > mTop and mTop > dTop, "Button sounds sits directly under Sounds, then the Master channel, then Driver sounds")
 	ok(dTop > lTop and lTop > fTop, "Zensunim ping row sits directly under Driver sounds and above Effects")
 
 	-- Hovers (both row and switch carry the tooltip)

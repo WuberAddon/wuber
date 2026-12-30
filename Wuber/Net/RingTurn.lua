@@ -757,6 +757,7 @@ function applyTurnRow(row, from, place, t, me, askedAt, waited)
 		L.changed = true
 		return
 	end
+	if W.Mod("Net.Beacons").tooLow({ price = row.price, told = true }) then return end -- (3.0.1: under the lowest fare: not listed, so nobody is asked)
 	local ban = TT.ban[from .. "|" .. key]
 	if ban and t < ban then L.st.refused = L.st.refused + 1 return end
 	if TT.caught[from] then L.st.refused = L.st.refused + 1 return end -- (my own checks marked her: no new row on her word)

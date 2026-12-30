@@ -686,7 +686,7 @@ local function lineFor(key)
 		return nil
 	end
 	local text = W.L["Wuber driver"]
-	local price = W.Num(d.price)
+	local price = not W.IsHidden(key) and W.Num(d.price) or nil -- (3.0.2: a listed driver told to ask under the lowest fare by now: no fare)
 	local dest = W.PlaceLabel(W.Str(d.dest))
 	if price and dest then
 		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), dest)

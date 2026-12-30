@@ -405,6 +405,7 @@ local function runChild(cfgText)
 	arg = { [0] = root .. "/tests/run.lua" }
 	local H = require("harness")
 	if opt.wuber then H.ADDONS.Wuber = opt.wuber:gsub("\\", "/") end
+	H.lowFares = true -- (3.0.1: the tour's made-up drivers ask less than 1g, as in tests/lib/low_fares.lua: their pages are what is looked at)
 	if not H.exists(opt.lab .. "/Photo.lua") then die("Wuber Lab's Photo.lua not found at " .. opt.lab .. " (WUBER_LAB_DIR)") end
 	H.ADDONS.WuberLab = opt.lab
 	local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)

@@ -460,10 +460,10 @@ end
 ---------------------------------------------------------------------------
 -- "Where to?" (Ride home's first view): four places, Summon me and the way to the whole list
 ---------------------------------------------------------------------------
--- (3.0.0) No tile is marked until the player taps one, but for the two that need no choice (unasked).
+-- (3.0.2) One tile is marked when the page opens (unasked): where the player usually goes, else the first with a driver.
 -- kept = { place, slot, opens, here }: the place that stays on the button, with its tile: the one the player tapped, until another is tapped; or
 -- the one the button has named without a tap, until the window is opened anew (opens); here: tapped by a player who stood there. only = {
--- place, slot, opens, at }: the one the button names because no other has a driver, before it is kept (updateWhere). slot[place]: where its tile stood when
+-- place, slot, opens, at }: the one the button names though it is not the player's usual one, before it is kept (updateWhere). slot[place]: where its tile stood when
 -- the page was last drawn (opens: in which opening of the window). (2.9.9) said[place] = KitMod.ReadPrice: the price there while its tile
 -- shows; high[place]: what its button would say, nil while the tile is grey
 local where = { kept = nil, slot = {}, said = {}, high = {} }
@@ -581,14 +581,17 @@ local function pickWhereTiles(all, kept)
 	end
 	return out, openTotal, reach
 end
--- The tile that is marked without a tap, or nil: where the player usually goes, or the only place there is a driver to. Between two places
--- the page does not choose: who presses the big button without reading would land in a town they never wanted.
+-- The tile that is marked without a tap, or nil: where the player usually goes, else (3.0.2, the maintainer: as before 3.0.0, one press on
+-- "Summon me") the first one with a driver. Never the town the player stands in. The button says the town and the fare.
 local function unasked(picks, reach)
 	local usual, only = usualPlace(), #reach == 1 and reach[1] or nil
 	for i, place in ipairs({ usual or only, only }) do
 		for _, pk in ipairs(picks) do
 			if pk.minPrice and samePlace(pk.place, place) and call(W.AlreadyAt, place) == nil then return pk, usual and i == 1 and "my-usual-town" or "the-only-town-with-a-driver" end
 		end
+	end
+	for _, pk in ipairs(picks) do
+		if pk.minPrice and call(W.AlreadyAt, pk.place, true) == nil then return pk, "the-first-town-with-a-driver" end
 	end
 	return nil
 end
@@ -1538,7 +1541,7 @@ local function buildWhere(s, sheet)
 	return w
 end
 
--- (3.0.0) The only town with a driver is kept once it has stood on the button this long (seconds): right after a login the first driver who is
+-- (3.0.0) The only town with a driver (3.0.2: or the first one) is kept once it has stood on the button this long (seconds): right after a login the first driver who is
 -- heard would else decide for a player who has not read the page yet. gone: that driver goes to another town now: it is kept at once, for the
 -- button never goes on to a town the player has not read.
 local STOOD = 2
@@ -1556,12 +1559,13 @@ local function updateWhere(s, all)
 	forget()
 	keepOnly()
 	local d = Mod.Data({ view = "where", all = all }, w.data)
-	if where.only and d.place and not samePlace(where.only.place, d.place) then
+	-- (3.0.2: but the player's usual town takes the button in those first seconds: its driver may be heard a moment after the others)
+	if where.only and d.place and not samePlace(where.only.place, d.place) and d.chose ~= "my-usual-town" then
 		keepOnly(true)
 		d = Mod.Data({ view = "where", all = all }, d)
 	end
 	if d.asking then Mod.LookAgain() end
-	local only = d.chose == "the-only-town-with-a-driver"
+	local only = d.chose == "the-only-town-with-a-driver" or d.chose == "the-first-town-with-a-driver"
 	if not only then where.only = nil
 	elseif not (where.only and samePlace(where.only.place, d.place)) then where.only = { place = d.place, slot = 3, opens = ui.opens or 0, at = now() } end
 	ui.wherePlace, w.selectedPlace = not only and d.place or nil, d.place

@@ -16,9 +16,9 @@ local function parts(slice)
 end
 
 local function soleWidgets(v)
-	local list = { v.slot.title, v.slot.sub, v.slot.bar, v.skip, v.open, v.clock, v.pause, v.advert, v.pick, v.modeBar,
-		v.clock.label, v.skip.label }
-	for _, slice in ipairs({ v.slot.barFill, v.hero.glow, v.hero.rim, v.clock.fill }) do
+	local list = { v.slot.title, v.slot.sub, v.slot.bar, v.skip, v.open, v.pause, v.advert, v.pick, v.modeBar,
+		v.skip.label }
+	for _, slice in ipairs({ v.slot.barFill, v.hero.glow, v.hero.rim, v.skip.fill }) do
 		for _, t in ipairs(parts(slice)) do list[#list + 1] = t end
 	end
 	return list
@@ -70,10 +70,10 @@ end
 local function forget(v)
 	v.wuberDrawn, v.slot.wuberDrawn = nil, nil
 	v.wuberDrawnEpoch, v.slot.wuberDrawnEpoch = nil, nil
-	for _, slice in ipairs({ v.slot.barFill, v.hero.glow, v.hero.rim, v.clock.fill }) do
+	for _, slice in ipairs({ v.slot.barFill, v.hero.glow, v.hero.rim, v.skip.fill }) do
 		slice.colour, slice.wuberPaintEpoch = nil, nil
 	end
-	for _, fs in ipairs({ v.slot.title, v.slot.sub, v.clock.label, v.skip.label }) do
+	for _, fs in ipairs({ v.slot.title, v.slot.sub, v.skip.label }) do
 		fs.wuberText, fs.wuberWordsEpoch = nil, nil
 	end
 end
@@ -145,8 +145,8 @@ test("garage270 console draw: unchanged sole-owner writes are skipped; theme/fon
 		pill:GetScript("OnLeave")(pill)
 		check("left")
 	end
-	v.clock:GetScript("OnEnter")(v.clock)
-	check("clock hovered")
+	v.advert:GetScript("OnEnter")(v.advert)
+	check("advert hovered")
 	D.SetOnline(false)
 	check("closed again")
 	W.Theme.SetTheme("daylight")

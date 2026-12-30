@@ -73,7 +73,7 @@ local REST = {
 	setup = "-", ["drive.youDecide"] = "-", badge = "", ["drive.key"] = "none", ["drive.resetEarnings"] = "-",
 	["drive.autoPublic"] = false, ["drive.crewOnCall"] = false,
 	["drive.channels"] = "-", ["drive.watchChannels"] = "text", ["drive.adChannels"] = "text", ["drive.keywords"] = "text", ["drive.adEvery"] = 15,
-	["drive.tester"] = "-", ["drive.lowestPrice"] = "", ["drive.maxGroup"] = 2, driverNote = "", seen = "-",
+	["drive.tester"] = "-", ["drive.lowestPrice"] = "", ["drive.regularsAfter"] = "", ["drive.regularsOff"] = "", ["drive.maxGroup"] = 2, driverNote = "", seen = "-",
 	["drive.whisperMode"] = "auto", ["drive.busyWhisper"] = "all", ["drive.mailWhisper"] = "all", ["drive.kickAfter"] = "text", ["drive.leavers"] = "text",
 	["drive.lowShards"] = 3, ["drive.ritual"] = "", ownWindow = "-", ["drive.bell"] = "", ["drive.bellTest"] = "-", ["drive.bellForget"] = "-",
 	["drive.onScreen"] = "text", ["drive.scale"] = 1, ["drive.fit"] = "-", ["drive.miniSize"] = "medium", ["drive.miniSizeReset"] = "-", ["drive.resetPos"] = "-", commands = "-",
@@ -147,7 +147,7 @@ test("setdriving data: choices, numbers and typed words are saved as they were",
 	put("drive.watchChannels", "trade") ok(Pages.Value("drive.watchChannels"):find("trade", 1, true))
 	put("drive.adChannels", "trade") ok(Pages.Value("drive.adChannels"):find("trade", 1, true))
 	put("drive.ritual", "Ritual") eq(o.ritual, "Ritual")
-	for _, id in ipairs({ "drive.regularsAfter", "drive.regularsOff" }) do ok(not Pages.Value(id) and not rowsOf(Pages)[id], id .. ": gone") end -- (3.0.0)
+	put("drive.regularsAfter", "5") put("drive.regularsOff", " 10 ") eq(W.Char().regulars.after, 5) eq(W.Char().regulars.off, 10)
 	put("drive.onScreen", "wuber") eq(W.db.drive.button.shown, false)
 	put("drive.onScreen", "always") eq(W.db.drive.button.shown, true) eq(W.db.drive.button.keepClosed, true)
 	put("drive.onScreen", "waiting") eq(W.db.drive.button.keepClosed, false)

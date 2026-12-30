@@ -1,4 +1,4 @@
--- tests/v3_slots_console/line_test.lua: the line over the big button: the state, the clock, the shards, the fare and the day's take (or Skip) on
+-- tests/v3_slots_console/line_test.lua: the line over the big button: the state, the shards, the fare and the day's take (or Skip) on
 -- one line, always. What gives way when room is short, in which order, and that the same words give the same line whatever stood before. It
 -- never takes a second line, so nothing under it ever moves for it. (3.0.0: takes the place of tests/look260/f6_status_plan_test.lua, whose line
 -- moved the fare to a row of its own.) Loaded by tests/run.lua.
@@ -20,13 +20,13 @@ end
 -- widths with the air beside them: { whole, the price with WUBER HOUR, the price alone }, each at three sizes; the take with "today" and without
 local function widths(room, o)
 	o = o or {}
-	return { room = room, clock = o.clock or 0, fuel = 50, skip = o.skip, fare = o.fare ~= false and { { 150, 130, 118 }, o.hour and { 100, 88, 80 } or nil, { 60, 55, 50 }, o.hour and { 99, 99, 65 } or nil } or nil,
+	return { room = room, clock = o.clock, fuel = 50, skip = o.skip, fare = o.fare ~= false and { { 150, 130, 118 }, o.hour and { 100, 88, 80 } or nil, { 60, 55, 50 }, o.hour and { 99, 99, 65 } or nil } or nil,
 		take = { full = { 86, 86, 80 }, short = { 50, 50, 46 } } }
 end
 -- a plan in words
 local WHICH, SIZE = { "whole", "hour", "price", "hour under it" }, { "", " small", " smaller" }
 local function line(m, r)
-	return table.concat({ m.fare and "fare " .. WHICH[r[1]] .. SIZE[r[2]] or "no fare", m.skip and "skip" or r[3] and "take " .. r[3] or "no take", (m.clock == 0 or r.noClock) and "no clock" or "clock",
+	return table.concat({ m.fare and "fare " .. WHICH[r[1]] .. SIZE[r[2]] or "no fare", m.skip and "skip" or r[3] and "take " .. r[3] or "no take",
 		r.noFuel and "no shards" or "shards" }, ", ")
 end
 -- the lines the plan gives from much room to none, each with the least room it still has
@@ -55,49 +55,39 @@ end
 
 test("slots-console line: what gives way when room is short, in this order and at these widths", function()
 	local w, plan = planner()
-	-- open, no clock
 	expect(sequence(plan), {
-		"286 fare whole, take full, no clock, shards",
-		"250 fare whole, take short, no clock, shards",
-		"230 fare whole small, take short, no clock, shards",
-		"214 fare whole smaller, take short, no clock, shards",
-		"200 fare whole, no take, no clock, shards",
-		"180 fare whole small, no take, no clock, shards",
-		"168 fare whole smaller, no take, no clock, shards",
-		"160 fare price, take short, no clock, shards",
-		"110 fare price, no take, no clock, shards",
-		"100 fare price smaller, no take, no clock, shards",
-		"0 fare price smaller, no take, no clock, no shards",
+		"286 fare whole, take full, shards",
+		"250 fare whole, take short, shards",
+		"230 fare whole small, take short, shards",
+		"214 fare whole smaller, take short, shards",
+		"200 fare whole, no take, shards",
+		"180 fare whole small, no take, shards",
+		"168 fare whole smaller, no take, shards",
+		"160 fare price, take short, shards",
+		"110 fare price, no take, shards",
+		"100 fare price smaller, no take, shards",
+		"0 fare price smaller, no take, no shards",
 	})
-	-- with the part-time clock, which goes only when the price alone has no room beside it
-	expect(sequence(plan, { clock = 40 }), {
-		"326 fare whole, take full, clock, shards",
-		"290 fare whole, take short, clock, shards",
-		"270 fare whole small, take short, clock, shards",
-		"254 fare whole smaller, take short, clock, shards",
-		"240 fare whole, no take, clock, shards",
-		"220 fare whole small, no take, clock, shards",
-		"208 fare whole smaller, no take, clock, shards",
-		"200 fare price, take short, clock, shards",
-		"150 fare price, no take, clock, shards",
-		"140 fare price smaller, no take, clock, shards",
-		"110 fare price, no take, no clock, shards",
-		"100 fare price smaller, no take, no clock, shards",
-		"0 fare price smaller, no take, no clock, no shards",
-	})
+	-- (3.0.2) the part-time clock is gone: a width for one takes no room and moves nothing
+	local function texts(list)
+		local out = {}
+		for i, x in ipairs(list) do out[i] = x.room .. " " .. x.text end
+		return table.concat(out, "\n")
+	end
+	eq(texts(sequence(plan, { clock = 40 })), texts(sequence(plan)), "a clock's width counts for nothing")
 	T.clean(w)
 end)
 
 test("slots-console line: Skip stands in the take's place and never gives way; a helper's line without a fare keeps its take", function()
 	local w, plan = planner()
 	for room = 0, 420, 5 do
-		local m = widths(room, { skip = 70, clock = 40 })
+		local m = widths(room, { skip = 70 })
 		local text = line(m, (plan(m)))
 		ok(text:find("skip", 1, true) and not text:find("take", 1, true), "room " .. room .. ": " .. text)
 	end
 	for room = 140, 420, 5 do
 		local m = widths(room, { fare = false })
-		eq(line(m, (plan(m))), "no fare, take " .. (room >= 136 and "full" or "short") .. ", no clock, shards", "no fare, room " .. room)
+		eq(line(m, (plan(m))), "no fare, take " .. (room >= 136 and "full" or "short") .. ", shards", "no fare, room " .. room)
 	end
 	T.clean(w)
 end)
@@ -119,10 +109,10 @@ local function near(a, b) return math.abs(a - b) < 0.6 end
 local function whole(s, what)
 	local v = s.D.ui.console
 	local line_, last = H.rect(v.status), nil
-	local words = { { "the state", v.status.word, v.status.word }, { "the clock", v.clock, v.clock.label }, { "the shards", v.status.fuel, v.status.fuel.num },
+	local words = { { "the state", v.status.word, v.status.word }, { "the shards", v.status.fuel, v.status.fuel.num },
 		{ "the fare", v.fare, v.fare.text }, { "the take's gold", v.status.gold, v.status.gold }, { "the take's rides", v.status.rides, v.status.rides }, { "Skip", v.skip, v.skip.label } }
 	ok(H.visible(v.status.fuel), what .. ": the shards are always there")
-	ok(what:find("999999999", 1, true) or not s.g.data.clock or H.visible(v.clock), what .. ": and the clock that runs")
+	eq(v.clock, nil, what .. ": and no clock")
 	for _, p in ipairs(words) do
 		local f, fs = p[2], p[3]
 		if H.visible(f) and (fs:GetText() or "") ~= "" then
@@ -139,7 +129,7 @@ end
 -- the line as it stands, to compare
 local function look(s)
 	local v, out = s.D.ui.console, {}
-	for name, f in pairs({ word = v.status.word, clock = v.clock, fuel = v.status.fuel, fare = v.fare, gold = v.status.gold, rides = v.status.rides, skip = v.skip }) do
+	for name, f in pairs({ word = v.status.word, fuel = v.status.fuel, fare = v.fare, gold = v.status.gold, rides = v.status.rides, skip = v.skip }) do
 		local r = H.visible(f) and H.rect(f)
 		local fs = f.text or f.label or f.num or f
 		out[#out + 1] = r and ("%s %.1f %.1f %s %s"):format(name, r.l, r.w, tostring(fs.wuberPx), tostring(fs.GetText and fs:GetText())) or name .. " away"
@@ -166,7 +156,7 @@ for _, place in ipairs({ "Ratchet", "Undercity", "Light's Hope Chapel" }) do
 	end
 end
 for _, st in ipairs({ { "closed", { closed = true } }, { "paused", { paused = true } }, { "last ride", { last = 3, price = 15000 } }, { "WUBER HOUR", { hour = true, price = 6700, today = { 3, 15000 } } }, { "WUBER HOUR and Skip", { hour = true, price = 6700, next = RIDER("Dan Miller", "joined") } },
-	{ "last ride, with a clock", { last = 3, price = 15000, clock = 30, left = 28 } }, { "a clock", { clock = 30, left = 28 } }, { "a long clock and Skip", { clock = 60, left = 59, next = RIDER("Dan Miller", "joined") } }, { "Gift ride", { next = RIDER("Eve Moss", "waiting", { tries = 1 }) } },
+	{ "last ride, 15 minutes after a raid", { last = 3, price = 15000, left = 13 } }, { "15 minutes after a raid", { left = 13 } }, { "15 minutes after a raid and Skip", { left = 14, next = RIDER("Dan Miller", "joined") } }, { "Gift ride", { next = RIDER("Eve Moss", "waiting", { tries = 1 }) } },
 	{ "two places", { places = 2, price = 15000 } }, { "a helper", { helper = true } } }) do STATES[#STATES + 1] = st end
 
 for _, lang in ipairs({ { "English" }, { "German", "deDE" }, { "Russian", "ruRU" } }) do
@@ -215,7 +205,7 @@ end) end)
 test("slots-console line: with Skip on it too the line still says that it is WUBER HOUR", function() X.real(function()
 	local s = X.drawn({ hour = true, price = 6700, next = RIDER("Dan Miller", "joined") }, { hd = true })
 	local v = s.D.ui.console
-	ok(H.visible(v.skip) and H.visible(v.clock), "control: Skip and the clock are on it")
+	ok(H.visible(v.skip), "control: Skip is on it")
 	eq(P.plain(v.fare.text:GetText()), "67s · WUBER HOUR", "the fare")
 	whole(s, "both")
 	s:done()

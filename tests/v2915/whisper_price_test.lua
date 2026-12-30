@@ -279,7 +279,7 @@ test("v2915 whisper: WUBER HOUR: its price, also for who answers just after it",
 	T.clean(w)
 end)
 
-test("v2915 whisper: an asker with a price of their own keeps the Deal words; a regular hears the price, whatever 2.9.x saved", function()
+test("v2915 whisper: an asker with a price of their own keeps the Deal words; a regular hears theirs", function()
 	local w, a, DR = world({ price = TWO })
 	DR.SetOpt("skipLowOffers", false)
 	DR.SetLowestPrice(16000)
@@ -290,12 +290,12 @@ test("v2915 whisper: an asker with a price of their own keeps the Deal words; a 
 	DR.Remove(DR.customers[key("Dan Miller")], "drop")
 	w:leave("Dan Miller")
 	w:advance(3)
-	DR.char().regulars = { after = 3, off = 10 }
+	DR.SetRegulars(3, 10)
 	for i = 1, 3 do DR.Log().rides[i] = table.concat({ a.env.time() - i * 86400, TWO, "Eve Moss", "Orgrimmar", "t", TWO }, ",") end
-	eq(DR.FaresSince("Eve Moss"), 3, "setup: a regular")
+	eq(DR.RegularPrice("Eve Moss", "Orgrimmar"), 18000, "setup: a regular")
 	ask(w, "Eve Moss")
-	eq(select(2, heard(w, "Eve Moss")), line("2g"))
-	eq(back(w, a, "Eve Moss"), TWO)
+	eq(select(2, heard(w, "Eve Moss")), "Deal: " .. line("1g 80s"))
+	eq(back(w, a, "Eve Moss"), 18000)
 	T.clean(w)
 end)
 

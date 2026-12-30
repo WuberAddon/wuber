@@ -1836,9 +1836,9 @@ do
 		end })
 
 	-- a_263_driver: 08a (quiet stay card), 08b (day streak), 08c (Earnings All time + best shift + Weekly gold),
-	-- 09a (15m clock pill), 09b (post-raid 15m offer card), 14d (Whisper back toggle sync & mini bounds)
+	-- 09b (post-raid 15m offer card), 14d (Whisper back toggle sync & mini bounds)
 	screen({ id = "a_263_driver", side = "driver",
-		title = "2.6.3 Driver checks: quiet stay card, streak, Earnings/Weekly, 15m clock, raid card, Whisper back sync",
+		title = "2.6.3 Driver checks: quiet stay card, streak, Earnings/Weekly, raid card, Whisper back sync",
 		run = function(W)
 			return P.openConsole(W)
 		end,
@@ -1925,18 +1925,6 @@ do
 				DR.IsOpen, DR.IsPaused, D.ConsoleHasCard = origOpen, origPaused, origCard
 				if fn(D, "RefreshNow") then D.RefreshNow() end
 				r.streak08bc = { streakText = streakText, allTime = allTime, bestShift = bestShift, weeklyGold = weeklyGold }
-			end)
-			-- 09a: 15-minute clock pill
-			guarded(r, "clock09a", function()
-				if not fn(D, "ShiftMinutes") or not fn(D, "SetShiftMinutes") then r.clock09a = { none = true } return end
-				local oldM = D.ShiftMinutes()
-				D.SetShiftMinutes(15)
-				if fn(D, "RefreshNow") then D.RefreshNow() end
-				local v = type(D.ui) == "table" and D.ui.console
-				local lbl = v and v.clock and v.clock.label and textOf(v.clock.label) or ""
-				D.SetShiftMinutes(oldM or 0)
-				if fn(D, "RefreshNow") then D.RefreshNow() end
-				r.clock09a = { lbl = lbl }
 			end)
 			-- 09b: Post-raid 15-minute offer card
 			guarded(r, "raid09b", function()
@@ -2123,16 +2111,6 @@ do
 				else
 					out[#out + 1] = result("08c Earnings & Weekly gold", "look", ("allTime=%q bestShift=%q weeklyGold=%s"):format(tostring(sk.allTime), tostring(sk.bestShift), tostring(sk.weeklyGold)), "263-08c")
 				end
-			end
-			local cl = r.clock09a
-			if type(cl) ~= "table" or cl.none then
-				out[#out + 1] = result("09a 15-minute clock", "skip", "Driver.ShiftMinutes not available", "263-09a")
-			elseif cl.broke then
-				out[#out + 1] = result("09a 15-minute clock", "look", "check broke: " .. cl.broke, "263-09a")
-			elseif cl.lbl == "15m" then
-				out[#out + 1] = result("09a 15-minute clock", "pass", "proved setting the console clock to 15 minutes shows 15m on the clock pill", "263-09a")
-			else
-				out[#out + 1] = result("09a 15-minute clock", "look", "clock label was: " .. tostring(cl.lbl), "263-09a")
 			end
 			local rc = r.raid09b
 			if type(rc) ~= "table" or rc.none then
