@@ -73,7 +73,7 @@ test("303 accents: bahia del botin is Booty Bay on a Spanish client, half typed 
 		end
 	end
 	eq(WAYS["/wuber"](W, "summon me to bahia del botin"), "Booty Bay", "with words before it")
-	eq(W.PlaceLabel("Booty Bay"), "Booty Bay", "what is shown stays as it was")
+	eq(W.PlaceLabel("Booty Bay"), "Bahía del Botín", "shown by the game's own name (localisation/place_spanish_test)")
 	T.clean(g.w)
 end)
 
