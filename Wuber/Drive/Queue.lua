@@ -719,7 +719,7 @@ end
 local RIDE_KEYS = "caster cashier castAt castFrom heldOver endAt arrivedAt paidAt joinedAt invitedAt greeted greetBy thanked reminded short shortTold toldPaidAt walked priority gone goneAt busy "
 	.. "stayed busyTold busyLife listed busyWuber busyWuberAt turned turnedAt turnedKey farSeen hereSince wantsPrice lowOffer kicks kickedAt boxed tradeTries tradeAt tradeMiss offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom crewOnly chats wants "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted giftHeld giftMine guildGift crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip ballerSaid crewSays cancelled calledOff saidNo openHere refused wantsTold wantsBlind zeroAsked | groupBack booked wuberRide wuberBuyer wuberPrice wuberLabel wuberVer"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted giftHeld giftMine giftTell guildGift crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip ballerSaid crewSays cancelled calledOff saidNo openHere refused wantsTold wantsBlind zeroAsked | groupBack booked wuberRide wuberBuyer wuberPrice wuberLabel wuberVer"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -1150,6 +1150,7 @@ function onWhisper(text, sender)
 		c.msg = text
 		local said = DR.Classify(text)
 		if said == "cancel" then c.cancelled = c.cancelled or "said" elseif said == "request" then stillWants(c) end
+		if said ~= "other" or DR.BareAsk and DR.BareAsk(text) then c.wished = true end -- (3.0.4) about a ride, whatever they say next (Drive.Service cameAlong)
 		if c.state == "queued" and not (c.wuberRide or c.rideId or c.crewRide) and takesBack(text, said) then
 			-- (3.0.0) not invited any more: a row the driver can still click
 			W.Log("ask.only-listed", "words-not-clear-enough", key, "whisper")

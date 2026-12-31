@@ -103,10 +103,11 @@ DR.OPT_DEFAULTS = {
 -- (3.0.0) takeNextRider, "Take the next rider while one is on the way", is no choice any more: always so (Drive.Service's DR.TakesNext;
 -- riders book ahead: Drive.Net). A value saved by an older Wuber stays unread. Nor is oneAtATime, "One at a time" (DR.InitDB).
 -- summonCallout: "Call out summons in group chat" (Drive.Cast's DR.SummonCalloutLine; off by default, never in instances/BGs)
+-- (3.0.4) thanksAlerts: "Thank-you alerts" (Drive.Bell's DR.ThanksOnly; on by default, each window's own)
 -- (2.9.12) summonMarker, "Mark the player being summoned", is gone: the client restricts raid markers. A value saved by 2.9.5 to 2.9.11 stays unread.
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	guildHouse = false, takeTurns = false, chooseCaster = false, summonCallout = false,
+	guildHouse = false, takeTurns = false, chooseCaster = false, summonCallout = false, thanksAlerts = true,
 	-- (2.8.2) who gets the "Already in a group" whisper and the "You can still pay by mail" whisper:
 	-- "all" (every rider, as before), "wuber" (only a rider Wuber knows runs Wuber: DR.HasWuber) or "none".
 	-- Only the whisper is filtered (Drive.Chat's DR.WhisperAllowed); the ride, the payment and the mail list are not.
@@ -1508,6 +1509,8 @@ end
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"paidAt", "gifted", "guildGift",
+	"giftTell", -- (3.0.4) the rider has still to be told of their gift
+	"wished", "byCrew", -- (3.0.4) they asked for a ride here, or in another window of the crew: no clicker by one click (DR.CanBeClicker)
 	"crewRide", -- (2.7.0) one of the crew being summoned
 	"crewOnly", -- (3.0.0) only the crew heard them: after those who asked here
 	"booked", "mate", "spared", -- (3.0.0) booked through Wuber; what the game said of the rider's guild (Drive.Book)
@@ -1683,7 +1686,7 @@ DR.RestoreQueue = restore
 
 W.On("PLAYER_LOGOUT", function()
 	for _, c in pairs(DR.customers or {}) do
-		if c.giftHeld and DR.GiftSettle then W.Safe("gift", DR.GiftSettle, c) end -- (3.0.0) nobody can take it back after this
+		if c.giftHeld and DR.GiftSettle then W.Safe("gift", DR.GiftSettle, c, "later") end -- (3.0.0) nobody can take it back after this
 	end
 	snapshot()
 end)

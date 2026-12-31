@@ -117,7 +117,7 @@ test("v3 gift, trade open: it can't be closed, they leave the group and accept t
 	s.w:advance(3)
 	eq(s.dan.money, s.purse - FARE, "control: they paid")
 	eq(s.fares, 1, "one toast about their gold")
-	eq(s.line("Dan"), 0, "and no line")
+	eq(s.line("Dan") - s.line("Gift given"), 0, "and no line (3.0.4: but the one that said the gift was given)")
 	G.clean(s, "gone")
 	T.clean(s.w)
 end)

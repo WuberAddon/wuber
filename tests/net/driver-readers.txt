@@ -20,7 +20,7 @@ Net/ChannelSlots.lua	2	read it before 3.0 (and what the releases since 2.9.6 add
 Net/Clickers.lua	1	tells whether a driver who asks for clickers is open already, and leaves them off that list then: a told row counts for nothing, the driver stays on it
 Net/Discovery.lua	19	read it before 3.0; the map look asks only whether an open driver is listed, told ones too, and how lately heard
 Net/DriverList.lua	12	read it before 3.0; the quiet flag: a told row counts for nobody's flag, it can be quiet itself
-Net/Explore.lua	3	read it before 3.0; the same list with the quiet ones last
+Net/Explore.lua	4	read it before 3.0; the same list with the quiet ones last; (3.0.4) DL.PlaceFirst: who stands at an entrance comes after who is in the place itself; a told row there holds nobody back
 Net/Favourites.lua	7	read it before 3.0; the order of a toast's names is Net/Beacons.lua's W.PickBefore; a driver shown again goes the one way onto the list too (2.9.15), one line less
 Net/Flights.lua	8	read it before 3.0
 Net/ForYou.lua	5	read it before 3.0; a quiet driver is not suggested
@@ -47,10 +47,10 @@ UI/Minimap.lua	1	read it before 3.0
 UI/Moments.lua	1	read it before 3.0
 UI/Rider/Cards.lua	1	one driver's row: asks only whether their fare is very cheap, to draw the row quieter; a told row is drawn like any other
 UI/Rider/Confirm.lua	3	Ride home's Where to?, moved here from UI/Rider/Home.lua: leaves told rows out; the fare against the rider's own purse: it only stops a request; whether everybody a place's button would ask gives a guild ride (3.0.0): looks at the drivers of W.Booking.Plan alone, which leaves told rows out
-UI/Rider/Done.lua	2	the next best driver after a no: asks only whether a fare is very low, to name such a driver last; a row is shown, its click opens the driver's page
+UI/Rider/Done.lua	3	the next best driver after a no: asks only whether a fare is very low, to name such a driver last; a row is shown, its click opens the driver's page; (3.0.4) DL.PlaceFirst: who stands at an entrance comes after who is in the place itself; a told row there holds nobody back
 UI/Rider/HeardRows.lua	2	asks only whether any driver is open, as the list itself says it (UI.Driver), before the sellers heard in chat are shown; a told row counts as it does in the list
-UI/Rider/Home.lua	3	the places seen earlier today, and whether the fare of the rider's usual driver is very low, so that it gets no big button (a told one's too); nothing is done with a row; the fare against the rider's own purse: it only stops a request
-UI/Rider/ListBar.lua	4	the driver list: puts the rows in order, keeps the open ones, counts the places for the chips; a told row is only shown
+UI/Rider/Home.lua	4	the places seen earlier today, and whether the fare of the rider's usual driver is very low, so that it gets no big button (a told one's too); nothing is done with a row; the fare against the rider's own purse: it only stops a request; (3.0.4) DL.PlaceFirst: who stands at an entrance comes after who is in the place itself; a told row there holds nobody back
+UI/Rider/ListBar.lua	5	the driver list: puts the rows in order, keeps the open ones, counts the places for the chips; a told row is only shown; (3.0.4) DL.PlaceFirst: who stands at an entrance comes after who is in the place itself; a told row there holds nobody back
 UI/Rider/Ride.lua	1	the word "guild" on the ride's own card until the driver's yes is here: asks only whether that one driver gives guild rides; only shown
 UI/Rider/ScrollHop.lua	5	read it before 3.0
 UI/Rider/WorldMap.lua	1	a driver's pin in the World view: asks only whether a fare is very low, so that it leads no place; a told row is only shown

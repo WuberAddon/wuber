@@ -97,11 +97,10 @@ end
 
 -- The most a place's button may come to: 10g, or, where every open driver asks more, the fare of the cheapest of them (3.0.0: no setting and
 -- no dead end; the button says that fare, and nobody is asked above what it said: clickBlock). No place: 10g.
-local USUAL_MOST = 100000
 local function placeMaxCopper(place)
 	local least
 	for _, d in ipairs(place and W.DriverList.OpenFor(place) or {}) do least = math.min(least or math.huge, N(d.price) or 0) end
-	return math.max(USUAL_MOST, least or 0)
+	return math.max(W.USUAL_MOST, least or 0)
 end
 
 local function placePlan(place, cap)
@@ -109,6 +108,13 @@ local function placePlan(place, cap)
 	-- (on the house: the usual fare counts up to that most; cap under 0: nothing of this place has been read, placePrice)
 	local most = placeMaxCopper(place)
 	return call(W.Booking.Plan, place, cap or most, (cap or 0) >= 0 and most or nil)
+end
+
+-- (3.0.4) Where the rider lands with the driver whom a place's button asks first: the place, or the entrance in or near it where they stand
+local function landsAt(plan, place)
+	local first = plan and plan.drivers and plan.drivers[1]
+	local dest = first and first.driver and S(first.driver.dest)
+	return dest and W.AtEntrance(dest, place) and dest or place
 end
 
 local function samePlace(a, b)
@@ -153,7 +159,7 @@ local function clickBlock(place, max)
 	local why, plan = placeBlock(place)
 	local limit = placeMaxCopper(place)
 	if max then max = math.min(max, placePrice.Read(place) or max) end
-	max = max or USUAL_MOST
+	max = max or W.USUAL_MOST
 	if why == "nobody" then why = "driver" end
 	if why or max >= limit then return why, plan, limit end
 	plan = placePlan(place, max)
@@ -325,7 +331,7 @@ end
 -- drawn; shown nil turns it off, with why for the player (a key of BLOCK_TEXT or words). shown is copied. The drawn button gets
 -- its click here: a page never writes one. A slot lets go of a button that is not on the screen, and takes one that has no
 -- place yet. Slots: request { key, price, place, house } (a driver; (3.0.0) others: the place where, on the house as well, the
--- next one is asked after a no or no answer) or { place, max } (a place); cancel, go, advert, eats, scroll {}; eatsTarget { key, name };
+-- next one is asked after a no or no answer) or { place, max, lands } (a place; lands, 3.0.4: where the button says the rider lands); cancel, go, advert, eats, scroll {}; eatsTarget { key, name };
 -- heard { key, name, place, price }; kick { key, name }. share: UI.Share.Register.
 -- For half a second after the button of a slot that compares shows another offer or a worse one, nobody can have read it: a click
 -- asks nobody and says so. That holds for a button that showed no offer until now too: tell it off (shown nil) while its words are
@@ -483,6 +489,7 @@ local COMPARE = {}
 function COMPARE.request(o)
 	if not o.key then
 		local why, plan, limit = clickBlock(o.place, o.max)
+		if not why and o.lands and not samePlace(landsAt(plan, o.place), o.lands) then why = "driver" end -- (3.0.4: the first one asked now goes elsewhere)
 		return why == nil, why, plan, limit
 	end
 	local why, d = requestBlock(o.key)
@@ -547,6 +554,7 @@ local function another(old, new)
 	if old == BLANK then return true end
 	if old.key or new.key then return not samePlayer(old.key, new.key) end
 	return old.place ~= new.place and not samePlace(old.place, new.place)
+		or old.lands ~= nil and new.lands ~= nil and old.lands ~= new.lands and not samePlace(old.lands, new.lands)
 end
 
 -- (2.9.6) One driver's fare: the rider agreed to the one the page opened with, or to a lower one it showed since (rec.agreed = { key,
@@ -597,7 +605,7 @@ end
 local function copyOffer(name, shown)
 	if type(shown) ~= "table" then return nil, "shown is no table" end
 	local o = { key = S(shown.key), name = S(shown.name), place = S(shown.place), price = N(shown.price), max = N(shown.max),
-		house = shown.house == true or nil, others = shown.house == true and S(shown.others) or nil }
+		house = shown.house == true or nil, others = shown.house == true and S(shown.others) or nil, lands = S(shown.lands) }
 	if name == "request" then
 		if o.key and not o.price then return nil, "a driver without her price" end
 		if not o.key and not o.place then return nil, "no driver and no place" end
@@ -606,7 +614,7 @@ local function copyOffer(name, shown)
 	end
 	return o
 end
-local FIELDS = { "key", "name", "place", "price", "max", "house", "others" }
+local FIELDS = { "key", "name", "place", "price", "max", "house", "others", "lands" }
 local function sameOffer(a, b)
 	if a == b then return true end
 	if not (a and b) then return false end
@@ -1737,14 +1745,15 @@ end
 
 -- COVER of UI.Slot("request", button, { place =, max = }) (Where to? still arms its button this way; one at a time).
 -- shown (copper, optional): the highest price the button says, the limit of the booking a click on it starts (clickBlock).
+-- lands (optional, 3.0.4): where the button says the rider lands; a click asks nobody when the first driver asked now goes elsewhere.
 -- ui.armedPlace stays readable: UI.Window follows an armed button that stands outside of the window by it.
-function UI.ArmPlaceRequest(button, place, shown)
+function UI.ArmPlaceRequest(button, place, shown, lands)
 	local before = ui.armedPlace and ui.armedPlace.button
 	place = S(place)
 	if button and place then
 		if before and before ~= button then UI.Slot("request", before, nil) end
 		ui.armedPlace = { button = button, place = place }
-		UI.Slot("request", button, { place = place, max = shown })
+		UI.Slot("request", button, { place = place, max = shown, lands = lands })
 	else
 		if not button or before == button then ui.armedPlace = nil end
 		if button or before then UI.Slot("request", button or before, nil) end
@@ -2113,6 +2122,7 @@ Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
 Mod.hookPillEnter = hookPillEnter
+Mod.landsAt = landsAt
 Mod.mouseOn = mouseOn
 Mod.needTip = needTip
 Mod.needWords = needWords

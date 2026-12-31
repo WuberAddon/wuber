@@ -2058,6 +2058,7 @@ function UI.DriveWantsClick()
 	if dr("Lock") then return false end
 	local plan = DR.button and DR.button.plan or dr("Plan")
 	if type(plan) ~= "table" or plan.paused then return false end
+	if dr("Opt", "thanksAlerts") == false and dr("ThanksOnly", plan) then return false end -- (3.0.4)
 	return plan.type == "macro" or plan.type == "click" or plan.color == "alert"
 end
 

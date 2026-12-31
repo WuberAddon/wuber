@@ -110,6 +110,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
 	[W.L["Big button on screen"]] = W.L["show big button keep closed always waiting only in wuber"],
 	[W.L["Alerts in battlegrounds"]] = W.L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"], -- (2.8.2)
+	[W.L["Thank-you alerts"]] = W.L["thank you thanks thx alert alerts sound banner glow bell quiet mute"], -- (3.0.4) the search words of a settings row
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
 	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)

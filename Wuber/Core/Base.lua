@@ -54,7 +54,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "3.0.3"
+W.VERSION = "3.0.4"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -194,6 +194,7 @@ end
 W.MIN_PRICE = 10000     -- 1g: the lowest fare a driver can set and a rider can offer (WUBER HOUR: W.WUBER_HOUR_PRICE)
 W.MIN_PRICE_HEARD = 5000 -- 50s: the lowest fare that counts in a message, a request, an agreed ride or a saved one; a driver
                         -- beaconing less is not shown to riders at all. No player's own setting is held to this one.
+W.USUAL_MOST = 100000   -- 10g: the most a place's button comes to while somebody there asks less (UI.Secure placeMaxCopper, W.DriverList.PlaceFirst)
 W.TIMEGOLD_ON = true     -- 2.7.0: "time is gold" (W.OwnWay): fly-or-summon from the flight paths this character has; false = the old lines
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
 W.MANY_DRIVERS_ON = true -- 3.0.0: the driver list with short rows for many drivers (the rider's list reads it; false = the full cards)

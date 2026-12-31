@@ -2,7 +2,8 @@
 -- Purpose: The alert character (was Drive_Bell.lua).
 -- API: W.Drive, DR.bell, DR.BellCanSend, DR.BellActive, DR.BellHello, DR.Ring, DR.BellAlert,
 --   DR.BellDismiss, DR.BellClear, DR.BellSet, DR.BellTest, DR.BellForget,
---   DR.AlertWindow, DR.SetAlertWindow, DR.ALERT_POPUP (2.9.9), DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung)
+--   DR.AlertWindow, DR.SetAlertWindow, DR.ALERT_POPUP (2.9.9), DR.GlowBellLine (2.9.0 GLOW UP: quiet chat lines, never rung),
+--   DR.ThanksOnly (3.0.4)
 -- Saved: WuberDB.drive.bell = { name, team, lead, service, count, mine (2.9.9: the windows the player calls theirs),
 --   old (2.9.9: the team a version up to 2.9.8 saved, not asked about yet) }
 -- Internals: (none)
@@ -355,6 +356,29 @@ end
 -- Crew side: what rings, in this window's language (3.0.0; the alert character shows the line as it comes)
 ---------------------------------------------------------------------------
 
+-- (3.0.4) "Thank-you alerts" (Settings, Driving; on by default) switched off: a whisper that only says thank you (DR.OnlyThanks) rings
+-- nobody, nor does a big button that has nothing but a thank-you to send.
+local function thanksQuiet() return call(DR.Opt, "thanksAlerts") == false end
+-- Is a thank-you all that this plan of the big button does? It may take the same rider out of the group with it, unless somebody waits
+-- for a seat.
+function DR.ThanksOnly(plan)
+	if type(plan) ~= "table" or plan.summon or plan.acceptTrade or plan.turnOn then return false end
+	local thanked, kicks = {}, false
+	local function thanks(m)
+		if type(m) ~= "table" or m.kind ~= "thanks" and m.kind ~= "tip" or type(m.c) ~= "table" then return false end
+		thanked[m.c] = true
+		return true
+	end
+	if plan.box and not thanks(plan.box) then return false end
+	for _, m in ipairs(type(plan.marks) == "table" and plan.marks or {}) do
+		if not thanks(m) then
+			if type(m) ~= "table" or m.kind ~= "kick" or not thanked[m.c] then return false end
+			kicks = true
+		end
+	end
+	return next(thanked) ~= nil and not (kicks and call(DR.NextWaiting))
+end
+
 -- A rider's whisper, in the window it reached (looked at after the queue listed them). (2.9.9) The banner is up for a minute, so
 -- the same player rings once in WORDS_GAP seconds; players who are no riders yet share LEADS_MAX a minute (they never use up a
 -- rider's ring), and what they say is passed on when it is about a summon or its price: else only that they whispered.
@@ -375,6 +399,7 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 		local c = call(DR.Find, sender)
 		if type(c) ~= "table" then return end -- not on the list: closed, or not about a summon
 		if call(DR.BlockEntry, key) then return end
+		if thanksQuiet() and call(DR.OnlyThanks, text) == true then return end
 		local isLead = c.state == "lead"
 		if not wordsMayRing(key, isLead) then return end
 		local line = me() .. ": " .. W.Lf("whisper from %s", c.name or sender)
@@ -471,7 +496,8 @@ local function planRing()
 	if not canSend() or not DR.BellActive() then return end
 	local text = me() .. ": " .. clean(plan.title, 120)
 	if text == lastPlan then return end
-	lastPlan = text
+	lastPlan = text -- (a quiet thank-you too: what comes after it is new again)
+	if thanksQuiet() and DR.ThanksOnly(plan) then return end
 	DR.Ring(text)
 end
 W.Listen("DRIVE", function() if not locked() then safe(planRing) end end)

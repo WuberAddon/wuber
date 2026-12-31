@@ -74,6 +74,9 @@ local PROBES = {
 		get = function(W) local b = W.db.drive and W.db.drive.button; return b and b.key or nil end },
 	{ key = "ridersWaiting", sec = "driving", adv = false, kind = "toggle",
 		get = function(W) return W.db.ridersWaiting ~= false end },
+	-- (3.0.4) on by default
+	{ key = "drive.thanksAlerts", sec = "driving", adv = false, kind = "toggle",
+		get = function(W) return W.Drive.Opt("thanksAlerts") == true end },
 	-- (2.8.2) Alerts in battlegrounds, off by default
 	{ key = "bgAlerts", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.db.bgAlerts == true end },

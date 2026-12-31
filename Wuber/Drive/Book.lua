@@ -2,13 +2,13 @@
 -- Purpose: the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
--- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GiftUndo, DR.GiftSettle, DR.GiftPaid, DR.GiftDue (3.0.0), DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.GuildHouseCheck, DR.GuildHouseSweep, DR.GuildHouseOn, DR.GuildHouseFree, DR.GuildHouseUnknown, DR.GuildHouseBooked, DR.GuildHouseLook, DR.GuildHouseWaits, DR.GuildHouseHint (3.0.0), DR.CustomerFacts, DR.Customers, DR.GetAppState,
+-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GiftUndo, DR.GiftSettle, DR.GiftSaid (3.0.4), DR.GiftPaid, DR.GiftDue (3.0.0), DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.GuildHouseCheck, DR.GuildHouseSweep, DR.GuildHouseOn, DR.GuildHouseFree, DR.GuildHouseUnknown, DR.GuildHouseBooked, DR.GuildHouseLook, DR.GuildHouseWaits, DR.GuildHouseHint (3.0.0), DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice, DR.RideTimes (3.0.0: when a player paid, for Drive.Log's count of rides)
 -- Internals: book, noteWuber, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
--- Later: Drive.Trade (DR.GiftTrade, DR.TradeWith, DR.TradePaying: the trade that is open with the rider), Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
+-- Later: Drive.Net (DR.NetGift), Drive.AutoLines (DR.TellGift), Drive.Trade (DR.GiftTrade, DR.TradeWith, DR.TradePaying: the trade that is open with the rider), Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
 --   (Drive.Core, Drive.Team, Drive.Chat and Drive.Log load earlier: reached through DR at run
 --   time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt,
 --   DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
@@ -699,16 +699,28 @@ function DR.GiftRide(c, undo)
 end
 
 -- The gift stands: everybody is told, and the book has the date. False when nothing was held.
-function DR.GiftSettle(c)
+-- (3.0.4) A rider whose Wuber is not told gets one whisper (DR.TellGift), and the driver a line in the chat. how: "heard", the rider hears
+-- of it in this same moment; "later", this window logs out: told after the /reload, if they are still here.
+function DR.GiftSettle(c, how)
 	local held = type(c) == "table" and c.giftHeld
 	if not held then return false end
 	c.giftHeld = nil
 	if held.book then DR.SetGifted(c.name) end
 	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
-	call("NetGift", c) -- (their own Wuber)
+	local told = call("NetGift", c) == true or how == "heard" -- (their own Wuber)
 	if held.book then call("GiftTrade", c) end -- (nobody pays for a present)
+	if held.book and not c.crewRide then
+		if not told then told = call("TellGift", c, how == "later") == true end
+		if how ~= "later" then DR.GiftSaid(c, told) end
+	end
 	call("Changed")
 	return true
+end
+
+-- (3.0.4) The driver's own line in the chat, as their gift is final. told: a message went to the rider, never said on a guess.
+function DR.GiftSaid(c, told)
+	local who = W.ShowName(c.name, "rider", "as")
+	W.Print("|cffffd100" .. (told and W.Lf("Gift given: %s pays nothing for this ride, and has been told.", who) or W.Lf("Gift given: %s pays nothing for this ride.", who)) .. "|r")
 end
 
 -- The click is taken back: the ride costs what it did. False when the gift stands already.

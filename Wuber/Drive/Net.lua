@@ -799,6 +799,7 @@ end
 function DR.NetGift(c)
 	local r = NET.rides[c.key]
 	if r then tellGift(c, r) end
+	return r ~= nil and r.giftSent ~= nil -- (3.0.4: whether their Wuber was told)
 end
 -- (3.0.0) They landed, the ride is a gift, and they open a trade: perhaps to pay it, as no later step tells them once more. Once a ride.
 function DR.NetGiftAgain(c)
@@ -922,7 +923,8 @@ end
 -- the game knows of, the last one brought nothing: ready to summon again (and they are told so).
 function resummon(c, key, id, buyer, ride, was, kept)
 	local live = (DR.cast and W.Key(DR.cast.name or "") == key) or call("SummonPending", c) == true
-	call("GiftSettle", c) -- (they hear that it is free now)
+	c.giftTell = nil
+	call("GiftSettle", c, "heard") -- (they hear that it is free now)
 	local free = c.gifted
 	local price = tonumber(was and was.price) or tonumber(c.wuberPrice) or kept
 	local r = { id = id, buyer = buyer, stage = live and 0 or STAGE_RANK.summoning, price = price, at = now(), label = ride.label }

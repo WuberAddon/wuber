@@ -40,7 +40,7 @@ return {
 	{ name = "the button names the others' price alone, not who is asked first", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: with another driver there" }, says = "up to Bea's fare",
 		edits = { swap(CONFIRM, "return first ~= nil and W.GuildRideWith(first.driver) == true", "return false") } },
 	{ name = "the number on the button is the usual fare of the driver who takes nothing", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: with another driver there" }, says = "up to Bea's fare",
-		edits = { swap(CONFIRM, "if not W.GuildRideWith(e.driver) then most", "if true then most") } },
+		edits = { swap(CONFIRM, "if free or not W.GuildRideWith(e.driver) then", "if true then") } },
 	{ name = "who gives the ride on the house is left out when their usual fare is over the button's number", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: a ride on the house is asked for before" }, says = "place: asked",
 		edits = { swap("Net/DriverList.lua", " and not (houseMax and fare <= houseMax and W.GuildRideWith(d)) then return false end", " then return false end") } },
 	{ name = "a yes over the button's number counts", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: the button said" }, says = "never read",
@@ -88,7 +88,7 @@ return {
 	{ name = "Where to? forgets to say that its button asks nobody", file = "pages", tests = { "slots-request pages: where, calm: the last driver leaves" },
 		says = "a button still asks for a summon", edits = { swap(CONFIRM, '		UI.ArmPlaceRequest(nil)\n		UI.Slot("request", go, nil, not d.ask.act and d.why or nil)', "") } },
 	{ name = "Where to? says the lowest price for the button's limit", file = "pages", tests = { "slots-request pages: where, calm: the driver leaves" },
-		says = "the place's click", edits = { swap(CONFIRM, "needTip()\n		end\n	else\n		out.slot = free and houseSlot(free, place) or { place = place, max = hi }", "needTip()\n		end\n	else\n		out.slot = { place = place, max = lo }") } },
+		says = "the place's click", edits = { swap(CONFIRM, "needTip()\n		end\n	else\n		out.slot = free and houseSlot(free, place) or { place = place, max = hi, lands = lands }", "needTip()\n		end\n	else\n		out.slot = { place = place, max = lo, lands = lands }") } },
 
 	-- Ask for a summon, the raid and the pin after a ride (UI/Rider/Confirm.lua)
 	{ name = "the wish goes out at the first price whatever the button says", file = "ask", tests = { "slots-request ask: each price" }, says = "at the price shown",

@@ -117,7 +117,8 @@ for id in ("autoInvite guildHouse autoPublic autoReply writeEnglish takeTurns ch
 	OPT["drive." .. id] = id
 end
 -- and those that are on until they are switched off:
-local OPT_ON = { ["drive.answerPortals"] = "answerPortals", ["drive.skipLowOffers"] = "skipLowOffers", ["drive.autoPause"] = "autoPause", ["drive.scrollProtection"] = "scrollProtection" }
+local OPT_ON = { ["drive.answerPortals"] = "answerPortals", ["drive.skipLowOffers"] = "skipLowOffers", ["drive.autoPause"] = "autoPause", ["drive.scrollProtection"] = "scrollProtection",
+	["drive.thanksAlerts"] = "thanksAlerts" }
 local VALUE = {
 	advertOnline = function() return db().advertOnline ~= false end,
 	ridersWaiting = function() return db().ridersWaiting ~= false end,
@@ -271,6 +272,8 @@ function PAGES.driving()
 		{ id = "alerts", title = W.L["Alerts"], rows = {
 			switch("ridersWaiting", W.L["Tell me when riders are waiting"], "",
 				W.L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, never in combat or in an instance. Off: no dot."]), -- Tip
+			switch("drive.thanksAlerts", W.L["Thank-you alerts"], W.L["When a rider only says thank you."],
+				W.L["Off: no sound, banner or glow when a rider only says thank you, or when the big button only has a thank-you left to send. Requests, payments, summons and problems still alert you. Set it in the window you drive with."]), -- the row's tip
 			switch("bgAlerts", W.L["Alerts in battlegrounds"], "",
 				W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."]), -- Tip
 		} },

@@ -79,7 +79,7 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 
 ## Careful by design
 
-Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
+Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default Wuber sends only two chat lines by itself, both whispers: one back to someone asking for a summon in public chat (switch it off in Settings, Driving), and one to a rider who whispered you when you gift their ride, so they know there is nothing to pay. The greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 

@@ -9,7 +9,7 @@
 --   (localisation: the language other players are written to, and a sentence in it)
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.Net (DR.TakesFare), Drive.Trade (DR.JustTraded) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
+-- Later: Drive.Net (DR.TakesFare), Drive.Trade (DR.JustTraded) (Drive.Book's DR.GetAppOwed / DR.GetAppSent, Drive.AutoLines' DR.GiftByClick and Drive.Mail's DR.MailOwed / DR.MailSent are
 --   reached through DR at run time, from DR.Pending and DR.MarkSent)
 -- Events: listens On CHAT_MSG_WHISPER_INFORM, CHAT_MSG_WHISPER, CHAT_MSG_PARTY, CHAT_MSG_PARTY_LEADER,
 --   CHAT_MSG_RAID, CHAT_MSG_RAID_LEADER; fires DRIVE_ALERT
@@ -542,7 +542,10 @@ end
 -- raid kinds { name, caster, summoner } (keys or names). A blocked player's refusal
 -- (DR.refusals) carries name and reason. `draft` (optional): unsaved text to fill instead of
 -- the template (the Messages editor's live preview).
+-- (3.0.4) "gift": the driver gave them the ride, and no booking in Wuber tells them (Drive.AutoLines, DR.TellGift). No template: it is not
+-- edited in Messages. It says "trip", as a rider may drive too, and "ride" or "summon" in so short a whisper is a request (DR.Classify).
 function DR.Text(kind, c, draft)
+	if kind == "gift" then return (DR.SaidLf("This trip is on me, %s - nothing to pay. Enjoy!", W.Short(c.name))) end
 	local limit = kind == "advert" and DR.ADVERT_MAX or DR.TEXT_MAX
 	local text, own = filled(kind, c, draft, limit)
 	if own then return text end
@@ -807,6 +810,8 @@ function DR.Pending()
 				kind = "busy"
 			end
 		end
+		-- (3.0.4) their gift, where the line can't go by itself (Drive.AutoLines)
+		if not kind and c.giftTell and not c.oops and call("GiftByClick", c) == true then kind = "gift" end
 		if kind then out[#out + 1] = { c = c, kind = kind } end
 	end
 	-- riders dropped because we left the place they asked for, who were told something
@@ -836,14 +841,23 @@ function DR.Pending()
 	return out
 end
 
+-- Whether what this whisper says now is Wuber's own greeting of a free ride.
+local function saysFree(c, kind) return kind == "greet" and isFree(c) and DR.Template("greet") == DR.TEMPLATES.greet end
+
 -- The whisper went out (or was handed to you to send).
-function DR.MarkSent(c, kind)
+-- unsent (3.0.4): it was given up, so nobody has read it.
+-- free: whether the words that went were the greeting of a free ride; nil when they were written in this moment (saysFree)
+function DR.MarkSent(c, kind, unsent, free)
 	if type(c) ~= "table" then return end
 	W.Log("whisper.out", kind, c.key, DR.ChatMode())
 	if kind == "thanks" or kind == "tip" then
 		call("Do", "THX", c.name)
 	elseif kind == "greet" then
-		call("GiftSettle", c) -- (it said that the ride is free)
+		-- (Wuber's own greeting said that the ride is free; the driver's own words may not have)
+		if free == nil then free = saysFree(c, kind) end
+		local said = not unsent and free
+		if said then c.giftTell = nil end
+		call("GiftSettle", c, said and "heard" or nil)
 		call("Do", "GR", c.name)
 	elseif kind == "pay" then
 		c.reminded = true
@@ -864,6 +878,8 @@ function DR.MarkSent(c, kind)
 		c.busyTold = true
 	elseif kind == "getapp" then
 		if DR.GetAppSent then DR.GetAppSent(c) end
+	elseif kind == "gift" then
+		c.giftTell = nil
 	elseif kind == "mailpay" then
 		if DR.MailSent then DR.MailSent(c) end
 	elseif kind == "where" then
@@ -945,7 +961,7 @@ W.On("CHAT_MSG_WHISPER_INFORM", function(text, target)
 	local b = DR.boxed
 	if b and b.key == key and b.text and str(text) == b.text then
 		DR.boxed = nil
-		DR.MarkSent(b.c, b.kind)
+		DR.MarkSent(b.c, b.kind, nil, b.free)
 	end
 end)
 
@@ -996,11 +1012,12 @@ function DR.OpenBox(c, kind)
 	if (c.boxed[kind] or 0) >= 2 then
 		-- offered twice and not sent: not asked a third time
 		DR.boxed = nil
-		DR.MarkSent(c, kind)
+		DR.MarkSent(c, kind, true)
 		return false
 	end
 	c.boxed[kind] = (c.boxed[kind] or 0) + 1
 	local line = DR.Text(kind, c)
-	DR.boxed = { c = c, kind = kind, key = c.key or W.Key(c.name), at = now(), text = str(line) }
+	DR.boxed = { c = c, kind = kind, key = c.key or W.Key(c.name), at = now(), text = str(line),
+		free = saysFree(c, kind) } -- (3.0.4: the ride may become a gift while the words with the fare stand in the box)
 	return DR.ChatBox("/w " .. W.Tell(c.name) .. " " .. line)
 end

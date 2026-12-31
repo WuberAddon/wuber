@@ -7,14 +7,15 @@
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
 --   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0),
 --   W.DriverList.PlaceGroups, W.DriverList.MANY_THRESHOLD, W.DriverList.Quiet, W.DriverList.QuietLast,
---   W.DriverList.Needs, W.DriverList.Lacks, W.DriverList.WithinPurse, W.DriverList.CloseTo (3.0.0)
--- Internals: waiting (2.9.11), readyRank, look, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, quietKeys, lowKeys, refreshQuiet, fareKind, countedFares, heardOf, noteOf, mine, isSummonDriver, canonPlace, median; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+--   W.DriverList.Needs, W.DriverList.Lacks, W.DriverList.WithinPurse, W.DriverList.CloseTo (3.0.0),
+--   W.DriverList.GROUP, W.DriverList.OneGroup (3.0.4: the drivers of one group take one turn)
+-- Internals: Mod.groupHeard, Mod.groupReset, turnOf, oneGroups (3.0.4), waiting (2.9.11), readyRank, look, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, quietKeys, lowKeys, refreshQuiet, fareKind, countedFares, heardOf, noteOf, mine, isSummonDriver, canonPlace, median; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
--- Later: Net.Rides (W.LetDown, W.SeenWaiting), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
--- Events: listens DRIVERS, BUSYZONES, BOUNTY, SETTINGS, WUBER_HOUR_CHANGED; fires (none)
+-- Later: Net.Rides (W.LetDown, W.SeenWaiting, W.GroupKeys), UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
+-- Events: listens On GROUP_ROSTER_UPDATE (3.0.4), DRIVERS, BUSYZONES, BOUNTY, SETTINGS, WUBER_HOUR_CHANGED; fires (none)
 -- Standalone: no
--- Test: tests/driverlist/a_roster_test.lua, tests/net/quiet_price_test.lua
+-- Test: tests/driverlist/a_roster_test.lua, tests/net/quiet_price_test.lua, tests/v304/one_group_test.lua
 -- From: new in Wuber 2.4.4
 --
 -- The note: this character's own short line for riders (W.Char().driverNote, absent = none). It rides D as
@@ -99,6 +100,7 @@ end
 
 -- Reads field 23 of a heard D onto d.note (nil when absent, over 48 bytes, or refused here).
 function DL.Heard(d, f)
+	if Mod.groupHeard then W.Safe("one group", Mod.groupHeard, d, f) end -- (3.0.4: below, "One group, one turn")
 	local v = f and f[23]
 	if type(v) ~= "string" or v == "" or #v > DL.NOTE_HEARD_MAX then
 		d.note = nil
@@ -135,7 +137,7 @@ end
 
 -- driver table -> let this player down (W.LetDown), the price "ready" and "best" compare, and the first things
 -- "best" goes by as one number: worked out once for each driver (look, below), not at every comparison of a sort
-local down, cost, lead, tie = {}, {}, {}, {} -- (tie: W.TieRank)
+local down, cost, lead, tie = {}, {}, {}, {} -- (tie: W.TieRank of whom the row takes its turn with)
 local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: the founder's mark does not go before the others' turn
 
 -- (3.0.0) The drivers whose fare is very low now ([key] = true): filled by refreshQuiet below, read here at every comparison.
@@ -157,16 +159,27 @@ local function steps(d)
 	return W.OrderPrice(d) * (100 + 15 * math.min(2, ahead) + 15 * math.min(4, queue))
 end
 
+-- (3.0.4) driver key -> the key this row takes its turn with (turnOf: itself, or the first of its group): worked out once for a
+-- sort (oneGroups, below "One group, one turn")
+local turnWith = {}
+local function turnOf(key)
+	local to = turnWith[key]
+	while to and to ~= key do key, to = to, turnWith[to] end
+	return key
+end
+
 -- Works out what a sort compares of one driver. lead, the smaller the better: how the driver stands (W.RowStanding: open, then busy,
 -- then paused, each heard first-hand before told), (3.0.0) a very low fare after the others, let down after the others, then the
 -- ride on the house and WUBER HOUR (W.VigStanding, 0 to 4). shown: "list", the order of the driver list on the screen.
 local function look(d, best, shown)
 	if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
-	cost[d], tie[d] = best and steps(d) or W.OrderPrice(d), W.TieRank(d.key)
+	cost[d], tie[d] = best and steps(d) or W.OrderPrice(d), W.TieRank(turnOf(d.key))
 	if best then lead[d] = W.RowStanding(d) * 32 + (quietKeys[d.key] and 16 or 0) + (down[d] and 8 or 0) + W.VigStanding(d, shown) end
 end
+local oneGroups -- (3.0.4, below "One group, one turn")
 local function lookAt(list, best, shown)
 	for d in pairs(cost) do down[d], cost[d], lead[d], even[d], tie[d] = nil, nil, nil, nil, nil end -- (the tables stay: no garbage)
+	oneGroups() -- (before look: the tie is that of the driver a row takes its turn with)
 	for _, d in ipairs(list) do look(d, best, shown) end
 end
 
@@ -203,11 +216,13 @@ local function shareCloseFares(list)
 	end
 end
 
--- Two drivers alike: the founder, then this player's own steady number (W.TieRank).
+-- Two drivers alike: the founder, then this player's own steady number (W.TieRank; 3.0.4: one number for the drivers of one group).
 local function tieBefore(a, b)
 	local ca, cb = a.creator == true and not even[a], b.creator == true and not even[b]
 	if ca ~= cb then return ca end
 	local ta, tb = tie[a], tie[b]
+	if ta ~= tb then return ta < tb end
+	if a.key ~= b.key then ta, tb = W.TieRank(a.key), W.TieRank(b.key) end -- (3.0.4: of one group: each rider has another of them first)
 	if ta ~= tb then return ta < tb end
 	return tostring(a.key) < tostring(b.key)
 end
@@ -346,6 +361,139 @@ function DL.QuietLast(list)
 	return out
 end
 
+---------------------------------------------------------------------------
+-- (3.0.4) One group, one turn
+---------------------------------------------------------------------------
+-- A group is one driver on the riders' lists: of the Wuber windows in one group only one is open to riders (Drive/Net.lua). The
+-- rider's side holds the same. Open drivers at one place who are in one group take ONE turn among equal and close fares, not one
+-- each: they stand together where the first of them (by key) stands for this rider (W.TieRank), and among themselves each rider has another first. Nobody is hidden or moved behind a
+-- dearer driver, no fare or row changes, a list only has the drivers of one group beside each other where fares are equal, and whoever is cheapest outright is first as ever.
+-- That two drivers are in one group is only ever what this client saw itself: I am in a group with both, and each said "open" at
+-- that place, in their own word to me (never the community's channel, never what another says of them), after being in my group
+-- for GROUP.MATE_FOR s (a word that was on its way while they joined says nothing), GROUP.SAID_KEEP s apart at most, the earlier
+-- one's row still open. What a row says of its seats, its spot or its crew is never used: that is only said.
+-- Kept GROUP.SEEN_KEEP s for this server (W.db.oneGroup: a rider is in a driver's group for a short while, and may come back days
+-- later), GROUP.SEEN_MOST pairs at most. Nothing of it is sent, asked for or told to anybody, and it ends by itself: a pair counts
+-- only while both rows are open at the same place.
+DL.GROUP = {
+	ON = true,        -- false: every row takes its own turn, as until 3.0.3
+	READ_GAP = 5,     -- s between two looks at who is in my group while it does not change (a name can come late)
+	MATE_FOR = 5,     -- s somebody has been in my group before their "open" counts
+	SAID_KEEP = 660,  -- s such a word counts (a row lives that long)
+	SEEN_KEEP = 7 * 86400, -- s a pair seen in my own group lasts
+	SEEN_MOST = 60,   -- pairs saved at most (the oldest goes first)
+}
+local GROUP = DL.GROUP
+local rosterAt = nil  -- when my group last changed
+local matesAt = nil   -- when my group was last read (nil: it changed since)
+local mateSince = {}  -- key -> since when they have been in my group at the latest
+local saidHere = {}   -- key -> { at, place }: said "open" while in my group
+
+local function pairId(a, b)
+	if b < a then a, b = b, a end
+	return a .. "|" .. b
+end
+
+local function seenTogether(a, b)
+	local db = W.db
+	if type(db) ~= "table" then return end
+	if type(db.oneGroup) ~= "table" then db.oneGroup = {} end
+	local list = db.oneGroup
+	list[pairId(a, b)] = { at = time(), server = W.ServerId() }
+	local n, oldest, oldestAt = 0, nil, nil
+	for id, e in pairs(list) do
+		local at = type(e) == "table" and tonumber(e.at) or 0
+		n = n + 1
+		if not oldestAt or at < oldestAt then oldest, oldestAt = id, at end
+	end
+	if n > GROUP.SEEN_MOST and oldest then list[oldest] = nil end
+end
+
+-- Who is in my group now, each with the time since when (nil: I am in none).
+local function mates(t)
+	if not W.InGroup() or type(W.GroupKeys) ~= "function" then
+		if next(mateSince) ~= nil then mateSince, saidHere = {}, {} end
+		return nil
+	end
+	if matesAt and t - matesAt < GROUP.READ_GAP then return mateSince end -- (not at every driver heard: it asks the game for forty names)
+	matesAt = t
+	local keys = W.GroupKeys()
+	for key in pairs(mateSince) do
+		if not keys[key] then mateSince[key], saidHere[key] = nil, nil end
+	end
+	for key in pairs(keys) do
+		if not mateSince[key] then mateSince[key] = rosterAt or t end
+	end
+	return mateSince
+end
+
+-- Every D that takes a row, from DL.Heard (the driver's own word; d is the row as that D left it): a driver in my own group who
+-- says "open", with another one of my group who does at the same place?
+function Mod.groupHeard(d, f)
+	if not GROUP.ON or type(d) ~= "table" or type(d.key) ~= "string" or d.viaComm or d.told then return end
+	-- (somebody of the same name on another server, heard on the channel, is not the one in my group)
+	if W.ServerId() ~= nil and type(f) == "table" and type(f[32]) == "string" and f[32] ~= "" and not BeaconsMod.fromMyServer(f[32]) then return end
+	local key, t = d.key, BaseMod.now()
+	local since = mates(t)
+	since = since and since[key]
+	if not since or d.state ~= "open" then
+		saidHere[key] = nil
+		return
+	end
+	if t - since < GROUP.MATE_FOR then return end
+	local place = quietPlace(d.dest)
+	local s = saidHere[key]
+	if not s then
+		s = {}
+		saidHere[key] = s
+	end
+	s.at, s.place = t, place
+	for other, o in pairs(saidHere) do
+		if other ~= key then
+			local row = W.drivers[other]
+			if t - o.at > GROUP.SAID_KEEP then
+				saidHere[other] = nil
+			elseif o.place == place and row and row.state == "open" and not row.told then
+				seenTogether(key, other)
+			end
+		end
+	end
+end
+
+-- Puts two drivers together for this sort, if both are open at one place now.
+local function together(id)
+	local a, b = id:match("^(.-)|(.+)$")
+	local da, db = a and W.drivers[a], b and W.drivers[b]
+	if not (da and db) or da.state ~= "open" or db.state ~= "open" or da.told or db.told then return end
+	if quietPlace(da.dest) ~= quietPlace(db.dest) then return end
+	a, b = turnOf(a), turnOf(b)
+	if a == b then return end
+	if b < a then a, b = b, a end
+	turnWith[b] = a
+end
+
+-- Works out who takes a turn with whom (turnWith), before a sort.
+function oneGroups()
+	if next(turnWith) ~= nil then turnWith = {} end
+	local saved = GROUP.ON and type(W.db) == "table" and W.db.oneGroup
+	if type(saved) ~= "table" or next(saved) == nil then return end
+	local wall, server = time(), W.ServerId()
+	for id, e in pairs(saved) do
+		if type(id) ~= "string" or type(e) ~= "table" or math.abs(wall - (tonumber(e.at) or 0)) > GROUP.SEEN_KEEP then saved[id] = nil
+		elseif e.server == server then together(id) end
+	end
+end
+
+-- Whether these two drivers take one turn now (both open at one place, seen in one group).
+function DL.OneGroup(a, b)
+	a, b = W.Key(a), W.Key(b)
+	if not a or not b then return false end
+	oneGroups()
+	return a ~= b and turnOf(a) == turnOf(b)
+end
+
+W.On("GROUP_ROSTER_UPDATE", function() rosterAt, matesAt = BaseMod.now(), nil end)
+
 -- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
 -- queue, then paused, who let this player down after the others of the same state; WUBER HOUR, the riders ahead or waiting, price, then tieBefore), "best" (above),
 -- "list" (the driver list on the screen when the player asked for no other: "best", but a ride on the house stands by its price)
@@ -401,8 +549,45 @@ function DL.Sorted(order, filter)
 	return list
 end
 
+-- (3.0.4) A list of drivers (W.drivers entries, the screens' rows of them, or { d = } around one) for who asks for `place`: the ones at a
+-- dungeon entrance in or near it (W.AtEntrance: their riders land there) come after every driver in the place itself whom this rider could
+-- ask now, so not after one who is busy or paused, let this rider down (no answer, a refusal), is only told of by others, or asks more than
+-- W.USUAL_MOST while somebody open asks less. Who gives this rider the ride on the house keeps their turn, wherever they stand. Nobody
+-- leaves the list, and the order inside each of the two sets stays. -> the list as given, or a new one when somebody moved.
+function DL.PlaceFirst(list, place)
+	local entrance, serves, first, least = {}, {}, nil, nil -- ([a driver's place]: asked once each)
+	local function waits(d) return d.dest ~= nil and entrance[d.dest] and not W.GuildRideWith(d) end
+	for i, e in ipairs(list) do
+		local d = type(e.d) == "table" and e.d or e
+		local dest = d.dest
+		if dest and entrance[dest] == nil then
+			entrance[dest] = W.AtEntrance(dest, place) == true
+			serves[dest] = not entrance[dest] and (W.GoesTo(dest, place) or W.InZone(dest, place)) or false
+		end
+		if not first and waits(d) then first = i end
+		if dest and (entrance[dest] or serves[dest]) and d.state == "open" and d.key ~= W.myKey and (type(d.raw) == "table" and d.raw or d).told ~= true then
+			least = math.min(least or math.huge, num(d.price) or 0)
+		end
+	end
+	if not first then return list end
+	local most, last = math.max(W.USUAL_MOST, least or 0), 0
+	for i, e in ipairs(list) do
+		local d = type(e.d) == "table" and e.d or e
+		if d.dest and serves[d.dest] and d.state == "open" and d.key ~= W.myKey and (type(d.raw) == "table" and d.raw or d).told ~= true
+			and (num(d.price) or 0) <= most and not W.LetDown(d.key) and not W.Unchecked(d.key) then last = i end
+	end
+	if first > last then return list end
+	local out, doors = {}, {}
+	for i, e in ipairs(list) do
+		if i < last and waits(type(e.d) == "table" and e.d or e) then doors[#doors + 1] = e else out[#out + 1] = e end
+		if i == last then for _, x in ipairs(doors) do out[#out + 1] = x end end
+	end
+	return out
+end
+
 -- Open drivers for `place` at or under `maxCopper` (optional; by the present price), favourites first (`W.IsFav`), then "offer" (very low
 -- fares last); last of all, whoever it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
+-- (3.0.4) All this for the drivers in the place itself, then for those at an entrance in or near it (DL.PlaceFirst).
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
 -- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
 -- houseMax (3.0.0): who gives this rider the ride on the house counts up to this usual fare instead (the button named the others' alone).
@@ -437,7 +622,7 @@ function DL.OpenFor(place, maxCopper, busyToo, houseMax)
 	end
 	for _, d in ipairs(rest) do favs[#favs + 1] = d end
 	for _, d in ipairs(last) do favs[#favs + 1] = d end
-	return favs
+	return DL.PlaceFirst(favs, place)
 end
 
 ---------------------------------------------------------------------------
@@ -541,6 +726,7 @@ function DL.AtFlightMaster(nodeId, maxCopper)
 		return tostring(a.d.key) < tostring(b.d.key)
 	end)
 	out.at, out.near = DL.QuietLast(out.at), DL.QuietLast(near)
+	if place then out.at = DL.PlaceFirst(out.at, place.name) end
 	return out
 end
 
@@ -1042,3 +1228,4 @@ end
 BeaconsMod.noteWire = DL.NoteWire
 BeaconsMod.noteHeard = DL.Heard
 Mod.NOTE_MAX = DL.NOTE_MAX
+function Mod.groupReset() rosterAt, matesAt, mateSince, saidHere, turnWith = nil, nil, {}, {}, {} end -- (tests: a new session)

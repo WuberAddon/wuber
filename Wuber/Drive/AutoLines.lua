@@ -1,18 +1,18 @@
 -- Module: Drive.AutoLines
 -- Purpose: Lines sent by themselves: the greeting, the pay reminder and "You're next" as a whisper to the driver's own
---   rider (Wuber 2.4).
+--   rider (Wuber 2.4), and the driver's gift (3.0.4).
 -- API: W.Drive, DR.LINES, DR.LINE_KINDS, DR.LineOn, DR.SetLineOn, DR.LineTakes, DR.CanLine, DR.TryLine, DR.PumpLines,
---   DR.LastLine
+--   DR.LastLine, DR.TellGift, DR.GiftByClick, DR.PumpGifts (3.0.4)
 -- Internals: sent
 -- Uses: Drive.Chat, Drive.Plan (nothing bound at load: DR.Text, DR.MarkSent, DR.ChatMode, DR.ModeNow and DR.Plan are
 --   called at run time; the list keeps this file after them in the TOC, and before Drive.Button, so a line that went
 --   by itself is already marked sent when the big button works out its next click)
 -- Later: Drive.Queue (DR.customers, DR.units, DR.NeverRider, DR.WuberLine, DR.Sorted, DR.PlaceOK, DR.AskOK,
 --   DR.IsLeader at run time), Drive.Service (DR.Selling, DR.IsPaused at run time),
---   Drive.Book (DR.ServeHold at run time)
--- Events: listens Listen DRIVE, Listen DRIVE_RITUAL; fires SETTINGS
+--   Drive.Book (DR.ServeHold, DR.GiftSaid at run time), Drive.Net (DR.net at run time)
+-- Events: listens Listen DRIVE, Listen DRIVE_RITUAL, login; fires SETTINGS
 -- Standalone: no
--- Test: tests/dec/dec_r_lines_test.lua
+-- Test: tests/dec/dec_r_lines_test.lua, tests/v304/gift_told_test.lua
 -- From: (new, Wuber 2.4, the decisions round)
 --
 -- Drive.AutoLines: with its switch on (Messages, off by default), a line goes out by itself as a whisper, in the
@@ -30,6 +30,12 @@
 --     when they are first in that line and have waited DR.LINES.wait seconds; once per ride; refused once, it is
 --     dropped. A rider with the app gets none: their own screen shows their place in the queue.
 --
+-- (3.0.4) The gift ("gift", DR.TellGift) has no switch, as it is not Wuber's own idea: the driver pressed Gift on this rider's row
+-- and did not take it back within DR.GIFT_UNDO seconds. One whisper tells the rider, when no booking in Wuber does, inside all the
+-- limits below; while one of them only asks to wait (a fight, the pace, not in the group yet) it goes when that is over, as long as
+-- the ride lasts. Where a limit forbids it for good (they did not ask this window, an instance, a raid group) and for a driver who
+-- sends whispers by hand (DR.ChatMode "box") the big button offers it instead (DR.Pending). Whispers off: nothing.
+--
 -- THE SECOND EXCEPTION TO "no chat from addon code" (the author's yes of 21 Nov 2026 22:28, to "more lines sent
 -- by themselves"). sendWhisper below is the only call here, and with Drive.AutoReply's the only two in Wuber:
 -- tools/check.lua (check 8) and the fake game (tests/harness.lua, H.linesRule) fail any other. The limits are hard
@@ -46,7 +52,7 @@
 --     at most one self-sent whisper every 2 seconds and 8 a minute over all riders;
 --   * the pay reminder only after the rider landed, once per ride.
 -- Never add a second call, another kind of chat or a line to DR.LINE_KINDS, and never loosen a limit, without the
--- author's yes.
+-- author's yes. (The gift: asked for by the author for 3.0.4. It uses the same one call.)
 
 local _, W = ...
 local Mod = W.Module("Drive.AutoLines", { "Drive.Chat", "Drive.Plan" })
@@ -408,7 +414,99 @@ function DR.LastLine()
 	return { to = lastLine.to, kind = lastLine.kind, at = lastLine.at }
 end
 
-W.Listen("DRIVE", function() DR.PumpLines() end)
+---------------------------------------------------------------------------
+-- (3.0.4) The driver's gift
+---------------------------------------------------------------------------
+
+-- c.giftTell: this window has still to tell them. It is saved with the row (Drive.Core), so a /reload neither loses nor repeats it.
+local loadedAt = 0 -- (the pacing record starts empty after a /reload: the first line waits as long as two lines to one person do)
+local giftTimer = false
+W.OnLogin(function() loadedAt = W.Now() end)
+
+-- how it can go now: "self"; "wait"; "click" (only the driver's click may send it); nil: not at all, or not any more
+local function giftWay(c, key)
+	if not c.gifted or c.giftHeld or c.crewRide or c.guildHouse or c.guildGift or c.state == "paid" or c.state == "done" then return nil end
+	local rides = type(DR.net) == "table" and DR.net.rides
+	if type(rides) == "table" and rides[key] or c.rideId then return nil end -- (their Wuber tells them; a crew window's booking: that window)
+	local mode = DR.ChatMode()
+	if mode == "off" or not DR.on or DR.Role() ~= "driver" then return nil end
+	if DR.IsCrewKey(key) or type(DR.db) ~= "table" or type(DR.db.blocklist) ~= "table" or DR.db.blocklist[key] then return nil end
+	if not RIDER_STATES[c.state] or type(DR.units) ~= "table" or DR.units[key] == nil or DR.ModeNow() == "raid" then return "wait" end
+	if mode == "box" or W.IsBlocked("chat") or DR.InRaid() or W.InInstance() or notAsked(c) or never(c, key) then return "click" end
+	if W.InCombat() or W.Now() - loadedAt < DR.LINES.person or paced(key, "gift", W.Now()) then return "wait" end
+	return "self"
+end
+
+-- One look at c's gift line -> true when it went by itself just now, and whether it is to be looked at again.
+local function tellGift(c)
+	if not c.giftTell then return false end
+	local key = W.Key(c.name)
+	local way = key and DR.customers[key] == c and giftWay(c, key)
+	if not way then c.giftTell = nil return false end
+	if way ~= "self" then return false, way == "wait" end
+	local line, target = W.Str(DR.Text("gift", c)), W.Tell(c.name)
+	c.giftTell = nil -- (before the call: an error can never send it twice)
+	if not line or line == "" or #line > 255 or target == "" then return false end
+	local now = W.Now()
+	sent[#sent + 1] = { key = key, kind = "gift", at = now }
+	while sent[1] and now - sent[1].at >= DR.LINES.same do table.remove(sent, 1) end
+	local ok, went = W.Try("chat", sendWhisper, line, target)
+	if not (ok and went) then
+		c.giftTell = W.IsBlocked("chat") and true or nil -- (the game refuses it: the click has it now)
+		return false
+	end
+	lastLine = { to = c.name, kind = "gift", at = now }
+	DR.MarkSent(c, "gift")
+	return true
+end
+
+-- The gift of a rider whose Wuber was not told is final (Drive.Book, DR.GiftSettle) -> true when the whisper went. later: only noted
+-- (this window logs out).
+function DR.TellGift(c, later)
+	c.giftTell = true
+	if later then
+		if not giftWay(c, W.Key(c.name)) then c.giftTell = nil end
+		return false
+	end
+	local went = tellGift(c)
+	DR.PumpGifts()
+	return went
+end
+
+-- Is the big button to offer this rider's gift line (Drive.Chat, DR.Pending)?
+function DR.GiftByClick(c)
+	local key = W.Key(c.name)
+	return key ~= nil and giftWay(c, key) == "click"
+end
+
+-- The gift lines that waited: looked at when the drive state changes, and every two seconds while there is one.
+function DR.PumpGifts()
+	if type(DR.customers) ~= "table" then return end
+	local left, list = false, nil
+	for _, c in pairs(DR.customers) do
+		if c.giftTell then
+			list = list or {}
+			list[#list + 1] = c
+		end
+	end
+	for _, c in ipairs(list or {}) do
+		local went, waits = tellGift(c)
+		if went then DR.GiftSaid(c, true) end
+		left = left or waits
+	end
+	if left and not giftTimer then
+		giftTimer = true
+		W.After(DR.LINES.gap + 0.05, function()
+			giftTimer = false
+			DR.PumpGifts()
+		end)
+	end
+end
+
+W.Listen("DRIVE", function()
+	DR.PumpLines()
+	DR.PumpGifts()
+end)
 
 -- The greeting's moment: the summon cast for a rider starts (phase "c", in every crew window). Only the window the
 -- rider asked passes DR.CanLine; one try per ride, and a greeting that cannot go now is dropped (never sent later).

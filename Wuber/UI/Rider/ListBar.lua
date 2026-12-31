@@ -157,6 +157,7 @@ function Mod.Data(arg, out)
 	local all = arg and arg.all and arg.allAt == W.Now() and arg.all or UI.Drivers()
 	local list, byName = CardsMod.found(all, filter)
 	list, out.hidden = Mod.Apply(list, true)
+	if filter and filter.place then list = W.DriverList.PlaceFirst(list, filter.place) end -- (3.0.4: whatever it is sorted by)
 	out.items = itemsInto(out.items or {}, list, not byName and filter and filter.place or nil) -- (a list that is not called by one place: every row says its own)
 	out.online, out.open = #list, 0
 	for _, d in ipairs(list) do

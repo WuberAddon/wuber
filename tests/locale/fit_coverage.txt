@@ -371,6 +371,7 @@ drawn	Click to add
 drawn	Click to see this driver.
 drawn	Click to see your month
 drawn	Click what you want Wuber to do.
+drawn	Clicker
 drawn	Clickers
 drawn	Clickers offline: %s
 drawn	Clickers offline: log in %s to summon riders.
@@ -1160,6 +1161,7 @@ drawn	Tell us what would make Wuber better.
 drawn	Ten Riders
 drawn	Test
 drawn	Thank you for riding with %s
+drawn	Thank-you alerts
 drawn	Thank-yous
 drawn	Thanks
 drawn	Thanks for rating
@@ -1314,6 +1316,7 @@ drawn	What happened?
 drawn	What riders see about you
 drawn	What would this line do?
 drawn	What you need
+drawn	When a rider only says thank you.
 drawn	When full
 drawn	When riders wait
 drawn	When the summon window shows, accept it.

@@ -26,7 +26,7 @@ return {
 	states = {
 		{ id = "first", title = "a new driver", shows = { "Key for the big button", "None set", "You Drive, You Decide", "Run the setup again", "Invite riders who whisper me", "Post an advert when I go online" } },
 		{ id = "advanced", title = "in Advanced mode, the big button has a key", data = { adv = true, key = "SHIFT-F8" }, shows = { "Key for the big button", { "On %s", context = "key" }, "Clear", "Invite riders who whisper me", "Guild rides on the house" } },
-		{ id = "alerts", after = to("ridersWaiting"), shows = { "Alerts", "Tell me when riders are waiting" } },
+		{ id = "alerts", after = to("ridersWaiting"), shows = { "Alerts", "Tell me when riders are waiting", "Thank-you alerts", "When a rider only says thank you." } },
 		{ id = "badge", title = "Advanced: a badge is picked", data = { adv = true, badge = "star" }, after = to("badge"),
 			shows = { "Your badge", "Star", "Reset my earnings" } },
 		{ id = "key", title = "Set was pressed: it waits for the key", after = to("drive.key", function(st, g) g.click(st.controls["drive.key"]) end),

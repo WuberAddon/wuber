@@ -122,7 +122,7 @@ function D.ActionTip(kind, c)
 	if kind == "gift" then
 		return {
 			{ W.Lf("%s pays no fare for this ride.", who), "white" },
-			{ W.L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."], "white" },
+			{ W.L["No pay reminder, nobody is blocked. They're told you gifted it: in Wuber if they booked there, or by whisper if they whispered you."], "white" },
 			{ W.L["Adds no earnings. If they use Wuber, it can still count toward your rank."], "muted" },
 		}
 	end

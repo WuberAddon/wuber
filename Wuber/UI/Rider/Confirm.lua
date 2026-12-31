@@ -40,7 +40,7 @@ local safeScript = KitMod.safeScript
 local ui = KitMod.ui
 local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local placeBlock = SecureMod.placeBlock
-local placeMaxCopper = SecureMod.placeMaxCopper
+local placeMaxCopper, landsAt = SecureMod.placeMaxCopper, SecureMod.landsAt
 local requestBlock = SecureMod.requestBlock
 local needWords, needTip = SecureMod.needWords, SecureMod.needTip
 local requestMacro = SecureMod.requestMacro
@@ -197,6 +197,7 @@ function Mod.Forget() seen.key, seen.driver = nil, nil end
 --   fav, rank, glow, again, note, hour, danger, dial, about: what else there is to say, each nil without it
 --   block             "Block driver", or the way back once that is done (UI.Rider.Cards ToBlock); nil during a ride
 --   pay               how it is paid; stop: what is in the way instead, and the button that helps ({ text, offer })
+--   goes              "To Ratchet", on the button (or right over it) while a click on it asks for that ride (3.0.4)
 --   ask, slot, why    the button; what the slot is told, nil when it asks nobody; the reason's code (BLOCK_TEXT)
 function Views.driver(arg, out)
 	local key = S(arg.key)
@@ -322,7 +323,7 @@ function Views.driver(arg, out)
 	end
 	out.ask = askButton(label, why and label, ask)
 	if blocked then out.ask = allOffer() end
-	if not why then out.slot = { key = d.key, price = d.price, place = d.dest, house = house } end
+	if not why then out.slot, out.goes = { key = d.key, price = d.price, place = d.dest, house = house }, W.Lf("To %s", W.PlaceLabel(d.dest)) end
 end
 
 -- how many drivers are open there, whether they can be asked now or not; and how many go there but are busy
@@ -372,10 +373,18 @@ local function houseFirst(plan)
 	local first = plan and plan.drivers and plan.drivers[1]
 	return first ~= nil and W.GuildRideWith(first.driver) == true
 end
-local function othersMost(plan)
-	local most
-	for _, e in ipairs(plan.drivers) do if not W.GuildRideWith(e.driver) then most = math.max(most or 0, N(e.price) or 0) end end
-	return most
+-- What the drivers of a plan ask: the lowest and the highest fare, and the lowest one a headline may say (never a very low one beside others:
+-- W.DriverList.Quiet). free: the whole ride there is on the house (houseAt). (3.0.4) Else a fare that this rider would not pay is no part of it.
+local function fares(plan, free)
+	local lo, hi, lead
+	for _, e in ipairs(plan and plan.drivers or {}) do
+		if free or not W.GuildRideWith(e.driver) then
+			local p = N(e.price) or 0
+			lo, hi = math.min(lo or p, p), math.max(hi or p, p)
+			if not e.quiet then lead = math.min(lead or p, p) end
+		end
+	end
+	return lo, hi, lead or lo
 end
 local function houseTo(hi) return W.Lf("Free, or up to %s", money(hi)) end
 local function houseSlot(d, place) return { key = d.key, price = d.price, place = d.dest, house = true, others = place } end
@@ -384,26 +393,19 @@ local function houseSlot(d, place) return { key = d.key, price = d.price, place 
 function Views.place(arg, out)
 	local place = S(arg.place)
 	local why, plan = placeBlock(place)
-	local drivers = plan and plan.drivers or {}
 	local count = plan and plan.count or 0
-	local lo, hi, lead -- (lead: the lowest fare the headline may say, never a very low one beside others: W.DriverList.Quiet)
-	for _, entry in ipairs(drivers) do
-		local p = N(entry.price) or 0
-		lo, hi = math.min(lo or p, p), math.max(hi or p, p)
-		if not entry.quiet then lead = math.min(lead or p, p) end
-	end
-	lead = lead or lo
-	if not why and not hi then why = "nobody" end
 	local free = not why and houseAt(plan) or nil
+	local lo, hi, lead = fares(plan, free)
+	if not why and not hi then why = "nobody" end
 	local both = not why and not free and houseFirst(plan)
-	if both then hi = othersMost(plan) end
-	local label = W.PlaceLabel(place)
+	local lands = landsAt(plan, place) -- (3.0.4: the page says where the rider lands)
+	local label = W.PlaceLabel(lands)
 	out.back, out.why = backOffer(), why
 	out.title = W.Lf("Summon to %s", label)
 	local open, busy = 0, 0
 	if count == 0 and why and why ~= "here" then open, busy = openAt(place) end
 	if why ~= "nobody" then count = math.max(count, open) end -- (in a group: they are there, only not for the player yet)
-	out.to = why ~= "here" and place or nil
+	out.to = why ~= "here" and lands or nil
 	out.line = not why and W.L["Wuber picks the best open driver."] or nil
 	local none = why == "nobody" -- (or they may not have answered yet)
 	local wait, note, left
@@ -419,9 +421,9 @@ function Views.place(arg, out)
 	out.portal = { open = why and 0 or 0.12, power = why and 0.45 or 0.9, rune = why and 0.4 or 0.85, colour = false }
 	-- (2.7.0 time is gold) the trip against this character's own way there, at the highest price of the drivers listed
 	if why ~= "here" and W.TIMEGOLD_ON then
-		local info = hi and against({ dest = place, price = hi }, free and 0 or hi, W.SUMMON_SECS) or nil
+		local info = hi and against({ dest = lands, price = hi }, free and 0 or hi, W.SUMMON_SECS) or nil
 		if not info then
-			local own = plain(call(W.OwnWay, place))
+			local own = plain(call(W.OwnWay, lands))
 			if own and own.state == "unchecked" then info = { own = own } end
 		end
 		out.gold = Booking.Gold(info, { place = true })
@@ -439,7 +441,8 @@ function Views.place(arg, out)
 	else
 		words = free and W.Lf("Summon me · %s", W.L["On the house"]) or both and W.Lf("Summon me · %s", houseTo(hi))
 			or lo == hi and W.Lf("Summon me · %s", money(hi)) or W.Lf("Summon me · up to %s", money(hi))
-		out.slot = free and houseSlot(free, place) or { place = place, max = hi }
+		out.slot = free and houseSlot(free, place) or { place = place, max = hi, lands = lands }
+		out.goes = W.Lf("To %s", label)
 	end
 	if why ~= "nobody" and why ~= "here" then
 		out.pay = { text = free and W.L["On the house (guild): nothing to pay, no trade."] or W.L["Pay by trade after you arrive"],
@@ -500,8 +503,7 @@ end
 -- says no gold, so none has been read there.
 local function fromPrice(place, open)
 	local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, place, placeMaxCopper(place)) or nil
-	local high
-	for _, e in ipairs(plan and plan.drivers or {}) do high = math.max(high or 0, N(e.price) or 0) end
+	local _, high = fares(plan)
 	local first, house = N((plan and plan.drivers and plan.drivers[1] or open).price) or 0, houseFirst(plan)
 	return first, house and 0 or high or first, house
 end
@@ -645,11 +647,9 @@ function Views.where(arg, out)
 		return
 	end
 	local why, plan = placeBlock(place)
-	local lo, hi
-	for _, entry in ipairs(plan and plan.drivers or {}) do
-		local p = N(entry.price) or 0
-		lo, hi = math.min(lo or p, p), math.max(hi or p, p)
-	end
+	local free = not why and houseAt(plan) or nil
+	local both = not why and not free and houseFirst(plan)
+	local lo, hi = fares(plan, free)
 	if not lo then -- (nobody can be asked now: what the open drivers there cost)
 		for _, d in ipairs(all) do
 			local p = bookable(d) and goesTo(d.dest, place) and (N(d.price) or 0) or nil
@@ -657,13 +657,11 @@ function Views.where(arg, out)
 		end
 	end
 	if why == "purse" then hi = lo end -- (none of them can be paid: the lowest fare is what the rider needs)
-	local free = not why and houseAt(plan) or nil
-	local both = not why and not free and houseFirst(plan)
-	if both then hi = othersMost(plan) end
+	local lands = landsAt(plan, place) -- (3.0.4)
 	local price = free and W.L["On the house"] or hi and (lo == hi and not both and money(hi) or W.Lf("up to %s", money(hi))) or ""
 	out.pay = { W.L["Wuber picks the best open driver."],
 		free and W.L["On the house (guild): nothing to pay, no trade."] or W.Lf("Pay %s when you land", price) }
-	out.ask = { label = W.L["Summon me"], foot = W.Lf("to %s · %s", W.PlaceLabel(place), both and houseTo(hi) or price), tipTitle = W.L["Summon me"],
+	out.ask = { label = W.L["Summon me"], foot = W.Lf("to %s · %s", W.PlaceLabel(lands), both and houseTo(hi) or price), tipTitle = W.L["Summon me"],
 		tip = W.L["Whispers the driver and sends your request. You pay after you arrive."] }
 	if why then
 		out.why, out.ask.off = why, BLOCK_TEXT[why] or W.L["Can't request"]
@@ -677,7 +675,7 @@ function Views.where(arg, out)
 			out.ask.label, out.ask.off, out.ask.tip = need, need, needTip()
 		end
 	else
-		out.slot = free and houseSlot(free, place) or { place = place, max = hi }
+		out.slot = free and houseSlot(free, place) or { place = place, max = hi, lands = lands }
 	end
 end
 
@@ -1046,12 +1044,12 @@ end
 local function gilded(words) return words and (words:gsub("\1", T.Code("gold")):gsub("\2", "|r")) or nil end
 
 -- Words on a button that are wider than its line: the second line starts where the words have a pause, at a bracket or a dot, and not
--- with whatever had no room on the first ("19g 34s" and "56c").
+-- with whatever had no room on the first ("19g 34s" and "56c"). Second: whether one line has room for them all.
 local function atPause(fs, words, room)
-	if T.FitWidth(fs, words) <= room then return words end
+	if T.FitWidth(fs, words) <= room then return words, true end
 	local cut, n = words:gsub(" %(", "\n(", 1)
 	if n == 0 then cut = words:gsub(" · ", " ·\n", 1) end
-	return cut
+	return cut, false
 end
 
 -- a place in a row for a picture that is made the first time it is wanted
@@ -1158,9 +1156,41 @@ local function buildConfirm(body)
 	s.stop = c:Foot(wordsOf(c.foot, "sub", "waiting", "CENTER", "medium"))
 	s.help = c:Foot(T.Pill(c.foot, "", "dark", nil, 34), { gap = "gap.usual" })
 	s.pay = c:Foot(wordsOf(c.foot, "sub", "quiet", "CENTER", "medium", function() return d.pay and d.pay.tipTitle end, function() return d.pay and d.pay.tip end))
+	s.goes = c:Foot(wordsOf(c.foot, "heading", "white", "CENTER", "bold"), { gap = "gap.small" }) -- (3.0.4: the place, where the button has no line for it)
 	s.request = c:Foot(ownClick(T.MainButton(c.foot, W.L["Summon me"])), { gap = "gap.usual" })
 	-- (room for two lines from the start: in a fight it says more, and the invisible button over it can't follow a taller one)
 	s.request:SetHeight(math.max(T.MAIN.h, math.ceil(T.TextHeight(s.request.label, 2)) + 16))
+	-- (3.0.4) the place is the button's second line, and the larger one: where to is read before the click. Its words "Summon me" and the
+	-- fare move up for it. When they need both lines, or the place is too long for one, it stands right over the button instead.
+	-- (most redraws change nothing here: as long as the words and their heights are the same, nothing is measured or placed again)
+	local go, lift, said, over, laid = s.request, nil, nil, nil, {}
+	go.place = T.Text(go, "heading", "ink", "CENTER", "bold")
+	local function tall(fs) return math.ceil(math.max(T.TextHeight(fs, 1), N(fs:GetStringHeight()) or 0)) end
+	-- oneLine: the button's own words need no second line (atPause)
+	local function goesTo(place, oneLine)
+		if said ~= (place or "") then
+			said = place or ""
+			go.place:SetText(said)
+		end
+		-- (each as tall as its letters are in this language, the two in the middle of the button, with the air they have on "Where to?")
+		local above, below, high = tall(go.label), tall(go.place), go:GetHeight()
+		if laid.place == said and laid.oneLine == oneLine and laid.above == above and laid.below == below and laid.high == high then return end
+		laid.place, laid.oneLine, laid.above, laid.below, laid.high = said, oneLine, above, below, high
+		local inside = place ~= nil and oneLine and above + 3 + below <= high - 4 and T.FitWidth(go.place, place) <= INNER - 24
+		go.place:SetShown(inside)
+		local up = not inside and place or nil
+		if over ~= up then
+			over = up
+			s.goes:Say(up)
+		end
+		go.place:SetPoint("CENTER", go, "CENTER", 0, -math.floor(above / 2) - 2)
+		local by = inside and math.ceil(below / 2) + 1 or 0
+		if lift ~= by then
+			lift = by
+			go.label:SetPoint("LEFT", go, "LEFT", T.MAIN.h / 2, by)
+			go.label:SetPoint("RIGHT", go, "RIGHT", -T.MAIN.h / 2, by)
+		end
+	end
 
 	-- (it starts with the least portal: this page is mostly too full for a big one, and would be laid out once more to shrink it)
 	s.spot:SetHeight(s.least)
@@ -1335,8 +1365,10 @@ local function buildConfirm(body)
 		s.help:Offer(d.stop and d.stop.offer, Mod)
 		s.pay:Say(not d.stop and d.pay and d.pay.text or nil)
 		-- what a click on Request agrees to is what these words say: UI.Slot is told the same driver, place and price
-		if d.ask and d.ask.label then d.ask.label = atPause(s.request.label, d.ask.label, INNER - T.MAIN.h) end
+		local oneLine = true
+		if d.ask and d.ask.label then d.ask.label, oneLine = atPause(s.request.label, d.ask.label, INNER - T.MAIN.h) end
 		s.request:Offer(d.ask, Mod)
+		goesTo(d.goes, oneLine)
 		if d.look and not s.looks then
 			s.looks = true
 			W.After(d.look + 0.1, function()
@@ -1449,7 +1481,7 @@ local function high(fs) return math.max(math.ceil(T.TextHeight(fs, 1)), math.cei
 local GO = {
 	words = function(b, title, foot)
 		b.title:SetText(title)
-		b.sub:SetText(atPause(b.sub, foot, INNER - 24))
+		b.sub:SetText((atPause(b.sub, foot, INNER - 24)))
 		b.sub:SetShown(foot ~= "")
 	end,
 	off = function(b) b:Repaint() end,
@@ -1524,7 +1556,7 @@ local function buildWhere(s, sheet)
 	go.label:Hide()
 	go.title = words(go, "body", "ink", "CENTER", "bold", INNER - 24)
 	go.title:SetPoint("TOP", go, "TOP", 0, -8)
-	go.sub = words(go, "sub", "ink", "CENTER", "regular", INNER - 24)
+	go.sub = words(go, "heading", "ink", "CENTER", "bold", INNER - 24) -- (3.0.4: the place is the largest thing on the button)
 	go.sub:SetPoint("TOP", go.title, "BOTTOM", 0, -2)
 	ownClick(T.TakesOffers(go, GO))
 	w.pay1, w.pay2 = words(w, "sub", "quiet", "CENTER", "regular", INNER), words(w, "sub", "quiet", "CENTER", "regular", INNER)
@@ -1624,7 +1656,7 @@ local function updateWhere(s, all)
 	if stop and stop.offer then w.help:SetWidth(math.min(INNER * 0.68, math.ceil(T.FitWidth(w.help.label, stop.offer.label)) + 40)) end
 	-- what a click on it agrees to is what it says
 	if d.slot and not d.slot.key then
-		UI.ArmPlaceRequest(go, d.slot.place, d.slot.max)
+		UI.ArmPlaceRequest(go, d.slot.place, d.slot.max, d.slot.lands)
 	elseif d.slot then -- (a driver by name: houseAt. In one step: what the player has just picked is said once)
 		if ui.armedPlace and ui.armedPlace.button == go then ui.armedPlace = nil else UI.ArmPlaceRequest(nil) end
 		UI.Slot("request", go, d.slot)

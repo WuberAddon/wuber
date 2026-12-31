@@ -569,6 +569,7 @@ function Mod.Data(arg, out)
 	local list, open, there = nil, 0, false -- (there: one who goes to the place searched is open)
 	list, out.byName = CardsMod.found(all, f) -- (byName: some are listed for their name alone, and don't go to the place searched)
 	out.list, out.hidden = inOrder(list)
+	if out.place then out.list = W.DriverList.PlaceFirst(out.list, out.place) end -- (3.0.4: as UI.Rider.ListBar has it)
 	for _, d in ipairs(out.list) do
 		if d.state == "open" then open, there = open + 1, there or matches(d, f) end
 	end

@@ -374,9 +374,10 @@ function ORDER.text(item)
 end
 
 -- (3.0.3) [channel name] = true: my last word that left there is an X. The first D after it takes the X's place at the front (seat), unless I
--- opened less than FIRST_GAP s before (openAt): who presses Stop and Open again and again sends no more than before. A rider whose refusal is still behind that D takes the
+-- opened less than FIRST_GAP s before (openAt): who presses Stop and Open again and again sends no more than before
+-- (3.0.4: 2 s, not 10; a second Stop and Open right after the first left the driver closed for half a minute). A rider whose refusal is still behind that D takes the
 -- driver off their list when it comes, so the same D goes once more behind the refusals (signAgain).
-NETK.FIRST_GAP = 10
+NETK.FIRST_GAP = 2
 local closedOn, openAt = {}, {}
 local function saidWhere(onName) return tostring(onName or W.CHANNEL):lower() end
 local signAgain -- (defined with the line)

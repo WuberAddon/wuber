@@ -111,6 +111,37 @@ do
 		end })
 end
 
+-- (3.0.4) "Clicker" on the row of somebody who never asked for a ride (tests/layout/clicker_row_screens.lua). The two riders are made up, and a click
+-- on the button makes nobody a clicker
+screen({ id = "console_clicker_row", side = "driver", unfold = false,
+	title = "Driver console: Clicker on the row of somebody who never asked for a ride",
+	need = gate("the tour's console_open and Drive.CanBeClicker", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.CanBeClicker) == "function" and type(W.Driver) == "table" and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d, t = w.Drive, w.Driver, GetTime()
+		local list = {
+			{ name = "Dan Miller", key = "dan miller", state = "joined", source = "group", at = t - 20, price = 10000, paid = 0, order = 1 },
+			{ name = "Eva Stone", key = "eva stone", state = "lead", cameWith = "Dan Miller", helperOf = "Dan Miller", source = "group", at = t - 10, price = 10000, paid = 0, order = 2 },
+		}
+		if shotStub(dr, "Sorted", function() return list end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "CanBeClicker", function() return true end)
+		shotStub(dr, "MakeClicker", function() return false end)
+		shotStub(d, "CanAddRider", function(c) return c.helperOf ~= nil end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then shotStub(w.Bounty, "Demand", function() return nil end) end
+		if type(d.RefreshNow) == "function" then d.RefreshNow() end
+		local row = type(d.ui) == "table" and d.ui.console and d.ui.console.rows[1]
+		if not (row and row.clickBtn and row.clickBtn:IsShown()) then return "no Clicker button on the row" end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({

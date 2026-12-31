@@ -136,7 +136,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Log.lua` (`Drive.Log`): earnings log, stats, 24 h / 7x24 heatmap data (`DR.BestHours`, `DR.Heatmap`), shift summaries, and summon average (`DR.SummonAvg`).
 - `Wuber/Drive/Cast.lua` (`Drive.Cast`): big-button helpers, ritual watcher (`DR.CastWatch`), incoming-summon guard (`DR.SummonSeen`, `DR.SummonPending`), and `DR.NextSummon`.
 - `Wuber/Drive/Plan.lua` (`Drive.Plan`): decides what the big button's next click does (`DR.Plan`).
-- `Wuber/Drive/AutoLines.lua` (`Drive.AutoLines`): automatic whisper lines (greeting, pay reminder, "You're next": `DR.LineOn`, `DR.TryLine`, `DR.PumpLines`).
+- `Wuber/Drive/AutoLines.lua` (`Drive.AutoLines`): automatic whisper lines (greeting, pay reminder, "You're next": `DR.LineOn`, `DR.TryLine`, `DR.PumpLines`; the driver's gift: `DR.TellGift`).
 - `Wuber/Drive/Button.lua` (`Drive.Button`): secure `WuberDriveButton` (`DR.BuildButton`, `B.Place`, `B.Dock`, `DR.ApplyBinding`, `DR.Skip`).
 - `Wuber/Drive/Net.lua` (`Drive.Net`): driver engine-to-network bridge (`DR.NetDriver`, `DR.NetBeacon`, `DR.NetAttach`, `DR.PassWire`).
 - `Wuber/Drive/Bell.lua` (`Drive.Bell`): alert character / bell notifications (`DR.Ring`, `DR.BellAlert`, `DR.BellSet`).

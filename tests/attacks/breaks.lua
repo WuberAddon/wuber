@@ -60,7 +60,7 @@ local LESS_UNREAD = '\n		or (old.house and not new.house)'
 
 -- what a place's page showed is kept as it is drawn
 local SHOWN = {
-	after(CONFIRM, PAGE_PLACE, "		W.shownOffer = { place = place, max = hi, first = drivers[1].key }"),
+	after(CONFIRM, PAGE_PLACE, "		W.shownOffer = { place = place, max = hi, first = plan.drivers[1].key }"),
 	after(CONFIRM, HOME_PRICE, "	W.shownOffer = hi and { place = place, max = hi, first = plan and plan.drivers[1] and plan.drivers[1].key } or nil"),
 }
 local function shown(...)

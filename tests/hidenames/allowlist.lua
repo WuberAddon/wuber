@@ -27,6 +27,7 @@ return {
 	{ file = "Drive/Chat.lua", has = "vars.payto = W.Short(to)", why = "text whispered to the rider" },
 	{ file = "Drive/Chat.lua", has = "return DR.ShortOf(W.Key(v) or v) or W.Short(v)", why = "the whisper templates" },
 	{ file = "Drive/Chat.lua", has = "name = c and c.name and W.Short(c.name)", why = "the whisper templates" },
+	{ file = "Drive/Chat.lua", has = "nothing to pay. Enjoy!\", W.Short(c.name)", why = "text whispered to the rider: that the ride is a gift" },
 	{ file = "Drive/Chat.lua", has = "W.Short(service)", why = "text whispered to the rider: my own name, where the whole one does not fit" },
 	{ file = "Drive/Chat.lua", has = "caster = who(by)", why = "the whisper templates" },
 	{ file = "Drive/Cut.lua", has = "parts[#parts + 1] = W.Full(r.name)", why = "CutText is said to the party" },

@@ -482,6 +482,10 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 3
 -- inside the usual cap, as nobody heard them say so themselves; nothing is taken from the row, saved, counted, picked or booked.)
 READERS["Net/Discovery.lua"] = READERS["Net/Discovery.lua"] + 1
 
+-- (3.0.4, Net/DriverList.lua "One group, one turn": seenTogether's caller and together read the rows of two drivers seen in my own group.
+-- A told row is left out in both: only what a driver said themselves counts. Nothing is sent, picked or booked by it.)
+READERS["Net/DriverList.lua"] = READERS["Net/DriverList.lua"] + 2
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

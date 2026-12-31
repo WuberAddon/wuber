@@ -173,15 +173,19 @@ local function doneInto(out)
 end
 
 -- The next driver to the same place, never the one who said no: in the order Wuber picks by ("best"), whatever the list on Home is
--- sorted by. One with a very low fare, or (2.9.14) not known yet to be reached, only when there is no other.
+-- sorted by. One with a very low fare, or (2.9.14) not known yet to be reached, only when there is no other. (3.0.4) All that for the
+-- drivers in the place itself, then for those at an entrance in or near it (W.DriverList.PlaceFirst).
 local function nextBest(rv)
 	if not rv then return nil end
-	local quiet, low = W.DriverList.Quiet, nil
+	local quiet, low, list = W.DriverList.Quiet, nil, {}
 	for _, d in ipairs(UI.Drivers(nil, "best")) do
-		if d.key ~= rv.driverKey and d.state ~= "paused" and d.key ~= myKey() and goesTo(d.dest, rv.dest) then
-			if not (quiet and call(quiet, W.drivers[d.key]) == true) and not W.Unchecked(d.key) then return d end
-			low = low or d
-		end
+		if d.key ~= rv.driverKey and d.state ~= "paused" and d.key ~= myKey() and goesTo(d.dest, rv.dest) then list[#list + 1] = d end
+	end
+	for _, d in ipairs(W.DriverList.PlaceFirst(list, rv.dest)) do
+		if low and low.state == "open" and not W.LetDown(low.key) and not W.Unchecked(low.key) and W.AtEntrance(d.dest, rv.dest)
+			and not W.GuildRideWith(d) and not W.AtEntrance(low.dest, rv.dest) then return low end
+		if not (quiet and call(quiet, W.drivers[d.key]) == true) and not W.Unchecked(d.key) then return d end
+		low = low or d
 	end
 	return low
 end
