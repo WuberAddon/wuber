@@ -17,7 +17,7 @@
 --
 -- A shard writes only its own files (no two processes write the same one):
 --   tests/out/transcript.K-of-N.txt  its tests' transcript records (with a transcript flag)
---   tests/out/results.K-of-N.txt     one line per test it ran (index, pass, CPU seconds, name,
+--   tests/out/results.K-of-N.txt     one line per test it ran (index, pass, CPU seconds with its children's, name,
 --                                    error); the report's tables (widget methods and APIs used,
 --                                    unknown methods, missing globals) with the test index of
 --                                    each entry; and an end line (a shard that crashed has none)
@@ -26,6 +26,27 @@
 -- the counts, so its own compare / update / report code runs on the joined result.
 
 local SH = {}
+
+-- The seconds the processes a test started and waited for have used: the 16th and 17th field of Linux' /proc/self/stat, in hundredths
+-- (the second field is the program's name in brackets and may hold blanks). There os.clock() counts this process alone, and a test that
+-- runs a tool looked free to the list the shards are dealt by. On Windows os.clock() is the time on the wall, with the wait in it.
+local open, clock = io.open, os.clock
+function SH.childSecs(stat)
+	local rest = stat and stat:match("^.*%)%s+(.*)$")
+	if not rest then return 0 end
+	local i, ticks = 2, 0
+	for f in rest:gmatch("%S+") do
+		i = i + 1
+		if i == 16 or i == 17 then ticks = ticks + (tonumber(f) or 0) end
+	end
+	return ticks / 100
+end
+function SH.clock()
+	local f = open("/proc/self/stat", "rb")
+	local stat = f and f:read("*a")
+	if f then f:close() end
+	return clock() + SH.childSecs(stat)
+end
 
 local function esc(s)
 	return (tostring(s):gsub("[\\\t\n\r]", { ["\\"] = "\\\\", ["\t"] = "\\t", ["\n"] = "\\n", ["\r"] = "\\r" }))
@@ -177,13 +198,13 @@ function SH.new(dir, H, spec, joinN, filter, times)
 			return true
 		end
 		look(self.index - 0.5)
-		self.t0 = os.clock()
+		self.t0 = SH.clock()
 		return false
 	end
 
 	-- One of this shard's tests ended. recorded: its transcript record was written.
 	function self.done(name, ok, err, recorded)
-		local secs = os.clock() - (self.t0 or os.clock())
+		local secs = self.t0 and SH.clock() - self.t0 or 0
 		look(self.index)
 		self.out:write("T\t", self.index, "\t", ok and 1 or 0, "\t", recorded and 1 or 0, "\t",
 			string.format("%.3f", secs), "\t", esc(name), "\t", ok and "" or esc(err), "\n")

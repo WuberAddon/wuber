@@ -114,3 +114,20 @@ test("suite-par: a full run's times drop tests that no longer exist; a filtered 
 	ok(not full:find("\tgone\n", 1, true), "a full run drops a test that no longer exists: " .. full)
 	ok(joinWith("x"):find("\tgone\n", 1, true), "a filtered run keeps the times of tests it did not run")
 end)
+
+test("shard clock: the seconds of the processes a test started and waited for count (Linux keeps them in /proc/self/stat)", function()
+	local shard = dofile(T.dir .. "/lib/shard.lua")
+	eq(shard.childSecs("7 (lua5.1) S 1 7 7 0 -1 4194304 900 5000 0 0 111 22 3300 44 20 0 1 0 99 1000 50"), 33.44, "cutime 3300 and cstime 44, in hundredths")
+	eq(shard.childSecs("7 (a b) c) S 1 7 7 0 -1 4194304 900 5000 0 0 111 22 100 0 20 0 1 0"), 1, "a name with blanks and a bracket in it")
+	eq(shard.childSecs(nil), 0, "no such file (Windows)")
+	eq(shard.childSecs(""), 0, "an empty one")
+	local before = shard.clock()
+	ok(before >= 0 and shard.clock() >= before, "it only goes up")
+	-- the real thing: a child that works for a while is seen, here by the wall and on Linux by its own time
+	local lua = arg and arg[-1] or "lua5.1"
+	local run = '"' .. lua .. '" -e "local t = os.clock() while os.clock() - t < 0.6 do end"'
+	local p = assert(io.popen(package.config:sub(1, 1) == "\\" and ('"' .. run .. '"') or run))
+	p:read("*a")
+	p:close()
+	ok(shard.clock() - before >= 0.5, "a child's 0.6 s were counted: " .. (shard.clock() - before))
+end)

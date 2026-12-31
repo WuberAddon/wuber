@@ -8,6 +8,7 @@
 --   declared screens that matched nothing (opts.judgeUnused: only a run at the gate's own size and width of words can tell)
 --     opts.declared = false: the tour and the scenes only, without the declared screens
 --     opts.themes / opts.looks (lists of ids): the whole run once per look and theme (a hit says which: h.theme, h.look)
+--     opts.share = { k, n }: only the k-th of n shares of the run (Run.deal below); res.deal = { k, n, all, mine, tried, tour } says what it did
 --     opts.pictures = "<folder>": a drawing list of every shot (tests/gallery/scene.lua), res.pictures = { { shot, file, theme, look } }
 --   Run.shotList() -> { { id, side, title, views } } (the tour and the scenes)      Run.declaredList(): the declared screens
 -- The declared screens (tests/gallery/screens/<id>.lua, one file a screen) are shots too, "<screen>.<state>", each opened alone in a fake
@@ -170,6 +171,7 @@ end
 
 local function record(res, shot, hits, nwords, typeHits, own, words)
 	local seen = {}
+	if res.took then res.took[#res.took + 1] = shot end -- (every shot that was judged: tools/layout-check.lua --shots)
 	local worn = Run.wearing or {}
 	for _, h in ipairs(typeHits or {}) do hits[#hits + 1] = h end
 	if nwords then
@@ -646,6 +648,26 @@ end }
 local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root = root, newClient = newClient, sizes = sizes, wear = function(c, wear) return Wear.put(c.W, wear) end })
 Run.Stage = Stage
 
+-- One run dealt onto n processes (tools/layout-check.lua --deal N), so that the cores of one machine walk it together. The Lab's tour is one
+-- walk, each shot standing where the one before left it: it is never cut, and share 1 has all of it, with the late-font scenes. A declared
+-- screen opens in a fake game of its own, so these can be dealt: whole files, the largest first, each to the share with the least to do (the
+-- lower one of two), in every share by the same list. Run.deal() -> { { [screen id] = true }, ... }, every screen in exactly one share.
+Run.TOUR_COST = 250 -- what the tour and the scenes take, counted in declared shots
+function Run.deal(n)
+	local size, order, out, load = {}, {}, {}, {}
+	for _, d in ipairs(Declared.list()) do size[d.id] = 0 order[#order + 1] = d.id end
+	for _, s in ipairs(Declared.shots()) do size[s.decl.id] = size[s.decl.id] + #s.views end
+	table.sort(order, function(a, b) if size[a] ~= size[b] then return size[a] > size[b] end return a < b end)
+	for k = 1, n do out[k], load[k] = {}, 0 end
+	load[1] = Run.TOUR_COST
+	for _, id in ipairs(order) do
+		local best = 1
+		for k = 2, n do if load[k] < load[best] then best = k end end
+		out[best][id], load[best] = true, load[best] + size[id]
+	end
+	return out
+end
+
 -- wears: every look and theme asked for; the screen is opened once and changes its clothes, as in Settings
 -- over(): called when a shot's game is no longer needed
 local function declaredShots(cfg, res, sel, wears, plain, over)
@@ -655,10 +677,18 @@ local function declaredShots(cfg, res, sel, wears, plain, over)
 		cfg.names = function(W) Names.put(W, os.getenv("WUBER_LAYOUT_NAMES")) end
 	end
 	local ran = {} -- shot -> how many of its widths
+	local share = res.deal
+	local mine = share and Run.deal(share.n)[share.k]
 	for _, shot in ipairs(Declared.shots()) do
-		if wanted(sel, shot) then
+		local asked = wanted(sel, shot)
+		if share and asked then
+			share.all = share.all + #shot.views
+			if mine[shot.decl.id] then share.mine = share.mine + #shot.views end
+		end
+		if asked and (not share or mine[shot.decl.id]) then
 			for _, view in ipairs(shot.views) do
 				local name = shot.id .. "/" .. view
+				if share then share.tried[#share.tried + 1] = name end
 				Run.wearing = nil
 				local W
 				local ok, w, note = pcall(Stage.run, shot, view, cfg, wears, function(c, wear, frame, judge)
@@ -724,7 +754,8 @@ end
 function Run.config(cfg, opts)
 	opts = opts or {}
 	local t0 = os.clock()
-	local res = { hits = {}, errors = {}, broken = {}, notes = {}, unused = {}, words = {}, shots = 0, screens = opts.screens }
+	local res = { hits = {}, errors = {}, broken = {}, notes = {}, unused = {}, words = {}, took = {}, shots = 0, screens = opts.screens }
+	if opts.share then res.deal = { k = opts.share.k, n = opts.share.n, all = 0, mine = 0, tried = {} } end
 	if opts.pictures then res.pictures, res.pictureDir, res.pictureTag = {}, opts.pictures, opts.pictureTag or "shot" end
 	local plainCheck = E.check
 	if opts.pictures then
@@ -776,7 +807,12 @@ function Run.config(cfg, opts)
 		Run.lastScene = nil
 		if type(opts.release) == "function" then opts.release() else H.release() end
 	end
-	for _, wear in ipairs(toursToo(opts.screens) and wears or {}) do
+	local tours = toursToo(opts.screens)
+	if res.deal then
+		res.deal.tour = not tours and "none" or res.deal.k == 1 and "here" or "-" -- (none: the screens asked for are all declared ones)
+		tours = res.deal.tour == "here"
+	end
+	for _, wear in ipairs(tours and wears or {}) do
 		Run.wearing = wear
 		res.shots = res.shots + tour(cfg, res, opts.screens)
 		over()

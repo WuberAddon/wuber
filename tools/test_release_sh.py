@@ -160,11 +160,17 @@ class Release(unittest.TestCase):
         self.holds = os.path.join(t, "reviews")
         os.makedirs(self.holds)
         self.env["WUBER_HOLD_DIR"] = self.holds
+        self.asked = os.path.join(t, "layout-asked.txt").replace("\\", "/")
+        self.env["RELEASE_LAYOUT_PROOF"] = self.layout("own run 41")
         for k in ("FAKEGH_OPEN_INTO_RELEASE", "FAKEGH_CHECKS_FAIL", "FAKEGH_NO_CHECKS", "FAKEGH_MAIN_MOVES", "FAKEGH_ALL_CHECKS", "WUBER_PRIVATE_PATTERNS"):
             self.env.pop(k, None)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def layout(self, says, code=0):
+        """A made-up tools/ci-reuse.py."""
+        return "echo '%s'; exit %d; : " % (says, code) if code else "f() { echo \"$*\" >> '%s'; echo '%s'; }; f" % (self.asked, says)
 
     def run_release(self, *extra, **env):
         e = dict(self.env, **env)
@@ -381,6 +387,30 @@ class Release(unittest.TestCase):
         code, out = self.run_release(WUBER_HOLD_DIR=os.path.join(self.tmp, "nowhere"))
         self.assertEqual(code, 1, out)
         self.assertIn("cannot tell", self.stop_lines(out)[0])
+
+    def test_the_layout_is_proven_for_the_very_commit_when_preparing_and_again_when_shipping(self):
+        leans = "leans on run 40 of commit abc; since then only 1 files (tests/a_test.lua) changed, which the layout check never reads"
+        code, out = self.run_release(RELEASE_LAYOUT_PROOF=self.layout(leans))
+        self.assertEqual(code, 0, out)
+        head = git(self.wt, "rev-parse", "HEAD")
+        want = "layout-proof prove --branch release/%s --commit %s" % (VER, head)
+        self.assertEqual(read(self.asked).splitlines(), [want.split(" ", 1)[1]])
+        self.assertIn("layout=" + leans, read(os.path.join(self.out, "TESTED.txt")))
+        self.assertIn("layout checks: " + leans, self.gh()["bodies"][-1])
+        code, out = self.run_release("--ship", RELEASE_LAYOUT_PROOF=self.layout("ci-reuse: the layout jobs are not proven: x", 1))
+        self.assertEqual(code, 1, out)
+        self.assertIn("is not proven (any more): ci-reuse: the layout jobs are not proven: x", self.stop_lines(out)[0])
+        self.assertFalse(any(l.startswith("pr merge") for l in self.gh()["log"]), "nothing merged")
+        code, out = self.run_release("--ship", RELEASE_LAYOUT_PROOF=self.layout(leans))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(self.asked).splitlines(), [want.split(" ", 1)[1]] * 2)
+
+    def test_green_checks_without_a_proof_of_the_layout_build_nothing(self):
+        code, out = self.run_release(RELEASE_LAYOUT_PROOF=self.layout("ci-reuse: the layout jobs are not proven: x", 1))
+        self.assertEqual(code, 1, out)
+        self.assertIn("its layout is not proven", self.stop_lines(out)[0])
+        self.assertFalse(os.path.exists(os.path.join(self.out, "TESTED.txt")))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "Wuber-%s.zip" % VER)))
 
     def test_bad_version_is_usage(self):
         r = subprocess.run([BASH, "tools/release.sh", "2.5"], cwd=self.wt, capture_output=True, text=True, env=self.env)

@@ -17,7 +17,7 @@ These run every time:
 
 ## In the hosted checks
 
-`tools/ci-shard.sh` asks `pick.sh`, which reads the pull request from the run's event file (so it works on both runner pools), takes the map of the **base** (a pull request cannot bring its own), and shares the picked tests over the same 72 shards. A shard that cannot fetch the base fails; it never guesses. All shards must choose the same tests: `agree.sh` compares them in `all-checks`.
+`tools/ci-shard.sh` asks `pick.sh`, which reads the pull request from the run's event file (so it works on both runner pools), takes the map of the **base** (a pull request cannot bring its own), and shares the picked tests over the same 56 shards. A shard that cannot fetch the base fails; it never guesses. All shards must choose the same tests: `agree.sh` compares them in `all-checks`.
 
 The whole suite runs on the long branch every night (`.github/workflows/nightly-long-branch.yml`), and by hand:
 

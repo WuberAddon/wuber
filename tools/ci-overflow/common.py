@@ -11,8 +11,8 @@ OVERFLOW_REPO = "wuber-garage/wuber-overflow"
 OVERFLOW_FILE = ".github/workflows/split.yml"
 HEAVY_FILE = ".github/workflows/checks-heavy.yml"
 HEAVY_USES = "WuberAddon/wuber/" + HEAVY_FILE
-HEAVY_JOBS = 33  # suite x18, layout x9, layout-extra, layout-languages x5
-OVERFLOW_JOBS = 20  # of those, the overflow's share (checks-heavy.yml input part=overflow): suite x11, layout x5, extra, languages x3
+HEAVY_JOBS = 36  # suite x14, layout x12, layout-extra, layout-languages x9
+OVERFLOW_JOBS = 22  # of those, the overflow's share (checks-heavy.yml input part=overflow): suite x9, layout x7, extra, languages x5
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIRROR = os.path.join(HERE, "split.yml")
 USES_RE = re.compile(r"(uses:\s*" + re.escape(HEAVY_USES) + r")@(\S+)")

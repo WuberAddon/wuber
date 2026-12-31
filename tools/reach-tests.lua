@@ -4,6 +4,10 @@
 --   calls  the functions whose lines changed (a changed local or file table counts for every function of that file that uses it),
 --          plus the functions anywhere in the same addon that call them: a test file that names one of them is picked, the names
 --          fewest test files use first, until --budget seconds of recorded test time are spent
+--   words  the words players read in the changed lines, and in the functions those lines are in ("Click here to start taking riders"): a
+--          test file that has such words was written against that screen, also when it names no function of it and only clicks (30 Dec 2026:
+--          a change of the big button's plan broke tests/v300/card_opens_test.lua, which reaches it by a mouse click alone). Rarest words
+--          first, the words of the changed lines before the others, with a budget of their own (--budget again)
 --   saved  an added line writes a saved key (db.<key> = ...) nothing wrote before: the tests of tests/upgrade/ run (a new saved
 --          key must survive an old player's saved table, and a session value must not look like a setting)
 --   lab    a changed lab/ file counts like a function of that name: the test files that name the file are picked too
@@ -38,6 +42,10 @@ for p in (slurp(opt.tree) or ""):gmatch("[^\n]+") do tree[#tree + 1] = p end
 local runText = slurp("tests/run.lua") or ""
 local notAuto = {}
 for w in (runText:match("NOT_AUTO = (%b{})") or ""):gmatch("([%w_]+) = true") do notAuto[w] = true end
+-- (named "drive/button_test", or "/lab_photo.lua" where run.lua loads one file by its path; tests/rec it walks itself)
+notAuto.rec = nil
+local named = {}
+for w in runText:gmatch('"([%w_/%.]+)"') do named[(w:gsub("^/", ""):gsub("%.lua$", ""))] = true end
 local tests = {}
 for _, p in ipairs(tree) do
 	local part = p:match("^tests/([%w_/]+)%.lua$")
@@ -46,7 +54,7 @@ for _, p in ipairs(tree) do
 		tests[#tests + 1] = { part = "features/" .. feature .. "/" .. name, text = slurp(p) or "" }
 	elseif part then
 		local folder = part:match("^([%w_]+)/[%w_]+_test$")
-		if (folder and not notAuto[folder]) or runText:find('"' .. part .. '"', 1, true) then
+		if (folder and not notAuto[folder]) or named[part] and part ~= "run" and part ~= "harness" and not part:find("^lib/") then
 			tests[#tests + 1] = { part = part, text = slurp(p) or "" }
 		end
 	end
@@ -65,6 +73,18 @@ for line in (slurp(opt.diff) or ""):gmatch("[^\n]+") do
 		for i = at, at + n - 1 do touched[file][i] = true end
 	elseif file and line:sub(1, 1) == "+" then added[file][#added[file] + 1] = line:sub(2)
 	elseif line:sub(1, 1) == "-" and line:sub(1, 4) ~= "--- " then removed[#removed + 1] = line:sub(2) end
+end
+
+-- the words players read in a piece of code: a literal inside W.L["..."] or W.Lf("..."), or any literal with two words in it. What stands
+-- before the first %s or %d of a line with a name in it is enough; shorter than six letters says nothing
+local function wordsIn(text, found)
+	local function add(s, word)
+		s = s:match("^(.-)%s*%%") or s
+		if #s >= 6 and (word or s:find("%a+ +%a")) and not s:find("\\", 1, true) then found[s] = true end
+	end
+	for s in text:gmatch('W%.Lf?[%[%(]"([^"]*)"') do add(s, true) end
+	for s in text:gmatch('"([^"]*)"') do add(s) end
+	return found
 end
 
 -- a file's top-level blocks: { name, public, from, to, words }: functions and file-level tables and values
@@ -87,6 +107,7 @@ local function blocksOf(text)
 			if cur.one or (n > cur.from and line:match("^[e}]") and (line:match("^end") or line:match("^}"))) then
 				cur.to, cur.words = n, {}
 				for w in table.concat(cur.body, "\n"):gmatch("[%a_][%w_]*") do cur.words[w] = true end
+				cur.said = wordsIn(table.concat(cur.body, "\n"), {})
 				cur.body = nil
 				blocks[#blocks + 1], cur = cur, nil
 			end
@@ -99,6 +120,14 @@ local reason = {} -- name -> { level, text }
 local function reach(name, level, text)
 	if #name >= 4 and not reason[name] then reason[name] = { level = level, text = text } return true end
 end
+local said = {} -- words -> { level, text }
+local function uncommented(l) return (l:gsub("%-%-.*$", "")) end
+for f, ls in pairs(added) do
+	if f:match("^Wuber/") and not f:match("^Wuber/Locales/") then
+		for _, l in ipairs(ls) do for s in pairs(wordsIn(uncommented(l), {})) do said[s] = { level = 1, text = f:match("[^/]+$") } end end
+	end
+end
+for _, l in ipairs(removed) do for s in pairs(wordsIn(uncommented(l), {})) do said[s] = said[s] or { level = 1, text = "a line that went" } end end
 local code, blocks = {}, {} -- every Lua file of the addon and the Lab
 for _, p in ipairs(tree) do
 	if (p:match("^Wuber/.*%.lua$") and not p:match("^Wuber/Locales/") and not p:match("^Wuber/Features/[^/]+/tests/")) or p:match("^lab/.*%.lua$") then
@@ -110,7 +139,12 @@ for f, lines in pairs(touched) do
 	local hit, queue = {}, {}
 	for _, b in ipairs(blocks[f] or {}) do
 		for i = b.from, b.to do
-			if lines[i] then hit[b] = true queue[#queue + 1] = b break end
+			if lines[i] then
+				hit[b] = true
+				queue[#queue + 1] = b
+				if f:match("^Wuber/") then for s in pairs(b.said) do said[s] = said[s] or { level = 4, text = f:match("[^/]+$") .. ": " .. b.name } end end
+				break
+			end
 		end
 	end
 	local at = 1
@@ -194,32 +228,42 @@ for key, f in pairs(newKeys) do
 		for _, t in ipairs(tests) do if t.part:match("^upgrade/") then pick(t, "saved: new saved key " .. key .. " (" .. f:match("[^/]+$") .. ")") end end
 	end
 end
--- calls: the rarest names first
-local cand = {}
+-- words, then calls: the rarest first, each rule with the whole budget
 for _, t in ipairs(tests) do
-	if not picked[t] then
-		local best, why
-		for w in pairs(t.names) do
-			local score = use[w] * reason[w].level
-			if use[w] <= WIDE and (not best or score < best or (score == best and w < why)) then best, why = score, w end
-		end
-		if best then
-			local s = cost(t)
-			cand[#cand + 1] = { t = t, s = s, score = best * math.max(s, 1), why = why } -- (what it says about the change, per second)
-		end
-	end
+	t.said = {}
+	for s in pairs(said) do if t.text:find(s, 1, true) then t.said[s] = true use[s] = (use[s] or 0) + 1 end end
 end
-table.sort(cand, function(a, b) if a.score ~= b.score then return a.score < b.score end return a.t.part < b.t.part end)
 local spent, left = 0, 0
-for _, c in ipairs(cand) do
-	local s = c.s
-	if spent + s <= BUDGET then
-		spent = spent + s
-		pick(c.t, ("calls: %s (%s; %d test files use it, %.1f s)"):format(c.why, reason[c.why].text, use[c.why], s))
-	else
-		left = left + 1
-		if opt.why then print("left out: " .. c.t.part .. "\t" .. c.why .. " score " .. c.score .. (" %.1f s"):format(s)) end
+for _, rule in ipairs({ { "words", "said", said }, { "calls", "names", reason } }) do
+	local cand, used = {}, 0
+	for _, t in ipairs(tests) do
+		if not picked[t] then
+			local best, why
+			local much = 0 -- (words: a file that has several of them says more than one that has the rarest alone)
+			for w in pairs(t[rule[2]]) do
+				local score = use[w] * rule[3][w].level
+				if use[w] <= WIDE then much = much + 1 / score end
+				if use[w] <= WIDE and (not best or score < best or (score == best and w < why)) then best, why = score, w end
+			end
+			if best and rule[1] == "words" then best = 1 / much end
+			if best then
+				local s = cost(t)
+				cand[#cand + 1] = { t = t, s = s, score = best * math.max(s, 1), why = why } -- (what it says about the change, per second)
+			end
+		end
 	end
+	table.sort(cand, function(a, b) if a.score ~= b.score then return a.score < b.score end return a.t.part < b.t.part end)
+	for _, c in ipairs(cand) do
+		local s = c.s
+		if used + s <= BUDGET then
+			used = used + s
+			pick(c.t, ("%s: %s (%s; %d test files use it, %.1f s)"):format(rule[1], c.why, rule[3][c.why].text, use[c.why], s))
+		elseif rule[1] == "calls" or not next(c.t.names) then
+			left = left + 1
+			if opt.why then print("left out: " .. c.t.part .. "\t" .. c.why .. " score " .. c.score .. (" %.1f s"):format(s)) end
+		end
+	end
+	spent = spent + used
 end
 for _, l in ipairs(out) do print("reach: " .. l) end
-print(("reached: %d test files (about %d s of recorded test time for the calls rule), %d left out by the budget of %d s"):format(#out, math.ceil(spent), left, BUDGET))
+print(("reached: %d test files (about %d s of recorded test time for the words and calls rules), %d left out by the budget of %d s each"):format(#out, math.ceil(spent), left, BUDGET))

@@ -27,6 +27,9 @@
 #      tools/pr-checks.sh . --wide (16 shards, holding the suite lock; never --shards 4), and the script waits for both.
 #      Hosted checks that have not started 15 minutes after the push (RELEASE_START_WAIT seconds) stop the script (with --local-wide
 #      after the local gate ends, with its result: the CI-outage rule of docs/RELEASING.md then decides).
+#      The second push of a release that changed only test files and texts since the first runs no layout job again: it leans on those of the
+#      earlier push (tools/ci-reuse.py says when). The script asks that tool itself, for the exact commit, and stops when neither this
+#      commit's own run nor such an earlier one proves the layout; the answer names the run and its commit (TESTED.txt, layout=...).
 #   5. green: the pull request text gets "release-gate: PASS on <commit>" (with --local-wide also "pr-checks: PASS (full gate)"), then LAST, from that exact
 #      commit: the zip (tools/make_release_zip.py --version <x.y.z> --smoke <commit>), its sha256, the release notes and the CurseForge
 #      texts (git show <commit>:<file>), the GitHub release body github-release-<x.y.z>.md (tools/release-body.py: only the part of
@@ -35,7 +38,8 @@
 #   It never pushes a second commit after the checks start, and never merges, tags, uploads or releases.
 #
 # SHIP (--ship), run only after the maintainer's yes:
-#   1. TESTED.txt from prepare; the pull request is open, its head is still the tested commit and every check on it is green;
+#   1. TESTED.txt from prepare; the pull request is open, its head is still the tested commit and every check on it is green, the layout
+#      proven for that commit (asked again);
 #      main has not moved past the tested commit (else: merge main, run prepare again); no tag v<x.y.z> yet.
 #   2. merges the release pull request into main with a merge commit (gh pr merge --merge --match-head-commit <commit>; never --admin,
 #      never a bypass).
@@ -50,7 +54,8 @@
 # --plan prints the steps with the names filled in and runs nothing. --private FILE: the private scrub list for the gate and the text
 # check (default WUBER_PRIVATE_PATTERNS). The suite lock: WUBER_SUITE_LOCK, else a shared folder in the system temp folder.
 # For tests: RELEASE_GH (the gh command), RELEASE_PIONEERS (a command run instead of python tools/pioneer-list.py), RELEASE_GATE (a shell command run instead of the --local-wide gate), RELEASE_ZIP (a command run instead
-# of python tools/make_release_zip.py, same arguments), RELEASE_POLL (seconds between looks, default 15), RELEASE_START_WAIT (900).
+# of python tools/make_release_zip.py, same arguments), RELEASE_LAYOUT_PROOF (a command run
+# instead of python tools/ci-reuse.py, same arguments), RELEASE_POLL (seconds between looks, default 15), RELEASE_START_WAIT (900).
 # Exit 0: done (prepare: READY line; ship: SHIPPED line). Exit 1: stopped (the STOP line says why). Exit 2: bad usage.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 ver=""; ship=0; plan=0; localwide=0; remote=origin; out=""; private="${WUBER_PRIVATE_PATTERNS:-}"
@@ -110,6 +115,19 @@ fi
 sha256() { "$PY" -c 'import hashlib,sys,os; p=sys.argv[1]; print(hashlib.sha256(open(p,"rb").read()).hexdigest() + "  " + os.path.basename(p))' "$1"; }
 build_zip() { # <ref> <zip path>
   if [ -n "$RELEASE_ZIP" ]; then bash -c "$RELEASE_ZIP"' "$@"' release-zip --version "$ver" --smoke "$1" "$2"; else "$PY" tools/make_release_zip.py --version "$ver" --smoke "$1" "$2"; fi
+}
+# the layout jobs of <commit>: done by its own hosted run, or by the run of an earlier push that stands for it. Main's copy of the tool judges.
+layout_proof() { # <commit> -> one line; exit 1: not proven (the line says why)
+  local tool="$out/ci-reuse.py" i line code=1
+  [ -n "$RELEASE_LAYOUT_PROOF" ] || git show "$remote/main:tools/ci-reuse.py" > "$tool" 2>/dev/null || cp tools/ci-reuse.py "$tool" || return 1
+  for i in 1 2 3 4; do # (a run says "success" a moment after its last check does)
+    if [ -n "$RELEASE_LAYOUT_PROOF" ]; then line=$(bash -c "$RELEASE_LAYOUT_PROOF"' "$@"' layout-proof prove --branch "$branch" --commit "$1" 2>"$out/layout-proof.txt"); code=$?
+    else line=$(REUSE_REMOTE="$remote" RELEASE_GH="$GH" "$PY" "$tool" prove --branch "$branch" --commit "$1" 2>"$out/layout-proof.txt"); code=$?; fi
+    [ "$code" = 0 ] && break
+    [ "$i" = 4 ] || sleep "$POLL"
+  done
+  printf '%s\n' "$line" | tr -d '\r' | tail -n 1
+  return "$code"
 }
 pr_number() { "$GH" pr list --head "$branch" --base main --state open --json number -q '.[0].number' 2>/dev/null | tr -d '\r' | head -n 1; }
 pr_head() { "$GH" pr view "$1" --json headRefOid -q .headRefOid 2>/dev/null | tr -d '\r'; }
@@ -260,6 +278,8 @@ if [ "$ship" = 0 ]; then
   wait 2>/dev/null
   [ "$(git rev-parse HEAD)" = "$sha" ] && [ -z "$(git status --porcelain --untracked-files=no)" ] || die "the checkout changed while the checks ran: it is no longer $sha"
   [ "$(pr_head "$n")" = "$sha" ] || die "pull request #$n moved off $sha while the checks ran: run this again"
+  layout=$(layout_proof "$sha") || die "the hosted checks of $sha are green, but its layout is not proven: ${layout:-no answer} (log: $out/layout-proof.txt)"
+  say "layout: $layout"
   # 5. last: the texts and the zip, from that exact commit
   {
     sed '/^release-gate: running on /d' "$bodyf"
@@ -270,6 +290,7 @@ if [ "$ship" = 0 ]; then
     else
       echo "release-gate: PASS on $sha (the hosted checks)"
     fi
+    case "$layout" in leans*) echo "layout checks: $layout" ;; esac
   } > "$bodyf.done"
   "$GH" pr edit "$n" --body-file "$bodyf.done" >/dev/null || say "note: could not update the text of #$n (the checks passed anyway)"
   zip="$out/Wuber-$ver.zip"
@@ -289,7 +310,7 @@ if [ "$ship" = 0 ]; then
   [ "$localwide" = 1 ] || gsum="hosted checks only (no local suite)"
   {
     echo "version=$ver"; echo "commit=$sha"; echo "tree=$tree"; echo "pr=$n"; echo "gate=$gsum"
-    echo "hosted=pass"; echo "zip=$(cut -d' ' -f1 "$zip.sha256")"; echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
+    echo "hosted=pass"; echo "layout=$layout"; echo "zip=$(cut -d' ' -f1 "$zip.sha256")"; echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
   } > "$out/TESTED.txt"
   say "READY $ver: $sha passed $proof; zip, sha256 and texts in $out. Nothing is merged, tagged or released: after the maintainer's yes run bash tools/release.sh $ver --ship"
   exit 0
@@ -305,6 +326,8 @@ state=$("$GH" pr view "$n" --json state -q .state 2>/dev/null | tr -d '\r')
 [ "$state" = OPEN ] || die "pull request #$n is '$state', not open"
 [ "$(pr_head "$n")" = "$sha" ] || die "pull request #$n's head is no longer the tested commit $sha: run bash tools/release.sh $ver again"
 "$GH" pr checks "$n" > "$out/ship-checks.txt" 2>&1 || die "not every check on #$n is green (see gh pr checks $n)"
+layout=$(layout_proof "$sha") || die "the layout of the tested commit $sha is not proven (any more): ${layout:-no answer}; run bash tools/release.sh $ver again"
+say "layout: $layout"
 no_holds
 git merge-base --is-ancestor "$remote/main" "$sha" || die "main moved after $sha was tested: merge main into $branch and run bash tools/release.sh $ver again"
 "$GH" pr merge "$n" --merge --match-head-commit "$sha" > "$out/merge.txt" 2>&1 || die "gh pr merge #$n refused: $(tail -n 1 "$out/merge.txt" | tr -d '\r')"

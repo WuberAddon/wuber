@@ -2,6 +2,7 @@
 # One shard of the suite for CI (.github/workflows/ci.yml): runs tests/run.lua --shard K/N (the same split as
 # tools/suite-par.sh, balanced by tests/fixtures/test-times.txt), keeps its log and writes the names of its
 # failing tests, one per line, to tests/out/failed-K-of-N.txt (empty file = none failed).
+# And tests/out/times-K-of-N.txt: the seconds each of its tests took.
 # Usage: tools/ci-shard.sh K N        Lua is $WUBER_LUA, else lua5.1.   A filter may follow: tools/ci-shard.sh K N "text"
 # A pull request into a long branch (tools/long-branches.txt) runs only the test files its change can touch, split over the same N
 # shards (tools/affected/pick.sh, tools/affected/README.md); main, forks, release branches, pushes, nightly runs and runs by hand
@@ -39,6 +40,8 @@ esac
 "$LUA" tests/run.lua "$@" "${only[@]}" --shard "$k/$n" 2>&1 | tee "$log"
 code=${PIPESTATUS[0]}
 grep -E '^FAIL  ' "$log" | sed 's/^FAIL  //' > "$list"
+# what each test took here, "number<tab>seconds<tab>name": tools/hosted-times.py joins them (and sees that every test ran in one shard)
+awk -F'\t' '$1 == "T" { print $2 "\t" $5 "\t" $6 } $1 == "E" { print "of\t" $2 }' "tests/out/results.$k-of-$n.txt" > "tests/out/times-$k-of-$n.txt" 2>/dev/null
 if ! grep -qE "^shard $k/$n: [0-9]+ passed, [0-9]+ failed" "$log"; then
   echo "ci-shard: shard $k/$n did not finish (no summary line, exit $code)"
   echo "SHARD $k/$n DID NOT FINISH (exit $code)" >> "$list"

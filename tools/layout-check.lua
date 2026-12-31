@@ -45,7 +45,8 @@
 --   lua tools/layout-check.lua --sizes            (2.9.0, any size) the size sweep: every size a player can pick. Every shot at the seven window sizes
 --                                                 0.6 0.75 0.85 1 1.15 1.3 1.6 on 1920x1080 at the game's UI scale 0.71 (1082 units high: every size fits
 --                                                 there, and a screen pixel is a unit, so the smallest sizes draw the smallest letters), "named": the size
---                                                 card's Small (0.8) on 1366x768 and Large (1.25) on 2560x1440 at UI scale 0.53, and "drive": the driving
+--                                                 card's Small (0.8) on 1366x768 and Large (1.25) on 2560x1440 at UI scale 0.53 (or one of them:
+--                                                 "named-small", "named-large"), and "drive": the driving
 --                                                 window's Small (0.8) and Large (1.25) on the shots that show it (11 runs; no Daylight, routes or languages)
 --   lua tools/layout-check.lua --sizes 0.6,named,drive   only those parts of it (the hosted checks split it across their layout jobs)
 --   lua tools/layout-check.lua --config 1920x1080@1.5 --sizes 0.85   that part next to the runs named with --config (one hosted job runs both at once)
@@ -91,6 +92,14 @@
 -- --words prints a line for EVERY shot, over or not: "WORDS shot N budget M kind" (N = the most words at any size)
 -- --routes-only / --no-routes: only the route walks (tests/layout/routes.lua: real moves between pages, one page shown, head visible,
 -- back chevron uncovered, the normal kinds after every step; problems "route |"), or none; on in a full run (not with --screen/--files)
+-- --deal N: each run is cut into N shares that run side by side as processes of their own (--jobs of them at once), so that one run uses
+-- more than one core: the Lab's tour is never cut (share 1 has all of it), the declared screens are dealt (tests/layout/run.lua Run.deal).
+-- The answers are joined before anything is judged, and the run is only "could not run" unless every share came back, all dealt the same
+-- list, and together they took every declared shot once ("layout-check: dealt: ..." says how many). Not with --themes.
+-- --shares A-B (with --deal N): only those shares, the rest is another runner's; --deal-record <file> writes what they took, and
+-- tools/ci-layout-join.py proves that the runners together had the whole walk. For English walks only: the known lines of a language are
+-- judged over a whole walk.
+-- --shots <file>: also write every shot that was judged there, one a line ("<run> <shot>", sorted): two ways to run it can be compared.
 -- More: --config 1920x1080@1.5 (one run, repeatable; 1920x1080@1.15,ui0.71 = Wuber size 1.15 at the game's UI scale 0.71), --jobs N (default 4 at once), --wuber <dir> (another copy of the addon),
 -- --lab <dir>, --list (the shot ids), --known (also print the known problems), --all (also the allowed ones), --verbose.
 -- Known problems (tests/layout/allow.lua, known = ...) are real but reported and not fixed yet: they never fail.
@@ -243,22 +252,24 @@ do
 				for _, sc in ipairs({ "0.65", "0.8", "1.15" }) do opt.configs[#opt.configs + 1] = win .. "@" .. sc end
 			end
 		elseif a == "--sizes" then -- (2.9.0, any size) the size sweep, or the parts of it named (0.6,1.3,named,drive)
-			opt.sizes = { steps = {}, named = false, drive = false }
+			opt.sizes = { steps = {}, named = {}, drive = false }
 			local v = args[i + 1]
 			if v and not v:match("^%-%-") then
 				i = i + 1
 				for part in v:gmatch("[^,%s]+") do
-					if part == "named" then opt.sizes.named = true
+					if part == "named" then opt.sizes.named = { true, true }
+					elseif part == "named-small" then opt.sizes.named[1] = true
+					elseif part == "named-large" then opt.sizes.named[2] = true
 					elseif part == "drive" then opt.sizes.drive = true
 					else
 						local known = false
 						for _, s in ipairs(SIZE_STEPS) do if tonumber(s) == tonumber(part) then opt.sizes.steps[#opt.sizes.steps + 1] = s known = true end end
-						if not known then die("--sizes [" .. table.concat(SIZE_STEPS, ",") .. ",named,drive] (" .. part .. ")") end
+						if not known then die("--sizes [" .. table.concat(SIZE_STEPS, ",") .. ",named,named-small,named-large,drive] (" .. part .. ")") end
 					end
 				end
 			else
 				for _, s in ipairs(SIZE_STEPS) do opt.sizes.steps[#opt.sizes.steps + 1] = s end
-				opt.sizes.named, opt.sizes.drive = true, true
+				opt.sizes.named, opt.sizes.drive = { true, true }, true
 			end
 		elseif a == "--few-screens" then opt.fewScreens = true -- (2.9.0, any size) the languages pass: the usual screens for every language
 		elseif a == "--size-lang" then opt.sizeLangChild = true -- (a child of --sizes --languages-only: tests/layout/run.lua Run.sizeLang)
@@ -302,6 +313,22 @@ do
 			if not opt.winH or opt.winH < 600 then die("--win-h <N> (>= 600)") end
 		elseif a == "--child" then opt.child = args[i + 1] i = i + 1
 		elseif a == "--jobs" then opt.jobs = tonumber(args[i + 1]) i = i + 1
+		elseif a == "--deal" then opt.deal = tonumber(args[i + 1]) i = i + 1
+			if not opt.deal or opt.deal < 1 or opt.deal % 1 ~= 0 then die("--deal N (1 or more shares)") end
+		elseif a == "--shares" then
+			local from, to = tostring(args[i + 1]):match("^(%d+)%-(%d+)$")
+			if not from then die("--shares A-B (with --deal N)") end
+			opt.shares = { tonumber(from), tonumber(to) }
+			i = i + 1
+		elseif a == "--deal-record" then opt.dealRecord = args[i + 1] i = i + 1
+		elseif a == "--share" then -- (a child's: its share of the run)
+			local k, n = tostring(args[i + 1]):match("^(%d+)/(%d+)$")
+			k, n = tonumber(k), tonumber(n)
+			if not k or k < 1 or k > n then die("--share K/N, K from 1 to N") end
+			opt.share = { k = k, n = n }
+			i = i + 1
+		elseif a == "--shots" then opt.shotsOut = args[i + 1] i = i + 1
+			if not opt.shotsOut then die("--shots <file>") end
 		elseif a == "--wuber" then opt.wuber = args[i + 1] i = i + 1
 		elseif a == "--lab" then opt.lab = args[i + 1] i = i + 1
 		elseif a == "--regress" then opt.regress = true
@@ -332,6 +359,8 @@ do
 end
 opt.lab = (opt.lab or os.getenv("WUBER_LAB_DIR") or (root .. "/lab/WuberLab")):gsub("\\", "/")
 if not io.open(root .. "/tests/harness.lua", "r") then die("can't find the checkout (no " .. root .. "/tests/harness.lua)") end
+-- the hosted checks lean on this check never reading a test file or a text of docs/ (tools/ci-reuse.py)
+dofile(root .. "/tests/layout/closed.lua").lock(root)
 
 local function parseConfig(s)
 	-- (2.9.0, any size) ",driveN" after the rest: the driving window's own size (W.db.miniScale: 0.8 Small, 1.25 Large)
@@ -415,7 +444,7 @@ local function runChild(cfgText)
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
 	if opt.declared then Run.Declared.use(opt.declared) end
 	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild,
-		release = true, themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag,
+		release = true, share = opt.share, themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag,
 		judgeUnused = cfgText == LANG_CFG and not opt.sizeLangChild and not opt.themes and not opt.looks and opt.stretch == FitKnown.STRETCH[opt.locale or ""] })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
@@ -437,6 +466,12 @@ local function emit(res)
 		else return tostring(v) end
 	end
 	for _, row in pairs(res.labels or {}) do out[#out + 1] = "LABEL\t" .. lit(row) end
+	for _, s in ipairs(res.took or {}) do out[#out + 1] = "SHOT\t" .. s end
+	if res.deal then
+		local d = res.deal
+		out[#out + 1] = ("DEAL\t%d\t%d\t%d\t%d\t%s"):format(d.k, d.n, d.all, d.mine, d.tour)
+		for _, s in ipairs(d.tried) do out[#out + 1] = "TRIED\t" .. s end
+	end
 	for _, x in ipairs(res.words or {}) do out[#out + 1] = table.concat({ "WORDS", x.shot, x.n, x.budget, x.kind }, "\t") end
 	for _, e in ipairs(res.errors) do out[#out + 1] = "ERR\t" .. tostring(e):gsub("[\r\n]+", " / ") end
 	for _, b in ipairs(res.broken) do out[#out + 1] = "BROKEN\t" .. tostring(b):gsub("[\r\n]+", " / ") end
@@ -527,7 +562,7 @@ if opt.sizes then
 		if #configs == 0 then die("--sizes with --languages-only needs a window size (" .. table.concat(SIZE_STEPS, ",") .. ")") end
 		sizeLang = configs
 	else
-		if opt.sizes.named then for _, c in ipairs(SIZE_NAMED) do configs[#configs + 1] = c end end
+		for i, c in ipairs(SIZE_NAMED) do if opt.sizes.named[i] then configs[#configs + 1] = c end end
 		if opt.sizes.drive then for _, c in ipairs(SIZE_DRIVE) do configs[#configs + 1] = c end end
 		for i, c in ipairs(opt.configs) do table.insert(configs, i, c) end -- the runs named with --config, first
 		opt.noDaylight, opt.noRoutes, opt.noLanguages = true, true, true
@@ -582,12 +617,16 @@ local function childCmd(cfg)
 	-- "<run>|themes=a,b": this child's share of the themes
 	local themes = cfg:match("|themes=(.*)$")
 	cfg = cfg:gsub("|themes=.*$", "")
+	-- "<run>|share=k/n": one share of the run (--deal)
+	local share = cfg:match("|share=(.*)$")
+	cfg = cfg:gsub("|share=.*$", "")
 	local isDay = cfg:sub(1, 9) == "daylight:"
 	if isDay then cfg = cfg:sub(10) end
 	local langLoc = cfg:match("^lang:(%a%a%u%u):")
 	if langLoc then cfg = cfg:gsub("^lang:%a%a%u%u:", "") end
 	local parts = { q(LUA), q(SCRIPT), "--child", cfg }
 	if isDay then parts[#parts + 1] = "--daylight-child" end
+	if share then parts[#parts + 1] = "--share" parts[#parts + 1] = share end
 	if opt.screens then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(table.concat(opt.screens, ","))
 	elseif langLoc and not langFull and (opt.fewScreens or not FULL_LOCALES[langLoc]) then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(LANG_SCREENS)
 	elseif cfg:find(",drive", 1, true) then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(DRIVE_SCREENS) end -- (2.9.0) the shots that show the driving window
@@ -656,6 +695,25 @@ if opt.themes then
 	end
 	pending = all
 end
+-- --deal: every run that walks all its screens is cut into shares; one that takes a few screens only (the usual screens of a language, the
+-- driving window's) is short and stays whole
+if (opt.shares or opt.dealRecord) and (opt.deal or 1) < 2 then die("--shares and --deal-record go with --deal N") end
+if (opt.deal or 1) > 1 then
+	if opt.themes then die("--deal is not for --themes: many themes are shared out already") end
+	local from, to = 1, opt.deal
+	if opt.shares then
+		from, to = opt.shares[1], opt.shares[2]
+		if from < 1 or to < from or to > opt.deal then die("--shares: 1 to " .. opt.deal) end
+		if #langRuns > 0 then die("--shares is for English walks: the known lines of a language are judged over a whole one") end
+	end
+	local all = {}
+	for _, c in ipairs(pending) do
+		local lang = c:match("^lang:(%a%a%u%u):")
+		if c:find("^daylight:") or c:find(",drive", 1, true) or (lang and not langFull and (opt.fewScreens or not FULL_LOCALES[lang])) then all[#all + 1] = c
+		else for k = from, to do all[#all + 1] = ("%s|share=%d/%d"):format(c, k, opt.deal) end end
+	end
+	pending = all
+end
 local langRunCount = #langRuns * #(sizeLang or { LANG_CFG })
 local jobs = opt.jobs or math.min(#pending, 4)
 local running = {}
@@ -667,7 +725,7 @@ local function startNext()
 	if package.config:sub(1, 1) == "\\" and cmd:find('"', 1, true) then cmd = '"' .. cmd .. '"' end
 	local p = io.popen(cmd, "r")
 	if not p then die("could not start a run for " .. c) end
-	running[#running + 1] = { cfg = c:gsub("|themes=.*$", ""), p = p }
+	running[#running + 1] = { cfg = (c:gsub("|themes=.*$", ""):gsub("|share=.*$", "")), share = c:match("|share=(.*)$"), p = p }
 	return true
 end
 for _ = 1, jobs do if not startNext() then break end end
@@ -675,7 +733,7 @@ while #running > 0 do
 	local r = table.remove(running, 1)
 	local text = r.p:read("*a") or ""
 	r.p:close()
-	results[#results + 1] = { cfg = r.cfg, text = text }
+	results[#results + 1] = { cfg = r.cfg, share = r.share, text = text }
 	startNext()
 end
 
@@ -687,6 +745,8 @@ local unused = {} -- (the gallery) exceptions of declared screens that match not
 local allowedN, knownN, knownSeen = 0, 0, {}
 local wordsOf, wordsOrder = {}, {}
 local pictureRows = {} -- (--pictures) pictures.tsv: a line per picture and per problem
+local shotLines, dealt = {}, dofile(root .. "/tests/layout/deal.lua")(opt.deal or 1, unpack(opt.shares or {})) -- (--shots) every shot judged; (--deal) what the shares said
+local shareSecs = {} -- (--deal) what each share took
 local ranLoc, fitMoved = {}, {} -- (text fit gate) the languages whose run finished; known lines whose source line number moved
 for _, r in ipairs(results) do
 	local langOf = r.cfg:match("^lang:(%a%a%u%u):")
@@ -738,16 +798,44 @@ for _, r in ipairs(results) do
 			local chunk = (loadstring or load)("return " .. tostring(f[2]))
 			local row = chunk and chunk()
 			if type(row) == "table" then labelRows[#labelRows + 1] = row end
+		elseif f[1] == "SHOT" then shotLines[#shotLines + 1] = r.cfg .. " " .. f[2]
+		elseif f[1] == "DEAL" then
+			dealt.says(r.cfg, r.share, tonumber(f[2]), tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), f[6])
+		elseif f[1] == "TRIED" then dealt.took(r.cfg, f[2])
 		elseif f[1] == "ERR" then errors[#errors + 1] = r.cfg .. ": " .. tostring(f[2])
 		elseif f[1] == "BROKEN" then broken[#broken + 1] = r.cfg .. ": " .. tostring(f[2])
 		elseif f[1] == "NOTE" then notes[f[2]] = true
 		elseif f[1] == "UNUSED" then unused[#unused + 1] = f[2]
-		elseif f[1] == "DONE" then done = true shots = shots + (tonumber(f[2]) or 0)
+		elseif f[1] == "DONE" then done = true shots = shots + (tonumber(f[2]) or 0) if r.share then shareSecs[#shareSecs + 1] = tonumber(f[3]) or 0 end
 		elseif f[1] == "FAIL" then failed[#failed + 1] = r.cfg .. ": " .. tostring(f[2]) gone = true
 		end
 	end
 	if not done and not gone then failed[#failed + 1] = r.cfg .. ": the run ended early: " .. r.text:sub(-600) end
 	if langOf and done then ranLoc[langOf] = true end
+end
+-- (--deal) all the shares of every run that was cut are here, and together they are the whole run: else it is no answer at all
+do
+	for _, r in ipairs(results) do if r.share then dealt.expect(r.cfg) end end
+	local bads, runsN, sharesN, tookN = dealt.problems()
+	for _, why in ipairs(bads) do failed[#failed + 1] = "--deal " .. opt.deal .. ": " .. why end
+	if runsN > 0 then
+		io.stderr:write(("layout-check: dealt: %d runs onto %d shares, %d declared shots taken, each once (a share took %d to %d s)%s\n"):format(runsN, sharesN, tookN,
+			math.min(9e9, unpack(shareSecs)), math.max(0, unpack(shareSecs)),
+			#bads > 0 and " EXCEPT: " .. table.concat(bads, "; ") or ""))
+	end
+end
+if opt.dealRecord then
+	local fh = io.open(opt.dealRecord, "wb")
+	if not fh then die("can't write " .. opt.dealRecord) end
+	fh:write(table.concat(dealt.record(), "\n"), "\n")
+	fh:close()
+end
+if opt.shotsOut then
+	table.sort(shotLines)
+	local fh = io.open(opt.shotsOut, "wb")
+	if not fh then die("can't write " .. opt.shotsOut) end
+	fh:write(table.concat(shotLines, "\n"), "\n")
+	fh:close()
 end
 -- (text fit gate) the known lines of a language that ran and were not seen: they pass now, and fail the run until taken off the list
 -- (only on an unfiltered pass: a --screen or --files tour starts at another screen and can reach other states, so a line not seen there

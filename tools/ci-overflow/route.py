@@ -3,7 +3,7 @@
 
 Repository variable CI_OVERFLOW (the one switch):
   off or unset   always home: everything runs on WuberAddon/wuber's own runners
-  on or always   split whenever the overflow can take it: 13 jobs here and 20 there at the same time, however busy or
+  on or always   split whenever the overflow can take it: 14 jobs here and 22 there at the same time, however busy or
                  idle our own runners are, so both pools fill together
 Always home, whatever the switch says: forks, release pull requests, pull requests into a branch that is neither main nor
 a long branch (tools/long-branches.txt), runs other than pull_request or push to main, a dispatcher whose heartbeat (variable CI_OVERFLOW_HEARTBEAT, seconds since 1970) was

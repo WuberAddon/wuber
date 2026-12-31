@@ -5,7 +5,9 @@ Env: EVENT, HEAD_REF, QUICK, QUICK_CHANGED, HEAVY, FALLBACK (needs.<job>.result)
 "no" for a docs-only pull request, whose heavy jobs are skipped), WHERE (route's output), WAIT (overflow-wait's result),
 REMOTE (overflow-wait's output result), REMOTE_URL. "heavy" (all the jobs, or the home share of a split run) must always
 be "success" otherwise. A split run (WHERE garage) also needs the overflow's share: proven and passed there, or passed
-in "fallback" here. A release run is never split and never skipped. Anything else fails.
+in "fallback" here. A release run is never split and never skipped. LAYOUT (the output of "reuse"): "leaned" = the layout jobs of an earlier
+push stand for this one, only ever in a release run; the next step of all-checks looks at that run again (tools/ci-reuse.py).
+Anything else fails.
 """
 import os
 import sys
@@ -24,6 +26,8 @@ def problems(env):
         out.append("quick-changed: %s" % qc)
     heavy = env.get("HEAVY")
     release = (env.get("HEAD_REF") or "").startswith("release/")
+    if env.get("LAYOUT") == "leaned" and not (event == "pull_request" and release):
+        out.append("the layout jobs were left out, and this is no release pull request")
     if event == "pull_request" and env.get("HEAVY_NEEDED") == "no" and heavy == "skipped" and not release:
         pass  # a docs-only pull request: quick's tools/ci-scope.py said no heavy checks
     else:
