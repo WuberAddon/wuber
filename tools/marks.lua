@@ -19,7 +19,8 @@ M.DRAW = set("InCombat GamepadUI")
 M.HANDLES = { Theme = "theme", FX = "theme", UI = "ui", Driver = "console" }
 -- reads that tidy up out-of-date entries by themselves, or whose name only sounds like a change
 M.READS = set("OrderPrice Drive.BlockEntry Bounty.Demand BusyZones.Summary DriverList.PlaceSummary Drive.ServeHold Drive.OwesFare "
-	.. "Drive.BookShareOn Drive.BookOwn Drive.MailNote Drive.Customers Drive.CustomerFacts Drive.GetAppState Drive.Cut PayOnItsWay")
+	.. "Drive.BookShareOn Drive.BookOwn Drive.MailNote Drive.Customers Drive.CustomerFacts Drive.GetAppState Drive.Cut PayOnItsWay "
+	.. "DriverList.OpenNow") -- (4.2.1: "open" says what the drivers are: it returns a new list of them and changes nothing in the one it got)
 -- the first word of an engine call that changes, sends or opens something
 M.VERBS = set("Set Toggle Send Save Post Ask Request Cancel Accept Decline Open Close Start Stop Clear Reset Add Remove Delete Fire Toast "
 	.. "Show Hide Pin Unpin Block Unblock Rate Pay Invite Uninvite Whisper Reply Announce Advertise Book Take Refresh Act Select Mark Note "

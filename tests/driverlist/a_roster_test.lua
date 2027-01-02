@@ -57,7 +57,13 @@ test("driver list A: Sorted(ready): open first, then busy by queue, then paused;
 	beacon(w, "Open Cheap", { price = 5000 })
 	beacon(w, "Pau Dear", { price = 8000, state = "paused" })
 	eq(names(r.W.DriverList.Sorted("ready")), "Open Cheap,Open Dear,Busy Short,Busy Long,Pau Cheap,Pau Dear", "ready order")
-	eq(names(r.W.DriverList.Sorted("price")), "Busy Long,Open Cheap,Pau Cheap,Pau Dear,Busy Short,Open Dear", "price order is untouched")
+	-- (4.2.1: among equal fares each rider has an order of their own, W.TieRank)
+	local function turns(...)
+		local l = { ... }
+		table.sort(l, function(a, b) return r.W.TieRank(r.W.Key(a)) < r.W.TieRank(r.W.Key(b)) end)
+		return table.concat(l, ",")
+	end
+	eq(names(r.W.DriverList.Sorted("price")), turns("Busy Long", "Open Cheap", "Pau Cheap") .. ",Pau Dear," .. turns("Busy Short", "Open Dear"), "price order is untouched")
 	T.clean(w)
 end)
 

@@ -127,10 +127,13 @@ test("2911 waiting: a row says nobody waits while the rider waits in the driver'
 	local d = heard(s)
 	say("row", d.state, d.queue, d.ahead)
 	eq(r.W.DriverList.FreeOnly(d), false, "not one of the free drivers")
-	eq(order(r, "best"), DEE .. "," .. ANA, "a free driver who asks a little more is before them")
-	eq(order(r, "ready"), DEE .. "," .. ANA, "also among those ready now")
+	eq(order(r, "ready"), DEE .. "," .. ANA, "among those ready now a free driver who asks a little more is before them")
 	eq(r.W.UI.Drivers(nil, "price")[1].name, ANA, "the list by price stays cheapest first")
-	eq(r.W.UI.Drivers()[1].name, DEE, "the list by who can summon now has the free one first (3.0.0)")
+	-- (4.2.1) With the one rider seen waiting they stand where a driver stands who says "1 ahead": by the fare. Three seen waiting count, below.
+	eq(order(r, "best"), ANA .. "," .. DEE, "best: the cheaper one first")
+	eq(r.W.UI.Drivers()[1].name, ANA, "and in the list on the screen")
+	local open = r.W.DriverList.Sorted("list", { free = true })
+	eq(#open .. " " .. open[1].name, "1 " .. DEE, "open now: only the free one")
 	eq(#r.W.UI.Drivers(), 2, "and nobody is gone from it")
 	T.clean(s.w)
 end)
@@ -147,6 +150,7 @@ test("2911 waiting: in line the driver told the rider their place, and the row s
 		for _ = 1, 210 do s.w:advance(1) end
 		eq(heard(s, 3).queue, c[1], "setup: the row")
 		eq(seen(s.r[3]), c[2], "seen by the third, with a row that says " .. c[1])
+		if c[2] == 3 then eq(order(s.r[3], "best"), DEE .. "," .. ANA, "three seen waiting: a free driver who asks a little more is before them") end
 		eq(seen(s.r[1]), c[1] == 0 and 1 or 0, "seen by the first: only themselves")
 		local W = s.r[3].W
 		if c[2] > 0 then

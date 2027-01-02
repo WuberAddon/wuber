@@ -3,8 +3,7 @@
 --   favourite and its heart, the right-click menu, the danger words, the search and its box, "For you".
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine, Mod.RowInto, Mod.Acts, Mod.BuildRow,
 --   Mod.PaintRow, Mod.ROW_FIELDS, Mod.ForYou (its data), Mod.buildForYou, Mod.buildSearch, Mod.applySearch, Mod.matches, Mod.chipFor,
---   Mod.updatedText, Mod.heardText, Mod.heartButton, Mod.isFav, Mod.ToBlock, Mod.forYouVisible, Mod.forYouTileTitle, Mod.Shown, Mod.StillShown, Mod.OpenPlace,
---   Mod.paintVigSurface (UI.Rider.Confirm and UI.Rider.Ride, until they draw their cards by kind)
+--   Mod.updatedText, Mod.heardText, Mod.heartButton, Mod.isFav, Mod.ToBlock, Mod.forYouVisible, Mod.forYouTileTitle, Mod.Shown, Mod.StillShown, Mod.OpenPlace
 -- Internals: styleOf, saysInto, tipOf, showMenu, layRow
 -- Uses: UI.Kit
 -- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame), UI.Rider.ListBar (NoteOf; it makes the list of these rows), UI.Secure (UI.Picked, placeMaxCopper): at run time
@@ -125,219 +124,6 @@ local function heartButton(parent, size)
 end
 UI.HeartButton = heartButton
 Mod.heartButton, Mod.isFav = heartButton, isFav
-
--- For the pages that still paint the gold card by hand (UI.Rider.Confirm, UI.Rider.Ride). The rows of the list do not use it.
--- (2.9.1 Part G) VIG gold row/header styling: derived from the active theme's gold family with a WCAG luminance
--- safety floor so every skin (Classic, all 9 living skins with Glass 0/20/40, Daylight Deluxe, Colorblind safe, and
--- static themes) keeps >= 4.5:1 contrast. Fully static (no flashing, no sparkles, still in Reduce motion).
-local function vigIsColorblind()
-	return type(T.Skins) == "table" and type(T.Skins.IsColorblind) == "function" and T.Skins.IsColorblind() == true
-end
-
-local function vigChan(v)
-	if v <= 0.03928 then return v / 12.92 end
-	return ((v + 0.055) / 1.055) ^ 2.4
-end
-local function vigLum(rgb)
-	return 0.2126 * vigChan(rgb[1]) + 0.7152 * vigChan(rgb[2]) + 0.0722 * vigChan(rgb[3])
-end
-local function vigContrast(a, b)
-	local l1, l2 = vigLum(a), vigLum(b)
-	if l1 < l2 then l1, l2 = l2, l1 end
-	return (l1 + 0.05) / (l2 + 0.05)
-end
-local function vigMix(bg, fg, a)
-	return { bg[1] + (fg[1] - bg[1]) * a, bg[2] + (fg[2] - bg[2]) * a, bg[3] + (fg[3] - bg[3]) * a }
-end
-local function vigEnsure(fg, bg, minRatio)
-	if vigContrast(fg, bg) >= minRatio then return fg end
-	local target = vigLum(bg) > 0.5 and { 0, 0, 0 } or { 1, 1, 1 }
-	local lo, hi = 0, 1
-	for _ = 1, 12 do
-		local mid = (lo + hi) * 0.5
-		if vigContrast(vigMix(fg, target, mid), bg) >= minRatio then
-			hi = mid
-		else
-			lo = mid
-		end
-	end
-	local out = vigMix(fg, target, hi)
-	return { out[1], out[2], out[3], fg[4] or 1 }
-end
-
-local function initialToken()
-	return (type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "accent"
-end
-
-local function setVigTextColor(fs, r, g, b, a, fallbackToken)
-	if not fs then return end
-	if fs.wuberVigOrigColor == nil then
-		fs.wuberVigOrigColor = fs.wuberColor or fallbackToken
-	end
-	fs:SetTextColor(r, g, b, a or 1)
-	fs.wuberColor = nil
-end
-
-local function restoreVigTextColor(fs, fallbackToken)
-	if not fs then return end
-	local tok = fs.wuberVigOrigColor or fallbackToken
-	fs.wuberVigOrigColor = nil
-	if tok then
-		fs:SetTextColor(T.RGB(tok))
-		fs.wuberColor = tok
-	end
-end
-
-local function vigPalette(baseTok)
-	local light = type(T.IsLight) == "function" and T.IsLight() == true
-	local gr, gg, gb = T.RGB("gold")
-	local lr, lg, lb = T.RGB("goldLight")
-	if light then
-		-- Light skins (Daylight Deluxe, Daylight, Parchment, Rose): warm sunlit cream-gold paper fill
-		-- (brighter than panel so gold/amber/muted chips and text keep >= 4.5:1 even at Glass 40%).
-		local cr, cg, cb = T.RGB("card")
-		local pr, pg, pb = T.RGB("goldPress")
-		local mr, mg, mb = T.RGB("muted")
-		local fill = { cr + (1.0 - cr) * 0.25, cg + (0.94 - cg) * 0.25, cb + (0.68 - cb) * 0.25, 0.96 }
-		local title = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
-		local sub = vigEnsure({ pr + (mr - pr) * 0.28, pg + (mg - pg) * 0.28, pb + (mb - pb) * 0.28, 1 }, fill, 5.0)
-		local price = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
-		return {
-			light = true,
-			fill = fill,
-			frame = { gr, gg, gb, 0.90 },
-			frameIn = { gr, gg, gb, 0.35 },
-			title = title,
-			sub = sub,
-			price = price,
-			disc = { gr, gg, gb, 0.20 },
-			chipTok = "goldPress",
-			whTok = "goldPress",
-		}
-	end
-	-- Dark skins (Classic, all dark living skins, Colorblind safe, dark static themes):
-	-- Warm dark gold-tinted fill over the dark surface, crisp Wuber gold rounded frame, and gold-on-dark text.
-	local br, bg, bb = T.RGB(baseTok or "panel")
-	local wr, wg, wb = T.RGB("white")
-	local bLum = 0.2126 * br + 0.7152 * bg + 0.0722 * bb
-	local sr, sg, sb = br * 0.55 + bLum * 0.45, bg * 0.55 + bLum * 0.45, bb * 0.55 + bLum * 0.45
-	local k = 0.14
-	local fill = { sr + (gr - sr) * k, sg + (gg - sg) * k, sb + (gb - sb) * k, 0.90 }
-	local title = vigEnsure({ lr, lg, lb, 1 }, fill, 5.0)
-	local sub = vigEnsure({ lr + (wr - lr) * 0.30, lg + (wg - lg) * 0.30, lb + (wb - lb) * 0.30, 1 }, fill, 5.0)
-	local price = vigEnsure({ gr, gg, gb, 1 }, fill, 5.0)
-	return {
-		light = false,
-		fill = fill,
-		frame = { gr, gg, gb, 0.95 },
-		frameIn = { gr, gg, gb, 0.42 },
-		title = title,
-		sub = sub,
-		price = price,
-		disc = { gr, gg, gb, 0.22 },
-		chipTok = "amber",
-		whTok = "gold",
-	}
-end
-
-local function makeRoundedEdge(frame, col, layer, sub, out)
-	local e = T.Rounded(frame, col, T.CORNER.radius, layer, sub, out)
-	for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
-	return e
-end
-
-local function applyVigSurface(frame, on, opts)
-	if not frame then return end
-	on = on and true or false
-	opts = opts or frame.vigOpts or {}
-	frame.vigOpts = opts
-	local theme = T.activeTheme or "classic"
-	local cb = vigIsColorblind()
-	if frame.vigStateOn == on and (not on or (frame.vigTheme == theme and frame.vigCB == cb)) then return end
-	if not on and not frame.vigEverOn then
-		frame.vigStateOn = false
-		return
-	end
-	frame.vigStateOn, frame.vigTheme, frame.vigCB = on, theme, cb
-	frame.vigOn = on
-	if on then
-		frame.vigEverOn = true
-		local pal = vigPalette(opts.base)
-		if not frame.vigFill then
-			frame.vigFill = T.Rounded(frame, pal.fill, T.CORNER.radius, "BACKGROUND", opts.fillSub or 0)
-			if type(T.Glass) == "function" then T.Glass(frame.vigFill) end
-			frame.vigEdgeIn = makeRoundedEdge(frame, pal.frameIn, "ARTWORK", 1, -1)
-			frame.vigEdge = makeRoundedEdge(frame, pal.frame, "ARTWORK", 2, 0)
-			if type(T.OnTheme) == "function" then
-				frame.vigThemeKey = {}
-				T.OnTheme(frame.vigThemeKey, function()
-					if frame.vigOn then
-						frame.vigStateOn = nil
-						applyVigSurface(frame, true, frame.vigOpts)
-					end
-				end)
-			end
-		end
-		frame.vigFill:SetColor(pal.fill, pal.fill[4])
-		frame.vigFill:SetShown(true)
-		frame.vigEdgeIn:SetColor(pal.frameIn, pal.frameIn[4])
-		frame.vigEdgeIn:SetShown(true)
-		frame.vigEdge:SetColor(pal.frame, pal.frame[4])
-		frame.vigEdge:SetShown(true)
-		setVigTextColor(opts.title, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "white")
-		if opts.subs then
-			for i = 1, #opts.subs do
-				setVigTextColor(opts.subs[i], pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted")
-			end
-		end
-		if opts.sub then setVigTextColor(opts.sub, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
-		if opts.note then setVigTextColor(opts.note, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
-		if opts.disc then opts.disc:SetVertexColor(pal.disc[1], pal.disc[2], pal.disc[3], pal.disc[4]) end
-		if opts.avatarInitial then setVigTextColor(opts.avatarInitial, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "accent") end
-		if opts.price then setVigTextColor(opts.price, pal.price[1], pal.price[2], pal.price[3], pal.price[4], "gold") end
-		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= pal.chipTok then
-			frame.vig.chip:SetBadge(W.L["VIG"], pal.chipTok)
-			frame.vig.chipTok = pal.chipTok
-		end
-		if frame.whChip and frame.whChip.cardUp then
-			local whText = W.L["WUBER HOUR"]
-			if frame.whChipTok ~= pal.whTok or frame.whChipText ~= whText then
-				frame.whChip:SetBadge(whText, pal.whTok)
-				frame.whChipTok, frame.whChipText = pal.whTok, whText
-			end
-		end
-	else
-		if frame.vigFill then frame.vigFill:SetShown(false) end
-		if frame.vigEdgeIn then frame.vigEdgeIn:SetShown(false) end
-		if frame.vigEdge then frame.vigEdge:SetShown(false) end
-		restoreVigTextColor(opts.title, "white")
-		if opts.subs then
-			for i = 1, #opts.subs do
-				restoreVigTextColor(opts.subs[i], "muted")
-			end
-		end
-		if opts.sub then restoreVigTextColor(opts.sub, "muted") end
-		if opts.note then restoreVigTextColor(opts.note, "muted") end
-		if opts.disc then opts.disc:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.18) end
-		if opts.avatarInitial then
-			opts.avatarInitial.wuberVigOrigColor = nil
-			local tok = initialToken()
-			opts.avatarInitial.wuberColor = tok
-			opts.avatarInitial:SetTextColor(T.RGB(tok))
-		end
-		if opts.price then restoreVigTextColor(opts.price, "gold") end
-		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= "amber" then
-			frame.vig.chip:SetBadge(W.L["VIG"], "amber")
-			frame.vig.chipTok = "amber"
-		end
-		if frame.whChip and frame.whChip.cardUp and frame.whChipTok ~= "gold" then
-			local whText = W.L["WUBER HOUR"]
-			frame.whChip:SetBadge(whText, "gold")
-			frame.whChipTok, frame.whChipText = "gold", whText
-		end
-	end
-end
-Mod.paintVigSurface = applyVigSurface
 
 -- the suggestions follow what the player is heading for (a waypoint, a quest): asked once, when they are first shown
 local headingHooked = false
@@ -492,12 +278,11 @@ function Mod.found(all, filter)
 end
 
 -- The special rows: kind (the look's card under the row), tag (the word after the name) and its colour, what the tooltip adds, and the
--- picture of a driver who has not picked one. A driver's own style is d.mark (its name here); another one is another line, no more.
+-- picture of a driver who has not picked one.
 local function founder(kind)
 	return { kind = kind, tag = W.L["Founder"], tone = "gold", tip = W.L[" A Wuber founder. Wuber was made by this driver's team."], picture = "crown" }
 end
 local STYLES = W.LWords(function() return {
-	vig = { kind = "vig", tag = W.L["VIG"], tone = "gold", tip = W.L["Very Important Geezer"], picture = "gold" },
 	founder = founder(nil),
 	founderHour = founder("gold"),
 	hour = { kind = "gold" },
@@ -505,8 +290,6 @@ local STYLES = W.LWords(function() return {
 local function styleOf(d, low)
 	if low then return nil end -- (a very cheap driver has a plain row: no card and no word)
 	if d.creator then return d.wuberHour == true and STYLES.founderHour or STYLES.founder end
-	local mark = S(d.mark) or (d.vig and "vig") or nil
-	if mark then return STYLES[mark] or STYLES.vig end
 	return d.wuberHour == true and STYLES.hour or nil
 end
 
@@ -600,7 +383,7 @@ function Mod.RowInto(it, d, place)
 	local style = styleOf(d, it.quiet)
 	it.kind = style and style.kind or nil
 	it.tag, it.tagTone, it.styleTip = style and style.tag or nil, style and style.tone or nil, style and style.tip or nil
-	it.badge, it.goldBadge = d.badge, style ~= nil and style.kind ~= nil and style.tag ~= nil and not d.creator
+	it.badge = d.badge
 	it.picture = not d.badge and style and style.picture or nil
 	it.founder, it.fav = d.creator and true or false, Mod.isFav(d.key)
 	local rank = N(d.rank)
@@ -1266,7 +1049,7 @@ local function fitRow(row, wide)
 end
 
 -- all that a row shows or its click carries (T.Changed)
-Mod.ROW_FIELDS = { "key", "dest", "name", "letter", "badge", "goldBadge", "picture", "dot", "kind", "quiet", "off", "dear", "price", "fare", "house", "top",
+Mod.ROW_FIELDS = { "key", "dest", "name", "letter", "badge", "picture", "dot", "kind", "quiet", "off", "dear", "price", "fare", "house", "top",
 	"rung", "founder", "glow", "level", "tag", "tagTone", "fav", "saysKey", "line" }
 function Mod.BuildRow(host)
 	local row = CreateFrame("Button", nil, host)
@@ -1356,10 +1139,10 @@ end
 -- the driver's picture: their own badge, a crown, or their letter on a disc
 local function paintAvatar(row, it)
 	local av, size = row.avatar, it.quiet and ROW.lowDisc or ROW.disc
-	local want = it.badge and it.badge .. (it.goldBadge and "_gold" or "") or nil
+	local want = it.badge
 	for id, mark in pairs(av.badges) do mark:SetShown(id == want) end
 	if want and not av.badges[want] then
-		local mark = T.DriverBadge(av, it.badge, ROW.disc, true, it.goldBadge)
+		local mark = T.DriverBadge(av, want, ROW.disc, true)
 		mark:SetPoint("CENTER", av, "CENTER")
 		av.badges[want] = mark
 	end
@@ -1370,12 +1153,7 @@ local function paintAvatar(row, it)
 		av.crown:SetPoint("CENTER", av, "CENTER")
 	end
 	if av.crown then av.crown:SetShown(it.picture ~= nil) end
-	if it.picture == "gold" then
-		av.crown:SetTexture(T.MEDIA .. "fx\\crown_gold")
-		av.crown:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
-		av.crown:SetVertexColor(1, 1, 1)
-		av.crown:SetSize(ROW.disc - 6, ROW.disc - 6)
-	elseif it.picture then
+	if it.picture then
 		av.crown:SetTexCoord(0, 1, 0, 1)
 		T.SetIcon(av.crown, "crown")
 		av.crown:SetVertexColor(T.RGB("gold"))
@@ -1400,7 +1178,7 @@ local function paintSigns(row, it)
 	local title = it.rung and FX.TitleForRung(it.rung, it.founder) or nil
 	if title and not row.medal then row.medal = FX.TitleEmblem(face, ROW.sign, ROW.sign) end
 	if row.medal then
-		if title then row.medal:SetTitle(title, it.goldBadge) else row.medal:Hide() end
+		if title then row.medal:SetTitle(title) else row.medal:Hide() end
 	end
 	if it.glow and not row.glow then
 		row.glow = UI.GlowBadgeFrame(face, ROW.glow) -- (its picture is made for 18 and more)
@@ -1464,7 +1242,7 @@ function Mod.PaintRow(row, it)
 	row.key, row.short, row.level, row.dangerSecs = it.key, it.short, it.level, it.dangerSecs
 	row.view, row.tip = it.view, it.tip
 	row.low, row.off, row.disabled, row.house = it.quiet, it.off, it.off, it.house
-	row.kind = it.kind and (T.IsKind(it.kind) and it.kind or "vig") or nil
+	row.kind = it.kind and (T.IsKind(it.kind) and it.kind or "gold") or nil
 	row.titleText, row.priceText = it.name, it.price
 	row.says, row.tones, row.must = row.says or {}, row.tones or {}, it.must
 	row.brief, row.briefAt, row.shieldAt = it.brief, it.briefAt, it.shieldAt

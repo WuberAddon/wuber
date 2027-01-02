@@ -1,14 +1,14 @@
--- 2.9.6: a driver's D carries both the summon count (field 22, Net/Counts.lua) and the VIG mark (fields 25 and 34,
--- Net/Vig.lua). The two are judged on the same message and never through each other. And whole rides between this version,
--- 2.9.5 and 2.8.2, in both directions, with a count and a mark on both sides: the ride's own messages, its queue, its price
--- and its payment are those of 2.9.5.
+-- A driver's D carries the summon count (field 22, Net/Counts.lua), and from releases 2.6.3 to 4.2.0 perhaps the claim of a gold mark (fields
+-- 25 and 34), which nobody reads: the count is judged the same with it and without. And whole rides between this version, 2.9.5 and 2.8.2, in
+-- both directions, with a count, and the mark on the side of a release that has one: the ride's own messages, its queue, its price and its
+-- payment are those of 2.9.5.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "296 one message"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local P = dofile(T.dir .. "/oldnew/lib.lua")(T)
-local GOLD, OTHER = "Vig Lock", "Pop Lock"
+local GOLD = "Gold Lock"
 local DAY = 86400
 
 -- 22 December, on a server whose ruleset is known
@@ -20,15 +20,15 @@ local function world()
 end
 local function now296(c)
 	c.W.VERSION = "2.9.6"
-	V.use(c.W)
+	S.knows(c.W)
 	return c
 end
 
 local function hear(w, r, name, o)
-	V.online(w, name)
+	S.online(w, name)
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
-	f[1], f[2], f[3], f[4], f[5], f[7] = "Ratchet", "1413", "500", "500", tostring(o.price or 5000), "open"
+	f[1], f[2], f[3], f[4], f[5], f[7] = "Ratchet", "1413", "500", "500", tostring(o.price or 15000), "open"
 	f[8], f[9], f[11], f[13], f[14], f[16] = "1", "4", o.ver or "2.9.6", "0", "1", "1"
 	f[22], f[25], f[34] = tostring(o.count or ""), o.mark or "", o.held or ""
 	w:inject(name, "D~1~" .. table.concat(f, "~"), "WHISPER", r)
@@ -36,44 +36,34 @@ local function hear(w, r, name, o)
 	local key = r.W.Key(name)
 	return r.W.drivers[key], r.W.hiddenDrivers[key]
 end
-local function prove(w, r, name, text)
-	local W = r.W
-	w:inject(name, W.Encode("VG", "2", W.Mod("Net.Vig").stamp(text, W.Key(name)), text:sub(1, 60), text:sub(61, 120), text:sub(121)), "WHISPER", r)
+-- (the proof an older release sends along)
+local function prove(w, r, name)
+	w:inject(name, r.W.Encode("VG", "2", "12345", S.PROOF:sub(1, 60), S.PROOF:sub(61, 120), S.PROOF:sub(121)), "WHISPER", r)
 	w:advance(12)
 end
 
-test("296 one message: a real mark with a count that leaps: the gold and the first place stay, only the count waits", function()
-	local w = world()
-	local r = now296(T.rider(w, T.TESTCHAR))
-	T.settle(w)
-	hear(w, r, "Dan Driver", { price = 4000, count = 7 })
-	eq(hear(w, r, GOLD, { count = 240, mark = "1", held = "1" }).rank, 240, "a first count is shown as heard")
-	prove(w, r, GOLD, (V.proof(GOLD)))
-	eq(r.W.IsVig(GOLD), true, "gold")
-	local d = hear(w, r, GOLD, { count = 99999, mark = "1", held = "1" })
-	ok(d and d.rank >= 280 and d.rank < 290, "the count waits: " .. tostring(d and d.rank))
-	eq(r.W.IsVig(GOLD), true, "still gold")
-	eq(r.W.DriversSorted()[1].key, r.W.Key(GOLD), "and first, though dearer")
-	eq(r.W.IsHidden(GOLD), false)
-	T.clean(w)
+test("296 one message: a count that leaps waits and the driver stays listed by the price, with a mark and a proof, with the mark alone and without", function()
+	for _, c in ipairs({ { mark = "1", held = "1", proof = true }, { mark = "1" }, {} }) do
+		local w = world()
+		local r = now296(T.rider(w, T.TESTCHAR))
+		T.settle(w)
+		hear(w, r, "Dan Driver", { price = 14000, count = 7 })
+		eq(hear(w, r, GOLD, { count = 240, mark = c.mark, held = c.held }).rank, 240, "a first count is shown as heard")
+		if c.proof then prove(w, r, GOLD) end
+		w:advance(c.proof and 0 or 12)
+		local d = hear(w, r, GOLD, { count = 99999, mark = c.mark, held = c.held })
+		ok(d and d.rank >= 280 and d.rank < 290, "the count waits: " .. tostring(d and d.rank))
+		eq(r.W.DriversSorted()[1].key, r.W.Key("Dan Driver"), "the cheaper one is first")
+		eq(r.W.DriversSorted()[2].key, r.W.Key(GOLD), "then this one")
+		eq(r.W.IsHidden(GOLD), false)
+		-- the same once the claim is taken back
+		d = hear(w, r, GOLD, { count = 99999 })
+		ok(d and d.rank >= 280 and d.rank < 290, "without the claim: " .. tostring(d and d.rank))
+		T.clean(w)
+	end
 end)
 
-test("296 one message: a false mark with a count that leaps: listed without the gold, with the believed count", function()
-	local w = world()
-	local r = now296(T.rider(w, T.TESTCHAR))
-	T.settle(w)
-	eq(hear(w, r, GOLD, { count = 500, mark = "1", held = "1" }).rank, 500)
-	prove(w, r, GOLD, (V.proof(OTHER)))
-	local shown = hear(w, r, GOLD, { count = 99999, mark = "1", held = "1" })
-	ok(shown and shown.rank >= 540 and shown.rank < 550, "offered with the believed count: " .. tostring(shown and shown.rank))
-	eq(r.W.IsVig(GOLD), false, "no gold")
-	shown = hear(w, r, GOLD, { count = 99999 })
-	ok(shown and shown.rank >= 540 and shown.rank < 550, "the same when the claim is taken back: " .. tostring(shown and shown.rank))
-	eq(r.W.IsVig(GOLD), false)
-	T.clean(w)
-end)
-
-test("296 one message: an older driver's count is judged, the mark gives no gold, and the driver is listed", function()
+test("296 one message: an older driver's count is judged, and the driver is listed", function()
 	local w = world()
 	local r = now296(T.rider(w, T.TESTCHAR))
 	T.settle(w)
@@ -82,12 +72,11 @@ test("296 one message: an older driver's count is judged, the mark gives no gold
 		eq(hear(w, r, name, { ver = ver, count = 300, mark = "1" }).rank, 300, ver)
 		local d = hear(w, r, name, { ver = ver, count = 99999, mark = "1" })
 		ok(d and d.rank >= 340 and d.rank < 350, ver .. ": listed, the count held back: " .. tostring(d and d.rank))
-		eq(r.W.IsVig(name), false, ver)
 	end
 	T.clean(w)
 end)
 
-test("296 one message: a driver whose mark is false is still another Wuber on the channel (Can riders see you?)", function()
+test("296 one message: a driver left out of the lists is still another Wuber on the channel (Can riders see you?)", function()
 	local w = T.newWorld()
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
@@ -104,7 +93,7 @@ test("296 one message: a driver whose mark is false is still another Wuber on th
 	T.clean(w)
 end)
 
--- One Warlock and two riders, all with the mark, the driver with a count: both ask, the second waits in the queue; the first is
+-- One Warlock with a count and two riders, those of a release with its mark: both ask, the second waits in the queue; the first is
 -- summoned, pays and rates, then the second. dDir, rDir: the released folder on that side (nil: this version). Returns what
 -- was whispered about the rides, in order, with the ids left out, and what each side has at the end.
 -- cast: the driver presses the big button and two clickers click the portal. Without it the game's box opens at the rider and the
@@ -116,11 +105,7 @@ local function rides(dDir, rDir, cast)
 		o.addonDirs = dir and { Wuber = dir } or nil
 		o.saved = dir and { Wuber = { vig = true, vigSeen = true } } or nil
 		local c = make(w, name, o)
-		if not dir then
-			now296(c)
-			V.give(c.W)
-			c.W.db.vigSeen = true
-		end
+		if not dir then return now296(c) end
 		eq(c.W.VigFlag(), "1", name .. " has the mark")
 		return c
 	end
@@ -143,8 +128,7 @@ local function rides(dDir, rDir, cast)
 		local row = r.W.drivers[key]
 		ok(row, "listed")
 		eq(row.rank, 2345, "the count arrives")
-		-- (gold: an old rider believes the flag; a new one needs the proof, which a 2.9.5 driver does not have)
-		eq(r.W.IsVig(key), rDir ~= nil or dDir == nil, "gold")
+		if rDir then eq(r.W.IsVig(key), dDir ~= nil, "an old rider sees the gold of an old driver alone") end
 	end
 	ok(r1.W.RequestRide(key), "the first asks")
 	w:advance(1)

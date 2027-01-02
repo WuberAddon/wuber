@@ -77,7 +77,6 @@ return function(Hunt)
 	dial("db", "sound", "Sounds (Settings > Sound)", ONOFF)
 	dial("db", "fx", "Effects level (Settings > Sound and effects)", { { "full", "full" }, { "light", "light" }, { "off", "off" } })
 	-- This window
-	dial("db", "updateNotes", "Tell me about updates (Settings > This window)", ONOFF)
 	dial("db", "advertOnline", "Post an advert when I go online (Settings > Driving)", ONOFF)
 
 	-- Driving options (WuberDB.drive.opts)

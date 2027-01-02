@@ -1,4 +1,5 @@
--- Layout scene for 2.6.4 step 07h: Settings > Driving with outdated Wuber Helper note
+-- Layout scene for 2.6.4 step 07h: Settings > Driving with an outdated Wuber Helper, at the starter list's row
+-- (4.2.1: no line says the Helper is out of date any more; the row reads as it does without one)
 local M = {}
 
 function M.install(L, W)
@@ -26,7 +27,7 @@ function M.install(L, W)
 		side = "settings",
 		only = "unfolded",
 		unfold = true,
-		title = "Settings > Driving with outdated Wuber Helper note",
+		title = "Settings > Driving with outdated Wuber Helper",
 		run = function(w)
 			if shotStub(w, "HelperOutdated", function() return true end) == false then
 				return "no shot stub (L.PhotoKit)"

@@ -26,7 +26,7 @@ local function setupArrivedRide(rider, driverName, price)
 	return W.ride
 end
 
-test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world stop, ReduceMotion frame 0, OnUpdate cleanup (as drawn)", function()
+test("baller mode: FX.OnBaller celebration, undo stop, combat/world stop, ReduceMotion frame 0, OnUpdate cleanup (as drawn)", function()
 	local w = T.newWorld()
 	T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
@@ -68,7 +68,7 @@ test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world st
 	eq(S[card.shades].texture, W.BALLER_SHADES_TEX, "celebration uses 32-frame Gold Aviator Shades texture")
 	eq(card.kicker:GetText(), W.L["BALLER MODE"], "kicker text is BALLER MODE")
 	eq(card.subline:GetText(), "+5g", "subline text is +5g")
-	ok(FX.Stats().playing > 0, "full mode plays golden vig fullscreen burst")
+	ok(FX.Stats().playing > 0, "full mode plays the golden fullscreen burst")
 
 	-- Verify 3D rotating shades advance through distinct 8x4 UV frames and no Scale on text/ancestors
 	local seen = {}

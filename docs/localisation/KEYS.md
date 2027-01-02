@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-4749 keys (ruRU has 77 more: the plural few forms).
+4727 keys (ruRU has 77 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -190,8 +190,6 @@ word comes from the client instead.
 | Master | Core/Runtime.lua:607 (+2) | pending, label |  |  |  |
 | Combat | Core/Runtime.lua:718 | pending, label |  |  |  |
 | Encounter | Core/Runtime.lua:718 | pending, label |  |  |  |
-| 6a09e667 bb67ae85 3c6ef372 a54ff53a 510e527f 9b05688c 1f83d9ab 5be0cd19 | Core/Proof.lua:30 | pending, sentence |  |  |  |
-| 428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5 d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174\ne49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967\n27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85 a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070\n19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2 | Core/Proof.lua:31 | pending, sentence |  |  |  |
 | Sl | Core/Perf.lua:80 | pending, label |  |  |  |
 | Perf (%.1fs, %s, %d calls): | Core/Perf.lua:134 | pending, format | f s d |  |  |
 | Top total: | Core/Perf.lua:151 | pending, sentence |  |  |  |
@@ -290,7 +288,6 @@ word comes from the client instead.
 | UI.RiderPlaces: tiles is not a list | Net/Discovery.lua:1477 | pending, sentence |  |  |  |
 | UI.RiderPlaces: a tile without the name of its place, or a gap between the tiles | Net/Discovery.lua:1483 | pending, sentence |  |  |  |
 | UI.RiderPlaces is missing | Net/Discovery.lua:1498 | pending, sentence |  |  |  |
-| Your VIG mark needs a new code, made for this character. Ask for it where you got the first one. | Net/Vig.lua:798 | sentence |  |  |  |
 | Book | Net/Outreach.lua:526 (+1) | label |  |  |  |
 | Leave combat first | Net/Outreach.lua:540 (+6) | label |  |  |  |
 | Network: channel joined, %d driver by whisper. | Net/Outreach.lua:589 | plural | d |  | glossary: driver, whisper |
@@ -472,7 +469,6 @@ word comes from the client instead.
 | rider silent | Net/ChannelSlots.lua:2589 | pending, label |  |  | glossary: rider |
 | channel walk: place=%s dead=%d strikes24=%d paused=%s sent=%d dropped=%d throttled=%d held=%d signs=%s | Net/ChannelSlots.lua:2784 | pending, format | s d d s d d d d s |  |  |
 | Wuber works best with 3 free chat channel slots. You have %d free: leave a channel you don't use (type /leave and its number) for faster driver updates. | Net/Slots.lua:101 | format | d |  | glossary: driver |
-| The game won't let you into Wuber's channels. Log out to the character screen and back in. | Net/Slots.lua:162 (+2) | sentence |  |  |  |
 | Too many chat channels for Wuber. Leave one: type /leave and its number. | Net/Slots.lua:184 (+1) | sentence |  |  |  |
 | Wuber isn't on its channel. It keeps trying; whispers still work. | Net/Slots.lua:186 (+1) | sentence |  |  | glossary: whisper |
 | ^You can only be in (%d+) channels at a time%.$ | Net/Slots.lua:30 | pending, format | d |  |  |
@@ -495,10 +491,10 @@ word comes from the client instead.
 | Rose | Theme/Tokens.lua:2593 | label |  |  |  |
 | Soft pink paper with deep plum ink. | Theme/Tokens.lua:2593 | sentence |  |  |  |
 | uruuru uruuru | Theme/Tokens.lua:400 | pending, label |  |  |  |
-| win.top      high accent 10 &#124; high\nwin.low      low\nwin.sheen    white @16\nwin.shade    black @60\nplain        base white 22 accent 16 @45 &#124; high accent 6 @48\nraised       base white 22 accent 22 @70 &#124; raised @55\npicked       base accent 50 @55 &#124; high accent 30 @55\nfield        night @42 &#124; high accent 4 black 5 @70\nalert        base red 22 @90 &#124; high red 13 @90\nwarn         base red 14 @70 &#124; high red 8 @70\ngold         base gold 20 @70 &#124; high gold 12 @70\nvig          base gold 14 @90 &#124; high gold 8 @90\nfounder      base gold 7 @60 &#124; high gold 4 @60\nsheet        high accent 16 @98.5 > low high 25 &#124; high accent 4 @98.5 > low\nfloat        high accent 16 @96 > low high 25 &#124; high accent 4 @96 > low\ndark.fill    base accent 30 @50 &#124; high accent 18 @50\ndark.hover   base accent 42 @60 &#124; high accent 25 @60\ndark.press   base accent 52 @70 &#124; high accent 31 @70\nghost.hover  base glow 18 @50 &#124; high glow 11 @50\nghost.press  base glow 28 @60 &#124; high glow 17 @60\ndanger.fill  base red 8 @75 &#124; high red 5 @75\ndanger.hover base red 16 @82 &#124; high red 10 @82\ndanger.press base red 24 @90 &#124; high red 14 @90\noff.fill     base white 14 @60 &#124; high white 10 @60\ntrack.fill   base white 34 @45 &#124; high black 18 @60\ntrack.solid  base white 10 @92 &#124; high white 7 @92\ntabbar.fill  night @25 &#124; high accent 8 @50\ntabbar.pick  base accent 45 @60 &#124; high accent 27 @60\nisland.fill  black | Theme/Tokens.lua:2772 | pending, sentence |  |  |  |
-| win.top      low high 45 &#124; low panel 70\nwin.low      low &#124; panel\nwin.sheen    white @5\nwin.shade    black @70\nplain        card\nraised       raised &#124; card accent 5\npicked       card accent 34 &#124; card accent 20\nfield        well &#124; card\nalert        card red 24 &#124; card red 13\nwarn         card red 13 &#124; card red 7\ngold         card gold 18 &#124; card gold 12\nvig          card gold 13 &#124; card gold 8\nfounder      card gold 6 &#124; card gold 4\nsheet        card\nfloat        card\ndark.fill    raised white 8 &#124; card accent 16\ndark.hover   raised white 16 &#124; card accent 24\ndark.press   raised accent 30 &#124; card accent 30\nghost.hover  raised &#124; card accent 10\nghost.press  raised accent 16 &#124; card accent 16\ndanger.fill  card red 16 &#124; card red 8\ndanger.hover card red 22 &#124; card red 12\ndanger.press card red 28 &#124; card red 16\noff.fill     card white 6 &#124; panel card 50\ntrack.fill   raised white 8 &#124; panel black 10\ntrack.solid  well &#124; panel card 50\ntabbar.fill  panel &#124; card\ntabbar.pick  raised accent 10 &#124; card accent 16 | Theme/Tokens.lua:2845 | pending, sentence |  |  |  |
-| win.shade    black @45\nplain        base white 32 accent 14 @55 &#124; paper @62\nraised       base white 40 accent 12 @72 &#124; paper accent 6 @75\npicked       base white 10 accent 62 @60 &#124; paper accent 26 @70\nfield        base white 30 accent 12 @45 &#124; paper @72\nalert        base red 36 @72 &#124; paper red 22 @74\nwarn         base red 26 @50 &#124; paper red 10 @62\ngold         base gold 30 @50 &#124; paper gold 14 @62\nvig          base gold 26 @66 &#124; paper gold 14 @75\nfounder      base gold 14 white 10 @50 &#124; paper gold 8 @66\nsheet        high accent 22 @95 > low high 45 &#124; paper @95 > high\nfloat        high accent 22 @84 > low high 45 &#124; paper @88 > high\ndark.fill    base white 34 @50 &#124; paper @66\ndark.hover   base white 46 @60 &#124; paper @85\ndark.press   base white 30 accent 40 @70 &#124; paper accent 16 @85\nghost.hover  base white 30 @45 &#124; paper @66\nghost.press  base white 24 glow 24 @60 &#124; paper glow 12 @75\ndanger.fill  base red 20 @50 &#124; paper red 6 @66\ndanger.hover base red 30 @62 &#124; paper red 12 @75\ndanger.press base red 40 @75 &#124; paper red 18 @85\noff.fill     base white 20 @40 &#124; paper @40\ntrack.fill   base white 46 @50 &#124; high black 10 accent 10 @55\ntabbar.fill  base white 20 accent 16 @34 &#124; paper @60\ntabbar.pick  base white 42 accent 20 @70 &#124; paper accent 12 @85\nisland.fill  night @72 | Theme/Tokens.lua:2889 | pending, sentence |  |  |  |
-| win.sheen    white @10\nwin.shade    black @50\nplain        base accent 27 @68 &#124; high accent 14 @85\nraised       base accent 36 @88 &#124; high accent 18 @90\npicked       base accent 30 @85 &#124; high accent 20 @90\nfield        night @60 &#124; high accent 5 black 5 @90\nalert        base red 34 &#124; high red 18\nwarn         base red 26 &#124; high red 13\ngold         base gold 26 &#124; high gold 18\nvig          base gold 18 &#124; high gold 12\nfounder      base gold 12 &#124; high gold 8\nsheet        base accent 8 &#124; high\nfloat        base accent 8 &#124; high\ndark.fill    base accent 36 @90 &#124; high accent 20 @90\ndark.hover   base accent 44 @95 &#124; high accent 26 @95\ndark.press   base accent 52 &#124; high accent 32\ndanger.fill  base red 18 &#124; high red 10\ndanger.hover base red 24 &#124; high red 14\ndanger.press base red 30 &#124; high red 18\noff.fill     base white 10 @90 &#124; high white 10 @90\ntrack.fill   base accent 34 @75 &#124; high accent 22 @85\ntrack.solid  base accent 14 &#124; high accent 10\ntabbar.fill  low @0 &#124; paper @0\ntabbar.pick  base accent 42 @80 &#124; high accent 20 @85\nisland.fill  night accentDeep 50 | Theme/Tokens.lua:2925 | pending, sentence |  |  |  |
+| win.top      high accent 10 &#124; high\nwin.low      low\nwin.sheen    white @16\nwin.shade    black @60\nplain        base white 22 accent 16 @45 &#124; high accent 6 @48\nraised       base white 22 accent 22 @70 &#124; raised @55\npicked       base accent 50 @55 &#124; high accent 30 @55\nfield        night @42 &#124; high accent 4 black 5 @70\nalert        base red 22 @90 &#124; high red 13 @90\nwarn         base red 14 @70 &#124; high red 8 @70\ngold         base gold 20 @70 &#124; high gold 12 @70\nfounder      base gold 7 @60 &#124; high gold 4 @60\nsheet        high accent 16 @98.5 > low high 25 &#124; high accent 4 @98.5 > low\nfloat        high accent 16 @96 > low high 25 &#124; high accent 4 @96 > low\ndark.fill    base accent 30 @50 &#124; high accent 18 @50\ndark.hover   base accent 42 @60 &#124; high accent 25 @60\ndark.press   base accent 52 @70 &#124; high accent 31 @70\nghost.hover  base glow 18 @50 &#124; high glow 11 @50\nghost.press  base glow 28 @60 &#124; high glow 17 @60\ndanger.fill  base red 8 @75 &#124; high red 5 @75\ndanger.hover base red 16 @82 &#124; high red 10 @82\ndanger.press base red 24 @90 &#124; high red 14 @90\noff.fill     base white 14 @60 &#124; high white 10 @60\ntrack.fill   base white 34 @45 &#124; high black 18 @60\ntrack.solid  base white 10 @92 &#124; high white 7 @92\ntabbar.fill  night @25 &#124; high accent 8 @50\ntabbar.pick  base accent 45 @60 &#124; high accent 27 @60\nisland.fill  black | Theme/Tokens.lua:2772 | pending, sentence |  |  |  |
+| win.top      low high 45 &#124; low panel 70\nwin.low      low &#124; panel\nwin.sheen    white @5\nwin.shade    black @70\nplain        card\nraised       raised &#124; card accent 5\npicked       card accent 34 &#124; card accent 20\nfield        well &#124; card\nalert        card red 24 &#124; card red 13\nwarn         card red 13 &#124; card red 7\ngold         card gold 18 &#124; card gold 12\nfounder      card gold 6 &#124; card gold 4\nsheet        card\nfloat        card\ndark.fill    raised white 8 &#124; card accent 16\ndark.hover   raised white 16 &#124; card accent 24\ndark.press   raised accent 30 &#124; card accent 30\nghost.hover  raised &#124; card accent 10\nghost.press  raised accent 16 &#124; card accent 16\ndanger.fill  card red 16 &#124; card red 8\ndanger.hover card red 22 &#124; card red 12\ndanger.press card red 28 &#124; card red 16\noff.fill     card white 6 &#124; panel card 50\ntrack.fill   raised white 8 &#124; panel black 10\ntrack.solid  well &#124; panel card 50\ntabbar.fill  panel &#124; card\ntabbar.pick  raised accent 10 &#124; card accent 16 | Theme/Tokens.lua:2845 | pending, sentence |  |  |  |
+| win.shade    black @45\nplain        base white 32 accent 14 @55 &#124; paper @62\nraised       base white 40 accent 12 @72 &#124; paper accent 6 @75\npicked       base white 10 accent 62 @60 &#124; paper accent 26 @70\nfield        base white 30 accent 12 @45 &#124; paper @72\nalert        base red 36 @72 &#124; paper red 22 @74\nwarn         base red 26 @50 &#124; paper red 10 @62\ngold         base gold 30 @50 &#124; paper gold 14 @62\nfounder      base gold 14 white 10 @50 &#124; paper gold 8 @66\nsheet        high accent 22 @95 > low high 45 &#124; paper @95 > high\nfloat        high accent 22 @84 > low high 45 &#124; paper @88 > high\ndark.fill    base white 34 @50 &#124; paper @66\ndark.hover   base white 46 @60 &#124; paper @85\ndark.press   base white 30 accent 40 @70 &#124; paper accent 16 @85\nghost.hover  base white 30 @45 &#124; paper @66\nghost.press  base white 24 glow 24 @60 &#124; paper glow 12 @75\ndanger.fill  base red 20 @50 &#124; paper red 6 @66\ndanger.hover base red 30 @62 &#124; paper red 12 @75\ndanger.press base red 40 @75 &#124; paper red 18 @85\noff.fill     base white 20 @40 &#124; paper @40\ntrack.fill   base white 46 @50 &#124; high black 10 accent 10 @55\ntabbar.fill  base white 20 accent 16 @34 &#124; paper @60\ntabbar.pick  base white 42 accent 20 @70 &#124; paper accent 12 @85\nisland.fill  night @72 | Theme/Tokens.lua:2889 | pending, sentence |  |  |  |
+| win.sheen    white @10\nwin.shade    black @50\nplain        base accent 27 @68 &#124; high accent 14 @85\nraised       base accent 36 @88 &#124; high accent 18 @90\npicked       base accent 30 @85 &#124; high accent 20 @90\nfield        night @60 &#124; high accent 5 black 5 @90\nalert        base red 34 &#124; high red 18\nwarn         base red 26 &#124; high red 13\ngold         base gold 26 &#124; high gold 18\nfounder      base gold 12 &#124; high gold 8\nsheet        base accent 8 &#124; high\nfloat        base accent 8 &#124; high\ndark.fill    base accent 36 @90 &#124; high accent 20 @90\ndark.hover   base accent 44 @95 &#124; high accent 26 @95\ndark.press   base accent 52 &#124; high accent 32\ndanger.fill  base red 18 &#124; high red 10\ndanger.hover base red 24 &#124; high red 14\ndanger.press base red 30 &#124; high red 18\noff.fill     base white 10 @90 &#124; high white 10 @90\ntrack.fill   base accent 34 @75 &#124; high accent 22 @85\ntrack.solid  base accent 14 &#124; high accent 10\ntabbar.fill  low @0 &#124; paper @0\ntabbar.pick  base accent 42 @80 &#124; high accent 20 @85\nisland.fill  night accentDeep 50 | Theme/Tokens.lua:2925 | pending, sentence |  |  |  |
 | asked before the saved settings are there | Theme/Tokens.lua:3316 | pending, sentence |  |  |  |
 | Arcane Plasma | Theme/Skins/ArcanePlasma.lua:18 | pending, label |  |  |  |
 | Deep night violet with drifting arcane motes. | Theme/Skins/ArcanePlasma.lua:19 | pending, sentence |  |  |  |
@@ -544,9 +540,6 @@ word comes from the client instead.
 | is a table, but no offer and no list of chips | Theme/Stack.lua:155 | pending, sentence |  |  |  |
 | is a list with holes | Theme/Stack.lua:159 | pending, label |  |  |  |
 | its parts lie over its foot: a column with a foot is made with foot = true, then its body can scroll | Theme/Stack.lua:495 | pending, sentence |  |  |  |
-| You are now a Very Important Geezer. | FX/Moments.lua:514 (+1) | sentence |  |  |  |
-| VIG | FX/Moments.lua:572 (+3) | label |  |  |  |
-| Very Important Geezer | FX/Moments.lua:573 (+4) | label |  |  |  |
 | BALLER MODE | FX/Moments.lua:759 (+2) | label |  |  |  |
 | BALLER GLOW UP | FX/Moments.lua:982 | label |  |  |  |
 | GLOW UP | FX/Moments.lua:982 (+1) | label |  |  |  |
@@ -1346,18 +1339,6 @@ word comes from the client instead.
 | On Wuber's network. No drivers heard yet. | UI/Phone.lua:229 | sentence |  |  | glossary: driver |
 | On Wuber's network and hearing it. No drivers online right now. | UI/Phone.lua:230 | sentence |  |  | glossary: driver |
 | On Wuber's network with drivers online. Full bars. | UI/Phone.lua:231 | sentence |  |  | glossary: driver |
-| Wuber Helper is running, but its list is for %s; this character is %s. | UI/Phone.lua:253 | format | s s |  |  |
-| Change it in the Helper, then type /reload. | UI/Phone.lua:254 | sentence |  |  |  |
-| Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's server type yet. | UI/Phone.lua:256 | format | s |  |  |
-| Pick your server type in Settings, or change it in the Helper. | UI/Phone.lua:257 | sentence |  |  |  |
-| Wuber Helper: not installed. | UI/Phone.lua:264 | sentence |  |  |  |
-| It finds open drivers on every layer in seconds. Free for Windows. | UI/Phone.lua:265 | sentence |  |  | glossary: driver |
-| Get it at wuber.io/helper | UI/Phone.lua:266 | sentence |  |  |  |
-| Wuber Helper is installed, but no character is ticked in it. | UI/Phone.lua:273 | sentence |  |  |  |
-| Open the Helper from its icon by your clock, tick this character, then type /reload. | UI/Phone.lua:274 | sentence |  |  |  |
-| Wuber Helper: installed, but not updating. | UI/Phone.lua:277 | sentence |  |  |  |
-| Make sure it is running (look for its icon by your clock), then type /reload. | UI/Phone.lua:278 | sentence |  |  |  |
-| Wuber Helper: working. Drivers on every layer are found in seconds. | UI/Phone.lua:281 | sentence |  |  | glossary: driver |
 | Few drivers? Click to see how Wuber finds them | UI/Phone.lua:282 (+1) | sentence |  |  | glossary: driver |
 | Drag here to move the app. | UI/Phone.lua:299 | sentence |  |  |  |
 | Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Look and size). | UI/Phone.lua:326 | sentence |  |  |  |
@@ -1631,8 +1612,8 @@ word comes from the client instead.
 | Look and size | UI/Settings/Rows.lua:156 (+1) | label |  |  |  |
 | Map | UI/Settings/Rows.lua:156 (+1) | label |  |  |  |
 | Riding | UI/Settings/Rows.lua:156 (+1) | label |  |  |  |
-| Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages. | UI/Settings/Rows.lua:181 | sentence |  |  | glossary: driver, whisper |
-| Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write "wuber" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press. | UI/Settings/Rows.lua:182 | sentence |  |  | glossary: crew, driver, group, raid, ride, rider, whisper |
+| Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), one thank-you whisper to your driver after you pay (change or switch off in Settings), and one whisper to a rider when you gift their ride. Every other line waits for your click, unless you switched it on in Messages. | UI/Settings/Rows.lua:181 | sentence |  |  | glossary: driver, ride, rider, whisper |
+| Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write "wuber" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), one whisper that tells a rider who whispered you that their ride is a gift (after your click on "Gift ride", and only with "How whispers leave" on Button; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press. | UI/Settings/Rows.lua:182 | sentence |  |  | glossary: crew, driver, group, raid, ride, rider, whisper |
 | A short line riders read on your row. Empty: none. | UI/Settings/Rows.lua:187 | sentence |  |  | glossary: rider |
 | A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it. | UI/Settings/Rows.lua:188 | sentence |  |  | glossary: ride, rider |
 | No note | UI/Settings/Rows.lua:189 | label |  |  |  |
@@ -1645,7 +1626,7 @@ word comes from the client instead.
 | it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only) | UI/Settings/Rows.lua:197 | sentence |  |  |  |
 | the spam filter refused it | UI/Settings/Rows.lua:198 (+3) | sentence |  |  |  |
 | While open: your name, place, price and how busy you are. Closed: Wuber sends nothing about you. | UI/Settings/Rows.lua:201 | sentence |  |  |  |
-| While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen. | UI/Settings/Rows.lua:202 | sentence |  |  | glossary: driver, group, rider, summon |
+| While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen. | UI/Settings/Rows.lua:202 | sentence |  |  | glossary: driver, group, rider, summon |
 | While you are open with "Guild rides on the house" on, every Wuber user on your realm and faction can also see that guildies who book you with Wuber ride free. | UI/Settings/Rows.lua:204 | sentence |  |  | glossary: ride |
 | The short line a driver adds under their place. | UI/Settings/Rows.lua:206 | sentence |  |  | glossary: driver |
 | On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes. | UI/Settings/Rows.lua:207 | sentence |  |  | glossary: driver |
@@ -1987,8 +1968,8 @@ word comes from the client instead.
 | Pause me when a rider has waited 4 minutes | UI/Settings/Pages.lua:366 | sentence |  |  | glossary: rider |
 | Pauses you when a rider has waited 4 minutes and you have done nothing. | UI/Settings/Pages.lua:366 | sentence |  |  | glossary: rider |
 | Not saved: %s | UI/Settings/Pages.lua:375 (+3) | format | s |  |  |
-| Your name ships in the next Wuber release so new riders can find you. | UI/Settings/Pages.lua:379 | sentence |  |  | glossary: rider |
-| On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after. New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' "Seen in the last 48 hours" counts. | UI/Settings/Pages.lua:380 | sentence |  |  | glossary: driver, rider |
+| So new riders can find you. | UI/Settings/Pages.lua:379 | sentence |  |  | glossary: rider |
+| New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it; a Wuber release that is already out keeps the names in its list. Off also keeps you out of riders' "Seen in the last 48 hours" counts. | UI/Settings/Pages.lua:380 | sentence |  |  | glossary: driver, rider |
 | Follows your driver's setting. | UI/Settings/Pages.lua:385 (+6) | sentence |  |  | glossary: driver |
 | Two words you and the rider both see. | UI/Settings/Pages.lua:386 | sentence |  |  | glossary: rider |
 | On: you and a Wuber rider see the same two words, so you know it's the right person. Your crew follows you. | UI/Settings/Pages.lua:387 | sentence |  |  | glossary: crew, rider |
@@ -2139,7 +2120,6 @@ word comes from the client instead.
 | Look, size and Check my game. | UI/Settings/Panel.lua:486 | sentence |  |  |  |
 | Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one. | UI/Settings/Panel.lua:570 | format | d s |  |  |
 | Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one. | UI/Settings/Panel.lua:571 | format | d s |  |  |
-| Your Wuber Helper is out of date: wuber.io/helper | UI/Settings/Panel.lua:573 | sentence |  |  |  |
 | Where to get Wuber | UI/Settings/Panel.lua:592 | label |  |  |  |
 | Click the box, then press Ctrl+C to copy the address. | UI/Settings/Panel.lua:593 | sentence |  |  |  |
 | To stop the note that says a newer Wuber is out, type /wuber updates off. | UI/Settings/Panel.lua:594 | sentence |  |  |  |
@@ -2187,8 +2167,6 @@ word comes from the client instead.
 | Flight map prices: off in Settings (Riding, Flight offers). | UI/FlightPins.lua:653 | sentence |  |  |  |
 | Flight map prices: this flight map is not one Wuber knows. | UI/FlightPins.lua:658 | sentence |  |  |  |
 | Flight map prices: no open driver summons to a place on this flight map. | UI/FlightPins.lua:659 | sentence |  |  | glossary: driver, summon |
-| Get Wuber Helper | UI/InFlight.lua:56 (+1) | label |  |  |  |
-| Press Ctrl+C to copy, then paste in your browser. | UI/InFlight.lua:56 (+1) | sentence |  |  |  |
 | The game doesn't say on this server. Click yours and Wuber remembers it here. | UI/InFlight.lua:60 | sentence |  |  |  |
 | Which server type are you on? | UI/InFlight.lua:61 | sentence |  |  |  |
 | Not now | UI/InFlight.lua:70 (+1) | label |  |  |  |
@@ -2350,7 +2328,7 @@ word comes from the client instead.
 | portal whisper back limit for the hour reached | Drive/AutoReply.lua:548 (+1) | pending, sentence |  |  | glossary: portal, whisper |
 | not a driver | Drive/AutoReply.lua:567 (+3) | pending, label |  |  | glossary: driver |
 | not a full name | Drive/AutoReply.lua:571 (+5) | pending, label |  |  |  |
-| another driver | Drive/AutoReply.lua:585 (+3) | pending, label |  |  | glossary: driver |
+| another driver | Drive/Leads.lua:128 | label |  |  | glossary: driver |
 | never a rider | Drive/AutoReply.lua:592 (+2) | pending, label |  |  | glossary: rider |
 | not served again yet | Drive/AutoReply.lua:595 (+3) | pending, label |  |  |  |
 | already a rider | Drive/AutoReply.lua:602 (+2) | pending, label |  |  | glossary: rider |
@@ -2369,7 +2347,7 @@ word comes from the client instead.
 | invites paused | Drive/AutoReply.lua:660 (+1) | pending, label |  |  |  |
 | group is full | Drive/AutoReply.lua:664 (+1) | pending, label |  |  | glossary: group |
 | asked again: wait a few seconds | Drive/AutoReply.lua:689 (+1) | pending, sentence |  |  |  |
-| another driver's turn | Drive/AutoReply.lua:951 (+1) | pending, label |  |  | glossary: driver |
+| another driver's turn | Drive/Leads.lua:127 | label |  |  | glossary: driver |
 | nowhere to remember the whisper | Drive/AutoReply.lua:963 (+1) | pending, sentence |  |  | glossary: whisper |
 | could not send | Drive/AutoReply.lua:971 (+2) | pending, label |  |  |  |
 | not a clear request | Drive/AutoReply.lua:1021 (+3) | pending, label |  |  |  |
@@ -2422,7 +2400,6 @@ word comes from the client instead.
 | Not a clear request for a place you serve | Drive/Leads.lua:103 | sentence |  |  |  |
 | Already whispered them this hour | Drive/Leads.lua:104 | sentence |  |  |  |
 | Hourly limit reached | Drive/Leads.lua:105 | label |  |  |  |
-| Another Wuber driver answered them | Drive/Leads.lua:106 | sentence |  |  | glossary: driver |
 | Whispers them Wuber's reply, once. | Drive/Leads.lua:210 | sentence |  |  | glossary: whisper |
 | older clicker | Drive/Leads.lua:97 (+1) | pending, label |  |  |  |
 | pay to: me | Drive/Chat.lua:377 (+1) | context |  |  |  |
@@ -3398,6 +3375,7 @@ word comes from the client instead.
 | Other players here say %s. If that's right, change Server type in Settings. | UI/Driver/Reach.lua:176 | format | s |  |  |
 | Server type: %s | UI/Driver/Reach.lua:176 | format | s |  |  |
 | Riders can see you | UI/Driver/Reach.lua:187 | label |  |  | glossary: rider |
+| Riders can still find you | UI/Driver/Reach.lua:189 | label |  |  | glossary: rider |
 | Riders see: %s · %d seats · %s | UI/Driver/Reach.lua:187 | format | s d s |  | glossary: rider |
 | Can't tell yet: no other Wuber heard for %d min | UI/Driver/Reach.lua:190 | format | d |  |  |
 | Your channel works. Quiet times are normal: riders who come online will see you. | UI/Driver/Reach.lua:190 | sentence |  |  | glossary: rider |
@@ -4441,7 +4419,6 @@ word comes from the client instead.
 | %s of %s checks failed: %s | UI/Commands.lua:732 | format | s s s |  |  |
 | Advanced mode: off. | UI/Commands.lua:801 | sentence |  |  |  |
 | Advanced mode: on. | UI/Commands.lua:801 | sentence |  |  |  |
-| Pick your server type first | UI/Commands.lua:837 | sentence |  |  |  |
 | Open or close Wuber | UI/Commands.lua:995 | label |  |  |  |
 | Why | UI/Commands.lua:348 (+2) | pending, label |  |  |  |
 | Wuber summons Ratchet 50s | UI/Commands.lua:595 | pending, sentence |  |  | glossary: summon |

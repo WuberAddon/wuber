@@ -39,7 +39,7 @@ local function rider(pick, helper)
 	eq(r.W.Ruleset(), pick or helper, "setup: the rider's type")
 	return w, r
 end
--- A driver's word on the channel. o: price, type, server (as they travel; nil: not said)
+-- A driver's word on the channel. o: price, type, server (as they travel; nil: not said), mark (the gold mark of an older release, proven)
 local function say(w, r, name, o)
 	o = o or {}
 	local f = { "Ratchet", "1413", "620", "380", tostring(o.price or 10000), "", "open", "1", "3", "A", "2.9.11", "", "0", "0", "", "1" }
@@ -47,6 +47,7 @@ local function say(w, r, name, o)
 	local code = o.type and CODE[o.type]
 	f[29] = code or ""
 	f[32] = code and o.server and code .. o.server or ""
+	if o.mark then f[25], f[33], f[34] = "1", "", "1" end
 	w:inject(name, "D~1~" .. table.concat(f, "~"), "CHANNEL", r, "WUBER", r.W.CHANNEL)
 end
 local function row(r, name) return r.W.drivers[r.W.Key(name)] end
@@ -251,9 +252,8 @@ test("out of reach 2914: a favourite nothing vouches for keeps their place until
 		return table.concat(out, ",")
 	end
 	local before = order()
-	r.W.VigProven = function(who) return r.W.Key(who) == r.W.Key(NEAR[3]) end
-	eq(r.W.IsVig(r.W.Key(NEAR[3])), true, "setup: a proven VIG")
-	eq(r.W.Unchecked(r.W.Key(NEAR[3])), true, "a VIG with a proven code waits like everybody (3.0.0)")
+	say(w, r, NEAR[3], { price = 30003, mark = true })
+	eq(r.W.Unchecked(r.W.Key(NEAR[3])), true, "a driver with the gold mark of an older release waits like everybody")
 	eq(order(), before, "and is where they stood without it")
 	eq(offered(r).key, r.W.Key("Near Dd"), "and the favourite is still the first (3.0.0: a mark is no turn)")
 	T.clean(w)

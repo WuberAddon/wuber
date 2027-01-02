@@ -199,7 +199,9 @@ test("leave: Settings row and starter list consent words", function()
 	ok(hasVisibleText(d, "A few seconds after your payment has gone through."), "Settings shows new leave option hint")
 
 	d.W.UI.OpenSettings("driving")
-	ok(hasVisibleText(d, "Your name ships in the next Wuber release so new riders can find you."), "Starter list hint says name ships in next release")
+	-- (4.2.1) there is no next release: the row says what the switch does, and promises none
+	ok(hasVisibleText(d, "So new riders can find you."), "Starter list hint says what the switch is for")
+	ok(not hasVisibleText(d, "next Wuber release", true), "no line of the page promises a next release")
 
 	local st = d.W.UI.settings
 	local starterTip, seenBody
@@ -207,10 +209,15 @@ test("leave: Settings row and starter list consent words", function()
 		if entry.label == "List me in Wuber's starter list" then starterTip = entry.tip end
 		if entry.label == "What riders see about you" then seenBody = entry.tip end
 	end
-	ok(starterTip and starterTip:find("On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after.", 1, true), "Starter list tooltip starts with release consent words")
+	ok(starterTip and starterTip:find("New Wuber users start with a short list of drivers to ask. On: you can be on it", 1, true) == 1, "Starter list tooltip starts with what the list is")
+	ok(starterTip and starterTip:find("Off: you are never put on it; a Wuber release that is already out keeps the names in its list.", 1, true), "Starter list tooltip says what Off does, and what it can't take back")
 	local RowsMod = d.W.Mod("UI.Settings.Rows")
 	local seenText = seenBody or (RowsMod and RowsMod.LISTWORDS and RowsMod.LISTWORDS.seenText)
-	ok(seenText and seenText:find("and, with List me on, your name in the next release's starter list", 1, true), "What riders see about you mentions starter list")
+	ok(seenText and seenText:find("your note, and which Wuber version you use. While you are closed", 1, true), "What riders see about you ends its list with the Wuber version")
+	for what, words in pairs({ tooltip = starterTip or "", seen = seenText or "" }) do
+		ok(not words:find("next release", 1, true) and not words:find("next Wuber release", 1, true) and not words:find("the one after", 1, true),
+			"the " .. what .. " text promises no next release")
+	end
 
 	T.clean(w)
 end)

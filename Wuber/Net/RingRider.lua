@@ -623,9 +623,8 @@ function Mod.firstHand(d)
 end
 
 -- What a driver said themselves (3.0.0), kept for the time their row is only passed on: the count of summons, the crew at the summon
--- spot, the picture and the name of the service. For the row to show, nothing else: no order, pick, price or "open" asks for it, and
--- a VIG's mark is never part of it (W.IsVig: a proof that holds now). This session only, K.FACTS_MAX names, the longest unheard goes
--- first. A name is one player only on its own server, and a passed-on row names none: so what each server's driver of that name said
+-- spot, the picture and the name of the service. For the row to show, nothing else: no order, pick, price or "open" asks for it.
+-- This session only, K.FACTS_MAX names, the longest unheard goes first. A name is one player only on its own server, and a passed-on row names none: so what each server's driver of that name said
 -- is kept apart (D field 32), and nothing is shown while more than one of them has spoken.
 local facts, nFacts = {}, 0 -- key -> { [server as claimed, or ""] = { at, rank, crew, badge, service } }, two servers at most
 local function fresh(e, t, secs) return t - e.at < secs end
@@ -669,7 +668,7 @@ function Mod.facts(d)
 	local crew = e.crew and e.crew < 3 and fresh(e, t, K.CREW_KEEP) and e.crew or nil
 	-- (a title that is by now the name of somebody else who counts is not shown: Net.Beacons posesAs)
 	local titled = W.Key(e.service)
-	local poses = titled and titled ~= d.key and (W.drivers[titled] ~= nil or W.IsFounder(titled) or W.IsVig(titled))
+	local poses = titled and titled ~= d.key and (W.drivers[titled] ~= nil or W.IsFounder(titled))
 	return e.rank, crew, e.badge, not poses and e.service or nil
 end
 
@@ -1630,11 +1629,10 @@ end
 function Mod.skip(e, scope, force, round)
 	local function amOpen() return amOpenIn(round) end
 	-- (2.6.5) with turns on and the window open: a driver the turns cover is never asked by the rounds; an older driver at
-	-- most once per K.OLD_GAP; a K name at once; any other name waits for askUnknown, except in the opening round and while
-	-- an older driver is about (then at most once per K.OLD_GAP). A rider who knows nobody has the rounds as before.
+	-- most once per K.OLD_GAP; a K name at once; any other name waits for askUnknown, except in the opening round (4.2.1: until
+	-- then also while an older driver was about). A rider who knows nobody has the rounds as before.
 	if not force and Mod.listsOn() and turnOn() and (uiShown() or S.openRoundAt == base().now() and not amOpen()) and (turnActive(now()) or turnWaitsOn(now())) then
 		if not oldDriver(e.key) then
-			-- (older drivers are about: a name of unknown version may be one, and no table names her: the round asks her too)
 			local d = W.drivers[e.key]
 			local known = type(d) == "table" and (d.told or (d.ver ~= nil and W.VerAtLeast(d.ver, turnMin()) == true)) -- (a table's row: the turn has her)
 			-- (the round as the window opens asks all such names, as before: older drivers answer no table)
@@ -1645,7 +1643,7 @@ function Mod.skip(e, scope, force, round)
 			-- (a starter name nobody has heard from: the round's own cap walks them, all while she lists nobody and 2 a round once
 			-- she lists anybody, so a driver only a starter name leads to is still found; pre-mortem T2)
 			if e.seed and not (e.founder or e.fav or e.club or e.seen or e.trip or e.helper) then return false end
-			if next(L.old) == nil and not opening then return true end
+			if not opening then return true end
 		end
 		local t, at, named = now(), L.oldAsked[e.key], tt().named[e.key]
 		if at and t - at < ((named and t - named < K.NAMED_FRESH) and K.NAMED_GAP or K.OLD_GAP) then return true end

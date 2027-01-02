@@ -162,6 +162,9 @@ a throttled addon message, a missing media file or an addon message over 255 byt
   of the check that fails. It counts as passed only while exactly that check fails; when the check passes it fails until somebody has looked why
   and taken the mark off. None may be left in a finished version 3. The runner's last line counts them; `WUBER_KNOWN_RED=1` shows each as the
   failure it is. `tests/attacks/` keeps its own list with the same rules (`tests/attacks/known_red.lua`).
+- **Whose turn it is** (`tests/lib/turns.lua`). Among equal and close fares each rider has an order of their own, and another one after each ride
+  (4.2.1). A test that goes by which driver is asked or listed first calls `turns(r, "Ana Smith", "Bea Jones")` before the page is
+  opened, or gives the first one a clearly lower fare. Else it is green by luck.
 - **Proof that the click tests can go red** (`tests/clicks/breaks.lua`). `WUBER_PROVE=1 lua5.1 tests/run.lua --files=clicks/proof_test` breaks a copy of the
   addon in memory, one way at a time, and wants the named test to fail. Run it after a change to these tests or to a file `breaks.lua` names.
 - **Secure buttons.** A hardware click (`client:click`) sends PreClick/OnClick/PostClick once

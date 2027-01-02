@@ -8,7 +8,7 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewGuests, DR.AddCrewGuests, DR.CrewLine (3.0.0: people in my group who could click but are not in my crew),
 --   DR.recentPaid, DR.RecentPaidSave, DR.RecentPaidLoad, DR.IsRider, DR.HelpersHere, DR.HelpersToTake, DR.TakeHelpers, DR.TakeHelper, DR.HELPERS_MAX, DR.HeardClosed (3.0.0: who may be made a helper by one
---   click, and never a rider),
+--   click, and never a rider), DR.CanBeClicker, DR.MakeClicker, DR.UndoClicker (4.2.1: "Clicker" on a rider's row),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
 --   DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext, DR.TakeNextKnown (the next rider while one is on the way, for the
@@ -383,7 +383,7 @@ local function cameAlong(c)
 	if c.state ~= "joined" and not (c.state == "arrived" and c.walked) and not (c.state == "lead" and c.cameWith) then return false end
 	if c.invitedAt or c.wuberRide or c.rideId or c.agreed or c.askedFor or c.caster or c.crewRide or c.guildHouse then return false end
 	if (c.paid or 0) > 0 or c.prepaid or c.gifted or (c.tries or 0) > 0 or c.offerTold then return false end
-	if c.msg and DR.Classify(c.msg) ~= "other" then return false end -- (they whispered, and it was about a ride)
+	if c.wished or c.msg and DR.Classify(c.msg) ~= "other" then return false end -- (they whispered, and it was about a ride; 4.2.1, wished: before their last words)
 	local GF = W.GroupFinder -- (while my Group Finder listing is up, whoever joins may have booked there)
 	return not (GF and GF.MyListing and GF.MyListing())
 end
@@ -590,6 +590,44 @@ function DR.TakeHelper(key)
 	return false, "changed"
 end
 
+-- (4.2.1) "Clicker" on a rider's row (UI.Driver.Rows). Whoever comes into the group by the driver's own invite is listed as a rider with a fare, also a
+-- friend who only came to click the portal; one click puts that right. The button is there only while nothing says that they want a ride: they came by
+-- the driver's own invite, or along with a rider; they asked nobody for a ride within the hour, no summon was cast or called for them, no gold of
+-- theirs is on the table. It is the captain's button: the crew is theirs.
+function DR.CanBeClicker(c)
+	if type(c) ~= "table" or DR.customers[c.key] ~= c or not DR.units[c.key] or not cameAlong(c) or c.calledAt then return false end
+	if DR.Role() ~= "driver" or not DR.IsCaptain() or DR.Mode() == "raid" or DR.CrewEntry(c.key) or isRider(c.key) then return false end
+	local t = DR.trade
+	if t and t.key == c.key and (t.money or 0) > 0 or DR.JustTraded(c.key) then return false end
+	return DR.SummonUnderWay(c) == nil
+end
+
+-- (4.2.1) The click on it: taken as on the Crew page (DR.TakeHelper). Their row goes in every window of the crew, which hears the new list.
+function DR.MakeClicker(c)
+	if not DR.CanBeClicker(c) then return false, "changed" end
+	local k, of = c.key, type(DR.db.matesOf) == "table" and DR.db.matesOf[c.key]
+	c.crewBefore = { how = DR.WasCrew(k) or nil, mine = type(of) == "table" and of[W.myKey] or nil }
+	return DR.TakeHelper(k)
+end
+
+-- (4.2.1) Undo, for the wrong person: out of the crew, and the row they had (c) is made anew, for the fare of now, in every window. They were in the crew
+-- by mistake, so it is not remembered: whoever was in it is never blocked by itself for not paying (DR.WasCrew). Not so once they said Yes.
+function DR.UndoClicker(c)
+	local k, was = c.key, c.crewBefore
+	local m = was and DR.IsCaptain() and DR.CrewEntry(k)
+	if not m then return false end
+	DR.RemoveCrew(m.name)
+	if m.app == false then
+		DR.db.mates[k] = was.how
+		if type(DR.db.matesOf[k]) == "table" then DR.db.matesOf[k][W.myKey] = was.mine end
+	end
+	DR.SyncRoster()
+	local back = DR.customers[k]
+	if back and back.cameWith and not c.cameWith then back = DR.Invite(back) end -- (a rider waits by now: they were one themselves)
+	if back and back.state == "joined" then DR.Send("ADD", back.name, back.station) end
+	return true
+end
+
 -- nil, or what to say and offer about them: { kind, line, label, tip, off, list = { { name, key, class } }, sig }
 --   "ask"  they can be taken as helpers, "no"  they said no (no button), "many"  a group of more than five, and nobody there was in this
 --   crew before (the button opens the Crew page)
@@ -713,7 +751,9 @@ function DR.AutoPauseReason()
 	end
 	if DR.Dead("player") and not crewAlive() then return "dead" end -- (3.0.0) nobody can be summoned before the driver is back in their body
 	if W.InInstance and W.InInstance() then return "instance" end
-	if type(UnitIsAFK) == "function" then
+	-- (4.2.1) only the driver's own window pauses because its player is away. Who clicks stands still between two portals and is away to the game all the
+	-- time: their window goes on passing on the riders it sees asking in chat
+	if DR.IsCaptain() and type(UnitIsAFK) == "function" then
 		local ok, v = pcall(UnitIsAFK, "player")
 		if ok and W.Plain(v) == true and not crewAwake() then return "away" end
 	end
@@ -2162,7 +2202,8 @@ local function shardsNeeded()
 		local s = c.state
 		if s ~= "summoning" then spent[c] = nil end
 		local u = s == "joined" and units[c.key] or nil -- (somebody who stands here already needs no summon)
-		if s == "invited" or s == "joined" and not (u and DR.Here(u)) or s == "summoning" and not spent[c] then n = n + 1 end
+		if s == "invited" and not DR.StillGrouped(c) -- (4.2.1: none is kept for a rider who sits in another group)
+			or s == "joined" and not (u and DR.Here(u)) or s == "summoning" and not spent[c] then n = n + 1 end
 	end
 	return n
 end

@@ -109,7 +109,7 @@ T.C = {
 	goldLight = hex("FFD866"),
 	goldPress = hex("E0AE2E"),
 	goldDeep = hex("B1873F"),    -- no longer drawn by the theme (the name stays for old callers)
-	amber = hex("F9A23E"),       -- the driver's big button and the VIG badge / tooltip line; a warning is red
+	amber = hex("F9A23E"),       -- the driver's big button; a warning is red
 	off = hex("8B83AC"),         -- paused, off (4.5:1 on a card)
 	offText = hex("8F89AD"),     -- S12: a disabled button's label (readable on a card, still quiet)
 	red = hex("FF5C7A"),         -- errors and warnings (the one warning colour)
@@ -2248,7 +2248,7 @@ function refitAll()
 	for t in pairs(hairs) do pcall(T.Hairline, t) end
 end
 
--- T.Surface(frame, kind, layer, sub) -> s: draws frame as one of the look's card kinds (plain raised alert warn gold vig founder
+-- T.Surface(frame, kind, layer, sub) -> s: draws frame as one of the look's card kinds (plain raised alert warn gold founder
 -- sheet float): its fill, the thin line round it, its shadow. A change of look or theme paints it again by itself. A frame has one
 -- surface: asked again, the same one takes the new kind (so a paint function may simply call this).
 -- s.fill, s.edge, s.shadow (nil while the kind has none): SetColor, SetShown, SetAlpha. What a caller coloured or hid stays so
@@ -2644,7 +2644,7 @@ end
 -- older name or one of the look's fills. quiet: small secondary words. link: words that are a button by themselves.
 local ROLES = {} -- role -> the older name
 for from, roles in pairs({
-	gold = { "fare", "owed", "founder" }, amber = { "vig", "danger1" }, red = { "danger2", "warn", "bad" },
+	gold = { "fare", "owed", "founder" }, amber = { "caution", "danger1" }, red = { "danger2", "warn", "bad" },
 	glow = { "good", "waiting", "link" }, accent = { "crossing" }, teal = { "coupon" }, muted = { "quiet" },
 }) do
 	local c = T.C[from]
@@ -2683,7 +2683,6 @@ local SHARED = {
 	["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.borderLow"] = 0.7, ["alert.shadow"] = 0,
 	["warn.radius"] = 14, ["warn.border"] = "red", ["warn.borderAlpha"] = 0.7, ["warn.borderLow"] = 0.35, ["warn.shadow"] = 0,
 	["gold.radius"] = 14, ["gold.border"] = "gold", ["gold.borderAlpha"] = 0.8, ["gold.borderLow"] = 0.35, ["gold.shadow"] = 0,
-	["vig.radius"] = 14, ["vig.border"] = "gold", ["vig.borderAlpha"] = 0.95, ["vig.borderLow"] = 0.6, ["vig.shadow"] = 0,
 	["founder.radius"] = 14, ["founder.border"] = "gold", ["founder.borderAlpha"] = 0.45, ["founder.borderLow"] = 0.12, ["founder.shadow"] = 0,
 	["picked.radius"] = 14, ["picked.text"] = "white", ["picked.border"] = "accent", ["picked.borderAlpha"] = 1, ["picked.borderLow"] = 1, ["picked.borderWide"] = 1.5, ["picked.shadow"] = 0,
 	-- sheet.dim: over the page behind it
@@ -2730,7 +2729,7 @@ local SHARED = {
 	["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
 	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44,
 }
-local KINDS = { plain = true, picked = true, field = true, typing = true, raised = true, alert = true, warn = true, gold = true, vig = true, founder = true, sheet = true, float = true }
+local KINDS = { plain = true, picked = true, field = true, typing = true, raised = true, alert = true, warn = true, gold = true, founder = true, sheet = true, float = true }
 for kind in pairs(KINDS) do
 	for name, usual in pairs({ low = false, borderFoot = false, borderWide = 1 }) do
 		if SHARED[kind .. "." .. name] == nil then SHARED[kind .. "." .. name] = usual end
@@ -2781,7 +2780,6 @@ field        night @42 | high accent 4 black 5 @70
 alert        base red 22 @90 | high red 13 @90
 warn         base red 14 @70 | high red 8 @70
 gold         base gold 20 @70 | high gold 12 @70
-vig          base gold 14 @90 | high gold 8 @90
 founder      base gold 7 @60 | high gold 4 @60
 sheet        high accent 16 @98.5 > low high 25 | high accent 4 @98.5 > low
 float        high accent 16 @96 > low high 25 | high accent 4 @96 > low
@@ -2831,11 +2829,11 @@ local BUILT = {
 	mix = { glass = 22, frame = 5, corner = 34, portal = 75, island = "always", clock = true, places = "list", [MADE] = MIX },
 	phone = { glass = 0, frame = 9, corner = 36, portal = 0, island = "always", clock = true, places = "cards",
 		["win.grain"] = 0, ["pill.round"] = 0,
-		["plain.radius"] = 10, ["raised.radius"] = 10, ["alert.radius"] = 10, ["warn.radius"] = 10, ["gold.radius"] = 10, ["vig.radius"] = 10,
+		["plain.radius"] = 10, ["raised.radius"] = 10, ["alert.radius"] = 10, ["warn.radius"] = 10, ["gold.radius"] = 10,
 		["founder.radius"] = 10, ["picked.radius"] = 10, ["field.radius"] = 10, ["typing.radius"] = 10, ["float.radius"] = 24,
 		["primary.radius"] = 10, ["dark.radius"] = 10, ["ghost.radius"] = 10, ["danger.radius"] = 10, ["violet.radius"] = 10,
 		["plain.borderAlpha"] = 0.09, ["plain.borderLow"] = 0.09, ["raised.borderAlpha"] = 0.12, ["raised.borderLow"] = 0.12,
-		["alert.borderLow"] = 1, ["warn.borderLow"] = 0.7, ["gold.borderAlpha"] = 0.6, ["gold.borderLow"] = 0.6, ["vig.borderLow"] = 0.95, ["founder.borderAlpha"] = 0.35, ["founder.borderLow"] = 0.35,
+		["alert.borderLow"] = 1, ["warn.borderLow"] = 0.7, ["gold.borderAlpha"] = 0.6, ["gold.borderLow"] = 0.6, ["founder.borderAlpha"] = 0.35, ["founder.borderLow"] = 0.35,
 		["field.borderAlpha"] = 0.12, ["field.borderLow"] = 0.12, ["sheet.borderAlpha"] = 0.12, ["sheet.borderLow"] = 0.12, ["sheet.borderFoot"] = false,
 		-- (a card that stands by itself has the device's own dark frame)
 		["float.border"] = { 7 / 255, 6 / 255, 13 / 255, 1 }, ["float.borderAlpha"] = 1, ["float.borderLow"] = 1, ["float.borderFoot"] = false, ["float.borderWide"] = 3, ["float.shadow"] = 0.7,
@@ -2854,7 +2852,6 @@ field        well | card
 alert        card red 24 | card red 13
 warn         card red 13 | card red 7
 gold         card gold 18 | card gold 12
-vig          card gold 13 | card gold 8
 founder      card gold 6 | card gold 4
 sheet        card
 float        card
@@ -2873,7 +2870,7 @@ tabbar.fill  panel | card
 tabbar.pick  raised accent 10 | card accent 16]] },
 	glass = { glass = 30, frame = 0, corner = 26, portal = 25, island = "ride", clock = true, places = "cards",
 		["win.edgeLight"] = { 1, 1, 1, 1 }, ["win.grain"] = 0.030, ["pill.round"] = 60,
-		["plain.radius"] = 20, ["raised.radius"] = 20, ["alert.radius"] = 20, ["warn.radius"] = 20, ["gold.radius"] = 20, ["vig.radius"] = 20,
+		["plain.radius"] = 20, ["raised.radius"] = 20, ["alert.radius"] = 20, ["warn.radius"] = 20, ["gold.radius"] = 20,
 		["founder.radius"] = 20, ["picked.radius"] = 20, ["field.radius"] = 20, ["typing.radius"] = 20, ["float.radius"] = 26,
 		["primary.radius"] = 23, ["dark.radius"] = 23, ["ghost.radius"] = 23, ["danger.radius"] = 23, ["violet.radius"] = 23,
 		["plain.borderAlpha"] = 0.42, ["plain.borderLow"] = 0.12, ["raised.borderAlpha"] = 0.55, ["raised.borderLow"] = 0.16,
@@ -2895,7 +2892,6 @@ field        base white 30 accent 12 @45 | paper @72
 alert        base red 36 @72 | paper red 22 @74
 warn         base red 26 @50 | paper red 10 @62
 gold         base gold 30 @50 | paper gold 14 @62
-vig          base gold 26 @66 | paper gold 14 @75
 founder      base gold 14 white 10 @50 | paper gold 8 @66
 sheet        high accent 22 @95 > low high 45 | paper @95 > high
 float        high accent 22 @84 > low high 45 | paper @88 > high
@@ -2914,11 +2910,11 @@ tabbar.pick  base white 42 accent 20 @70 | paper accent 12 @85
 island.fill  night @72]] },
 	slab = { glass = 3, frame = 0, corner = 18, portal = 60, island = "off", clock = false, places = "list",
 		["win.edgeLight"] = { 1, 1, 1, 0.42 }, ["win.grain"] = 0, ["island.radius"] = 6, ["pill.round"] = 0,
-		["plain.radius"] = 6, ["raised.radius"] = 6, ["alert.radius"] = 6, ["warn.radius"] = 6, ["gold.radius"] = 6, ["vig.radius"] = 6,
+		["plain.radius"] = 6, ["raised.radius"] = 6, ["alert.radius"] = 6, ["warn.radius"] = 6, ["gold.radius"] = 6,
 		["founder.radius"] = 6, ["picked.radius"] = 6, ["field.radius"] = 6, ["typing.radius"] = 6, ["float.radius"] = 12,
 		["primary.radius"] = 6, ["dark.radius"] = 6, ["ghost.radius"] = 6, ["danger.radius"] = 6, ["violet.radius"] = 6,
 		["plain.border"] = false, ["raised.border"] = false, ["warn.border"] = false, ["gold.border"] = false, ["founder.border"] = false, ["field.border"] = false,
-		["alert.borderLow"] = 1, ["vig.borderLow"] = 0.95, ["picked.borderWide"] = 2, ["typing.borderWide"] = 2,
+		["alert.borderLow"] = 1, ["picked.borderWide"] = 2, ["typing.borderWide"] = 2,
 		["sheet.borderAlpha"] = 0.22, ["sheet.borderLow"] = 0.22, ["sheet.borderFoot"] = false, ["float.borderAlpha"] = 0.26, ["float.borderLow"] = 0.26, ["float.borderFoot"] = false,
 		["primary.shine"] = 0.2, ["dark.border"] = false, ["danger.border"] = false,
 		["hair.line"] = { of = "accent", alpha = 0.18 }, ["tabbar.line"] = { of = "accent", alpha = 0.18 },
@@ -2932,7 +2928,6 @@ field        night @60 | high accent 5 black 5 @90
 alert        base red 34 | high red 18
 warn         base red 26 | high red 13
 gold         base gold 26 | high gold 18
-vig          base gold 18 | high gold 12
 founder      base gold 12 | high gold 8
 sheet        base accent 8 | high
 float        base accent 8 | high
@@ -3165,7 +3160,7 @@ local function paintGlass()
 	local function coloured(kind, words) put(kind .. ".text", readable(words, surface(kind), light)) end
 	surface("plain") surface("raised") surface("picked") surface("field")
 	WORKED["typing.fill"], WORKED["typing.alpha"], WORKED["typing.low"] = WORKED["field.fill"], WORKED["field.alpha"], WORKED["field.low"]
-	coloured("alert", C.red) coloured("warn", C.red) coloured("gold", C.gold) coloured("vig", C.goldLight) coloured("founder", C.gold)
+	coloured("alert", C.red) coloured("warn", C.red) coloured("gold", C.gold) coloured("founder", C.gold)
 	surface("sheet") surface("float")
 	put("sheet.dim", { 4 / 255, 2 / 255, 16 / 255 }, light and 0.5 or 1) -- (at half its strength: T.Sheet)
 	put("sheet.border", light and C.accent or white)

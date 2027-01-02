@@ -23,8 +23,8 @@ local STEPS = {
 	{ fav = true, badge = "bolt" },
 	{ fav = true, badge = "bolt", danger = 1 },
 	{ badge = "star", danger = 2, rank = 3 },
-	{ badge = "star", danger = 2, rank = 3, vig = true },
-	{ badge = "star", danger = 2, rank = 3, vig = true, creator = true },
+	{ badge = "star", danger = 2, rank = 3, hour = true },
+	{ badge = "star", danger = 2, rank = 3, hour = true, creator = true },
 	{ creator = true, state = "paused" },
 	{ danger = 1 },
 	{ },
@@ -34,7 +34,7 @@ local NAMES = { "Ann", "Farra's Rides", "A Very Long Service Name For Drivers", 
 
 local function driver(step, name)
 	return { name = "Farra Way", dest = "Ratchet", price = 5000, service = name, heard = 1000000, badge = step.badge, danger = step.danger,
-		rank = step.rank, vig = step.vig, creator = step.creator, state = step.state }
+		rank = step.rank, wuberHour = step.hour, creator = step.creator, state = step.state }
 end
 local function look(host) return CC.look(CC.collect(host)) end
 

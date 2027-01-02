@@ -11,7 +11,7 @@ local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
 E.tag({ Wuber = H.ADDONS.Wuber })
 local Scene = assert(loadfile(root .. "/tests/gallery/scene.lua"))(H, E)
 
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
 local SCALES = { 0.64, 0.71, 0.8, 0.9, 1, 1.07, 1.15, 1.3 }
 local SCREENS = { { 1920, 1080 }, { 2560, 1440 }, { 1366, 768 } }
 -- where a card stands and how large it is, in screen pixels: on whole ones, on halves (where rounding can go either way), and anywhere

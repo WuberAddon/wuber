@@ -348,7 +348,7 @@ return function(Hunt)
 
 	promise{
 		id = "simple.hidden_settings_keep_values",
-		text = "The nine switches that left Settings (drive accept, public, autotrade, remind, shards, away, wants, sharenotes, updates) keep what was saved through login, Settings, a mode switch and a /reload; each typed command still sets it.",
+		text = "The eight switches that left Settings (drive accept, public, autotrade, remind, shards, away, wants, sharenotes) keep what was saved through login, Settings, a mode switch and a /reload; each typed command still sets it.",
 		source = "CHANGELOG 2.4.0 (A shorter Settings page: what you had set stays set, and each has a typed command)",
 		needs = { role = "warlock" },
 		when = function(sit) return sit.session ~= "first" end,
@@ -356,11 +356,8 @@ return function(Hunt)
 			local s = ctx.saved
 			if type(s) ~= "table" then s = {} ctx.saved = s end
 			s.Wuber = s.Wuber or {}
-			s.Wuber.updateNotes = false
 		end,
 		check = function(ctx)
-			local db = ctx.me.env.WuberDB
-			if db.updateNotes ~= false then ctx:na("the saved data did not keep updateNotes = false") end
 			local DR = ctx.W.Drive
 			local o = DR.opts()
 			local FLIP = { "awayGuard", "watchBounty", "shareNotes" }
@@ -370,14 +367,9 @@ return function(Hunt)
 			ctx.W.UI.Show("settings") ctx:advance(1)
 			slashAdv(ctx) slashAdv(ctx)
 			ctx:reload() ctx:advance(3)
-			if ctx.me.env.WuberDB.updateNotes ~= false then ctx:fail("You had 'Tell me about updates' off and Wuber turned it back on.") end
 			for k, v in pairs(was) do
 				if ctx.W.Drive.opts()[k] ~= v then ctx:fail("A driver switch that left Settings changed by itself (" .. k .. ").", tostring(v) .. " -> " .. tostring(ctx.W.Drive.opts()[k])) end
 			end
-			ctx.me:slash("/wuber updates on") ctx:advance(0.5)
-			if ctx.me.env.WuberDB.updateNotes == false then ctx:fail("/wuber updates on does not turn update notes on.") end
-			ctx.me:slash("/wuber updates off") ctx:advance(0.5)
-			if ctx.me.env.WuberDB.updateNotes ~= false then ctx:fail("/wuber updates off does not turn update notes off.") end
 			ctx.me:slash("/wuber drive away off") ctx:advance(0.5)
 			if ctx.W.Drive.opts().awayGuard ~= false then ctx:fail("/wuber drive away off does not turn the away pause off.") end
 			ctx.me:slash("/wuber drive away on") ctx:advance(0.5)

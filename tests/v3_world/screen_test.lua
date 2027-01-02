@@ -118,7 +118,7 @@ test("v3 world: pins that leave take their price and their crown with them", fun
 	s.Mod.Refresh()
 	for _, p in ipairs(s.wm.pins) do
 		ok(not p:IsShown(), "no pin")
-		for _, k in ipairs({ "tag", "crown", "vigCrown" }) do ok(not (p[k] and p[k]:IsShown()), "no " .. k) end
+		for _, k in ipairs({ "tag", "crown" }) do ok(not (p[k] and p[k]:IsShown()), "no " .. k) end
 	end
 	driver(s, "Mia Runner", "Gadgetzan")
 	s.Mod.Refresh()
@@ -337,8 +337,7 @@ end)
 
 test("v3 world: a price has air round it, stands level with its pin's head, and no tag lies on a crown", function()
 	local s = open(nil, function(x)
-		x.W.IsCreator = function(key) return key == "nia walker" end
-		x.W.IsVig = function(key) return key == "cal cole" end
+		x.W.IsCreator = function(key) return key == "nia walker" or key == "cal cole" end
 		x.beacon = { dest = "Tarren Mill", price = 10000 }
 		for i, at in ipairs({ "Orgrimmar", "Ratchet", "Everlook", "Undercity", "Gadgetzan", "Splintertree Post", "Kargath", "Booty Bay" }) do driver(x, NAMES[i], at, "open", 10000 + 1250 * i) end
 	end)
@@ -370,7 +369,7 @@ test("v3 world: a price has air round it, stands level with its pin's head, and 
 			end
 			for i2 = 1, wm.pinCount do
 				local p = wm.pins[i2]
-				local c = p.crown and p.crown:IsShown() and p.crown or p.vigCrown and p.vigCrown:IsShown() and p.vigCrown
+				local c = p.crown and p.crown:IsShown() and p.crown
 				if c then crowns = crowns + 1 ok(apart(a[2], rect(c)), to .. ": " .. a[1] .. " lies on the crown of " .. p.key) end
 			end
 		end

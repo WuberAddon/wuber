@@ -4,14 +4,14 @@
 -- The three stand on the row to read. Run through tests/run.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local SPOT, ONE, TWO = "Ratchet", "One Driver", "Two Driver"
 
 local LITTLE, MUCH = { team = 1, avg = 900 }, { team = 3, avg = 20, count = 9000 } -- (20 s: the least that is believed since 2.9.9)
 
 -- the driver's beacon, as heard
 local function say(w, r, name, price, says, state)
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
 	f[1], f[2], f[3], f[4] = SPOT, "1413", "500", "500"

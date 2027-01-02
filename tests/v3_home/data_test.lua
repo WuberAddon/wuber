@@ -331,20 +331,22 @@ test("v3 home data: no line about the OpenMap addon on the page, in either mode"
 	T.clean(w)
 end)
 
--- (3.0.0) Every channel refused the player: the one sentence that helps was small and orange over "No drivers online" and a bell that could never ring.
-test("v3 home data: no channel lets Wuber in: the page says that first and offers nothing that cannot work", function()
+-- (3.0.4) Every channel refused the player: Wuber still looks for drivers in other ways, so the page says that, and nothing about channels. A wish
+-- would reach nobody, so none is offered; the bell rings when a driver is found.
+test("v3 home data: no channel lets Wuber in: the page is searching, says nothing of it and offers nothing that cannot work", function()
 	local w, _, W, Mod = rider()
-	W.ChannelNote = function() return "Leave one channel.", "refused" end
+	local onNet = W.OnNetwork
+	W.ChannelNote, W.OnNetwork = function() return nil, "refused" end, function() return false end
 	W.UI.Share.Hears = function() return "GUILD" end
 	for _, find in ipairs({ false, "Ratchet" }) do
 		search(W, find or nil)
 		local d = Mod.Data()
-		eq(d.empty.title, "Leave one channel.")
-		eq(d.note, nil, "said once")
-		for _, k in ipairs({ "main", "bell", "ask", "more", "recruit" }) do eq(d[k], nil, k) end
-		eq(d.empty.line, nil)
+		eq(d.empty.title, "Searching...")
+		eq(d.note, nil, "nothing is said of it")
+		for _, k in ipairs({ "bell", "ask", "more", "recruit" }) do eq(d[k], nil, k) end
+		eq(d.main and d.main.mode, "tell", "the bell")
 	end
-	W.ChannelNote = function() return "It keeps trying.", "full" end
+	W.ChannelNote, W.OnNetwork = function() return "It keeps trying.", "full" end, onNet
 	search(W)
 	local d = Mod.Data()
 	eq(d.note, "It keeps trying.", "another trouble: a line over the page, as before")

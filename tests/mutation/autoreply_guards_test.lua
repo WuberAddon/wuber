@@ -359,13 +359,9 @@ test("mutation autoreply: a whisper that cannot be remembered or cannot be sent 
 	T.clean(w)
 end)
 
--- the number Drive/AutoReply.lua works out for an asker and a driver (their copy is local)
-local function turnScore(askerKey, driverKey)
-	local s = askerKey .. "|" .. driverKey
-	local h = 7
-	for i = 1, #s do h = (h * 31 + s:byte(i)) % 2147483647 end
-	return h
-end
+-- the number Drive/AutoReply.lua works out for an asker and a driver from 2.9.6 on (4.2.1: a row before it, which had the sum of 2.9.5, has no turn
+-- with a stranger; the player's own crew windows are counted as before)
+local function turnScore(W, askerKey, driverKey) return W.EvenNumber(askerKey .. "|" .. driverKey) end
 
 -- guards Wuber/Drive/AutoReply.lua:349,353,357 (mutation run, mutants 12546 21684 16706: early returns of the turn rule)
 test("mutation autoreply: with no name, no place or no driver list it is always our turn", function()
@@ -386,16 +382,16 @@ end)
 test("mutation autoreply: the driver with the lowest number for the asker answers, the others stay quiet", function()
 	local w, a, DR = openOrgDriver()
 	local W = a.W
-	local mine = turnScore("dan miller", W.myKey)
+	local mine = turnScore(W, "dan miller", W.myKey)
 	local lower, higher
 	for i = 1, 400 do
 		local k = "other driver " .. i
-		local s = turnScore("dan miller", k)
+		local s = turnScore(W, "dan miller", k)
 		if s < mine and not lower then lower = k end
 		if s > mine and not higher then higher = k end
 	end
 	ok(lower and higher, "found a lower and a higher rival")
-	local function rival(k) W.drivers = { [k] = { state = "open", dest = "Orgrimmar", ver = "2.4.2" } } end
+	local function rival(k) W.drivers = { [k] = { state = "open", dest = "Orgrimmar", ver = "2.9.6" } } end
 	local drivers = W.drivers
 	rival(higher)
 	eq(DR.ReplyTurn("dan miller", "Orgrimmar"), true, "a rival with a higher number: our turn")
@@ -407,10 +403,10 @@ test("mutation autoreply: the driver with the lowest number for the asker answer
 	eq(reason, "another driver's turn", "reason")
 	w:advance(9)
 	local lowerForEve
-	local mineEve = turnScore("eve stone", W.myKey)
+	local mineEve = turnScore(W, "eve stone", W.myKey)
 	for i = 1, 400 do
 		local k = "other driver " .. i
-		if turnScore("eve stone", k) < mineEve then lowerForEve = k break end
+		if turnScore(W, "eve stone", k) < mineEve then lowerForEve = k break end
 	end
 	rival(lowerForEve)
 	local s2, r2 = DR.TryReply("Eve Stone", "WTB summon to Orgrimmar", "invite")

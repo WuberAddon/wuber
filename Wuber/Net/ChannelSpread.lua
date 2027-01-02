@@ -23,8 +23,7 @@
 -- Internals: S (this session's state), held (the stops this client is in or joining), draw, join, ask, leave, judge, needPosts,
 --   lookPace, step
 -- Uses: Net.Base (now, fb, NETK, holdGameNumbers, leaveOurs, myKey), Net.Channels, Net.ChannelSlots
--- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft),
---   Net.Vig (askedAt)
+-- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
 -- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, login; fires (none)
 -- Standalone: no
 -- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test, spread_open_test)
@@ -523,7 +522,7 @@ local function dropAll()
 end
 
 -- The drivers met on a stop: not known before, their own whisper came after a question of ours there, and nobody asked them by
--- whisper. (A D that came for a question for their VIG proof changes neither of these: Net.Beacons heardBeacon.)
+-- whisper.
 local function noteMet(t)
 	if next(S.ids) == nil then return end
 	local from, asked = t, BaseMod.fb.qAt

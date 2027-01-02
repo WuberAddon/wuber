@@ -4,7 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
 local STYLES = { "primary", "dark", "ghost", "danger", "violet" }
 local SIZES = { "gap.small", "gap.usual", "gap.big", "pad.page", "pad.card", "row.h", "main.h", "pill.h" }
 -- what the owner picked in the test screen

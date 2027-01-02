@@ -1,7 +1,7 @@
 -- 2.9.0: the Wuber Helper's Data.lua is there and well-formed, but holds no list (the Helper runs with no character
--- ticked, or has not fetched a list yet). Wuber 2.8.2 said "not installed" then; now the signal bars say the truth:
--- installed, no character ticked in it, and what to do. Staleness does not apply: a Helper with nothing
--- ticked rewrites the file only now and then.
+-- ticked, or has not fetched a list yet). Wuber 2.8.2 took that for "none"; W.HelperStatus says "nolist". Staleness does
+-- not apply: a Helper with nothing ticked rewrites the file only now and then.
+-- (4.2.1) The Helper is retired: the signal bars are white and their tip names no Helper, here too.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -33,19 +33,18 @@ end
 
 local function near(a, b) return math.abs((a or 0) - (b or 0)) < 0.02 end
 
-test("helper nolist 290: a file with no list -> 'nolist', the tip says no character is ticked and what to do", function()
+test("helper nolist 290: a file with no list -> 'nolist'; the tip names no Helper and the bars are white", function()
 	local w = T.newWorld({ realm = PVP })
 	local c = client(w, function(now) return emptyFile(now) end)
 	eq(c.W.HelperStatus(), "nolist", "the file is there, it just holds no list")
 	eq(c.W.HelperListInfo(), nil, "no list in use")
 	eq(c.W.HelperElsewhere(), nil, "not a list for another realm type or side")
 	local tip = tipOf(c)
-	ok(not tip:find("not installed", 1, true), "never says not installed: " .. tip)
-	ok(tip:find("Wuber Helper is installed, but no character is ticked in it.", 1, true), "says what is true: " .. tip)
-	ok(tip:find("Open the Helper from its icon by your clock, tick this character, then type /reload.", 1, true), "says what to do: " .. tip)
+	ok(not tip:find("Helper", 1, true), "the tip names no Helper: " .. tip)
+	ok(tip:find("Few drivers? Click to see how Wuber finds them", 1, true), "it ends with what a click does: " .. tip)
 	local r, g, b = c.W.UI.state.phone.signal.lit:GetVertexColor()
-	local er, eg, eb = c.W.Theme.RGB("helperAmber")
-	ok(near(r, er) and near(g, eg) and near(b, eb), "amber bars, not red")
+	local er, eg, eb = c.W.Theme.RGB("white")
+	ok(near(r, er) and near(g, eg) and near(b, eb), "white bars")
 	T.clean(w)
 end)
 
@@ -54,7 +53,7 @@ test("helper nolist 290: an old file with no list is still 'nolist', not 'stale'
 	local c = client(w, function(now) return emptyFile(now, 26 * 3600) end)
 	eq(c.W.HelperStatus(), "nolist", "a Helper with nothing ticked writes only now and then")
 	local tip = tipOf(c)
-	ok(not tip:find("not updating", 1, true), "not the stale words: " .. tip)
+	ok(not tip:find("Helper", 1, true), "the tip names no Helper: " .. tip)
 	T.clean(w)
 end)
 

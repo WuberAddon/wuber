@@ -258,29 +258,6 @@ return function(Hunt)
 		end,
 	}
 
-	Hunt.promise{
-		id = "b14cmd.updates_without_arg_prints_without_changing",
-		area = "Commands",
-		text = "Typing /wuber updates with no argument prints the current Update notes state without toggling it.",
-		source = "Wuber/UI/Commands.lua:208-216",
-		kind = "scenario",
-		check = function(ctx)
-			local db = ctx.W.db or ctx.W.InitDB()
-			local before = db.updateNotes ~= false
-			local n = #(ctx.me.chatLines or {})
-			ctx.me:slash("/wuber updates")
-			ctx:note("/wuber updates")
-			ctx:advance(0.2)
-			local after = db.updateNotes ~= false
-			if after ~= before then
-				ctx:fail("Typing /wuber updates without an argument changed updateNotes.", "before=" .. tostring(before))
-			end
-			if not chatHas(ctx, n, "Update notes: " .. (after and "on" or "off") .. ".") then
-				ctx:fail("Typing /wuber updates did not print the current Update notes state.", lastChat(ctx))
-			end
-		end,
-	}
-
 	---------------------------------------------------------------------------
 	-- SeaRoute (b14sea.)
 	---------------------------------------------------------------------------

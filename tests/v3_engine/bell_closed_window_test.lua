@@ -149,23 +149,23 @@ local LISTEN = {
 	bell = { on = ON.bell, still = function(r) return r.W.AnyWatch() end },
 	-- (low on health with nothing to eat: Eats.Mage listens for a Mage's beacon)
 	["Wuber Eats listening"] = { opts = { class = "WARRIOR" }, on = function(r) r.player.health, r.player.healthMax = 30, 100 end,
-		still = function(r) return r.W.Eats.Listening() end },
+		still = function(r) return r.W.Eats.Listening() end, none = true }, -- (3.0.4: nothing is joined for it)
 }
 for how, x in pairs(LISTEN) do
-	test(how .. " with the window never opened, and the first names do not let her in: one name is tried, none held, nothing sent; with the window open she goes on as a rider", function()
+	test(how .. " with the window never opened, and the first names do not let her in: " .. (x.none and "no" or "one") .. " name is tried, none held, nothing sent; with the window open she goes on as a rider", function()
 		local w, r, C = shutOut(36, x.opts)
 		eq(names(r), 0, "control: in no name")
 		local from = w.time
 		x.on(r)
-		P.wait(w, 60, "the first name is tried", function() return names(r) == 1 end)
+		if not x.none then P.wait(w, 60, "the first name is tried", function() return names(r) == 1 end) end
 		local most = 0
 		for _ = 1, 60 do
 			P.idle(w, 10)
 			most = math.max(most, names(r))
 		end
 		eq(x.still(r), true, "control: still listening")
-		eq(most, 1, "the most names of ours in her list")
-		eq(dead(r), 1, "and that is the one that refused her")
+		eq(most, x.none and 0 or 1, "the most names of ours in her list")
+		eq(dead(r), x.none and 0 or 1, "and that is the one that refused her")
 		eq(r.W.OnNetwork(), false, "none held")
 		local all, _, kinds = sent(w, from)
 		eq(all, 0, "sent: " .. kinds)

@@ -51,7 +51,7 @@ local function strong(r, g, b) return math.max(r, g, b) - math.min(r, g, b) end
 test("v3 driver polish: a problem's sign is red or amber in the dark look, not nearly white", function()
 	local w, _, W = world()
 	local seen = W.Mod("UI.Driver.Reach").SignRGB
-	for _, tone in ipairs({ "warn", "vig" }) do
+	for _, tone in ipairs({ "warn", "caution" }) do
 		local r, g, b = seen(tone)
 		ok(strong(r, g, b) > 0.35, ("%s: %.2f %.2f %.2f"):format(tone, r, g, b))
 		eq(select(4, seen(tone, 0.22)), 0.22, tone .. ": its disc is as faint as asked")

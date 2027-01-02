@@ -8,8 +8,8 @@ FRAMES renders cover exactly one 72-degree turn and the loop has no seam.
     python tools/fx/run_blender.py crown_blend.py OUTDIR 32 240 40 gold     (Blender itself: arguments after "--")
 
 variant "gold": the same crown, the same turn and the same camera with a gold skin (warm metal, a cloth-of-gold
-cap, amber and diamond stones, a warm studio) for the gold rank look; tools/make_media.py --crown-gold packs it into
-Media/fx/crown_gold.tga. No variant: the founder's crown, exactly as before. only: "0,8,16" renders just those frames.
+cap, amber and diamond stones, a warm studio); the addon has no sheet of it. No variant: the founder's crown, exactly as
+before. only: "0,8,16" renders just those frames.
 """
 import math
 import os

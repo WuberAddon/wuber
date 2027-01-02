@@ -3,7 +3,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local ME, SPOT = T.TESTCHAR, "Ratchet"
 
 -- a driver's beacon; o.f: single fields by number
@@ -19,7 +19,7 @@ local function D(ver, o)
 	return "D~1~" .. table.concat(f, "~")
 end
 local function say(w, r, name, o)
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	w:inject(name, D(r.W.VERSION, o or {}), "WHISPER", r)
 end
 local function rider(seed, name, opts)
@@ -312,7 +312,18 @@ test("fair order: best goes by the price; what a driver says in their own favour
 	say(w, r, "Fair Ax", { price = 60000, f = { [28] = "2" } })
 	say(w, r, "Fair Bx", { price = 75000 })
 	say(w, r, "Fair Cx", { price = 79000 })
-	eq(plan(r), "Fair Bx,Fair Ax,Fair Cx", "two riders ahead count like 30 % on the price")
+	-- (4.2.1) A driver with a rider or two ahead stands by the price alone, wherever Wuber asks, suggests or sorts. A longer line still counts.
+	local function best()
+		local out = {}
+		for i, d in ipairs(r.W.DriverList.Sorted("best")) do out[i] = d.name end
+		return table.concat(out, ",")
+	end
+	eq(plan(r), "Fair Ax,Fair Bx,Fair Cx", "two riders ahead: by the price")
+	eq(best(), "Fair Ax,Fair Bx,Fair Cx", "in the lists too")
+	say(w, r, "Fair Ax", { price = 60000, queue = 3 })
+	say(w, r, "Fair Cx", { price = 88000 })
+	eq(plan(r), "Fair Bx,Fair Ax,Fair Cx", "three riders waiting count like 45 % on the price")
+	eq(best(), "Fair Bx,Fair Ax,Fair Cx", "in the lists too")
 	T.clean(w)
 end)
 
@@ -340,12 +351,11 @@ test("fair order: at one price nothing a driver says of themselves decides, only
 	ok(n >= 3, n .. " different drivers are first for somebody")
 end)
 
-test("fair order: known only from others' tables stays last, before the VIG rule and before who let us down in the lists", function()
+test("fair order: known only from others' tables stays last, whatever mark an older release claims, and before who let us down in the lists", function()
 	local w, r = rider(17)
 	say(w, r, "Own Aa", { price = 9000 })
 	say(w, r, "Told Bb", { price = 5000 })
-	say(w, r, "Told Cc", { price = 5000 })
-	V.mark(r.W, "Told Cc")
+	say(w, r, "Told Cc", { price = 5000, f = { [25] = "1", [34] = "1" } })
 	r.W.drivers[r.W.Key("Told Bb")].told = true
 	r.W.drivers[r.W.Key("Told Cc")].told = true
 	for i, list in ipairs({ r.W.DriversSorted(), r.W.DriverList.Sorted("ready"), r.W.DriverList.Sorted("best"), r.W.UI.Drivers() }) do
@@ -421,8 +431,10 @@ test("fair order: a name next door takes no more than its share of a driver's tu
 			ok(n > 60, near .. " on " .. ver .. ": " .. n .. " of 200 turns are left")
 		end
 	end
-	local n = turns("quite other", "2.9.5")
-	ok(n > 60 and n < 140, "an older window with another name: " .. n .. " of 200")
+	-- (4.2.1) a row before 2.9.6 has no turn any more; one from 2.9.6 on shares them
+	eq(turns("quite other", "2.9.5"), 200, "a window before 2.9.6 with another name has no turn: turns left of 200")
+	local n = turns("quite other", "2.9.6")
+	ok(n > 60 and n < 140, "a window on 2.9.6 with another name: " .. n .. " of 200")
 	W.drivers = {}
 end)
 

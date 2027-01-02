@@ -399,9 +399,13 @@ local function teamHere()
 	return math.min(3, n)
 end
 
-local function count(state)
-	local n = call("Count", state)
-	return tonumber(n) or 0
+-- (4.2.1) The riders in my queue whom a new booking waits for.
+local function inQueue()
+	local n = 0
+	for _, c in pairs(DR.customers or {}) do
+		if c.state == "queued" and not DR.StillGrouped(c) and not DR.Later(c) then n = n + 1 end
+	end
+	return n
 end
 
 -- (2.4.8) a rider taken already (invited, in the group, summoned, paying): not a lead, a queued asker or done.
@@ -495,7 +499,7 @@ local function netBeacon()
 	out.state = state
 	out.team = teamHere()
 	out.seats = seats
-	out.queue = math.min(40, count("queued"))
+	out.queue = math.min(40, inQueue())
 	out.summoner = summoner
 	out.only = only
 	out.danger = level > 0 and level or nil
@@ -664,7 +668,7 @@ local resummon -- (defined with the requests)
 local function ahead(c)
 	local n = 0
 	for _, o in pairs(DR.customers or {}) do
-		if o ~= c and o.state == "queued" and DR.AskOrder(o, c) then n = n + 1 end
+		if o ~= c and o.state == "queued" and DR.AskOrder(o, c) and not DR.StillGrouped(o) then n = n + 1 end
 	end
 	return n
 end
@@ -672,11 +676,12 @@ end
 -- (3.0.0) Riders invited or in the group who are summoned before this one, who is too: the order of the big button (DR.NextSummon).
 -- With several stations only those who are summoned at the same one.
 local TO_SUMMON = { invited = true, joined = true }
+local function toSummon(o) return TO_SUMMON[o.state] and not o.crewRide and not DR.StillGrouped(o) end
 local function sameStation(c, o) return not c.station or not o.station or o.station == c.station end
 local function summonedBefore(c)
 	local n = 0
 	for _, o in pairs(DR.customers or {}) do
-		if o ~= c and TO_SUMMON[o.state] and not o.crewRide and sameStation(c, o) then
+		if o ~= c and toSummon(o) and sameStation(c, o) then
 			local first
 			if (o.priority and true or false) ~= (c.priority and true or false) then first = o.priority else first = DR.AskOrder(o, c) end
 			if first then n = n + 1 end
@@ -690,7 +695,7 @@ end
 local function wholeLine(c)
 	local n = ahead(c)
 	for key, o in pairs(DR.customers or {}) do
-		if TO_SUMMON[o.state] and not o.crewRide and sameStation(c, o) then
+		if toSummon(o) and sameStation(c, o) then
 			local u = o.state == "joined" and DR.units and DR.units[key] or nil
 			if not (u and call("HereFor", o, u)) then n = n + 1 end
 		end
@@ -759,7 +764,8 @@ local function stateChanged(c, was)
 	if c.state == "queued" then
 		-- back in the queue (an invite declined, say): under 10 minutes old the ride is still
 		-- theirs; an older one is over
-		if (r.stage or 0) < STAGE_RANK.paid and now() - (r.at or -1e9) < RIDE_KEPT then
+		-- (4.2.1) c.lineAgain: they are in line again with the same ride, however long the line was before
+		if (r.stage or 0) < STAGE_RANK.paid and (c.lineAgain or now() - (r.at or -1e9) < RIDE_KEPT) then
 			if r.price then c.price = r.price end
 			return
 		end
@@ -799,6 +805,7 @@ end
 function DR.NetGift(c)
 	local r = NET.rides[c.key]
 	if r then tellGift(c, r) end
+	return r ~= nil and r.giftSent ~= nil -- (4.2.1: whether their own Wuber was told; if not, a whisper tells them: DR.GiftSettle)
 end
 -- (3.0.0) They landed, the ride is a gift, and they open a trade: perhaps to pay it, as no later step tells them once more. Once a ride.
 function DR.NetGiftAgain(c)
@@ -889,7 +896,7 @@ end
 
 local function decline(ride, buyer, reason, why)
 	W.Log("ask.refused", why or reason, W.Key(buyer), "wuber")
-	if not call("CrewRideKey", W.Key(buyer)) then logNet("wdec") end
+	if not call("CrewRideKey", W.Key(buyer)) and not call("AskLater", W.Key(buyer)) then logNet("wdec") end
 	local k = W.Key(buyer)
 	if k then
 		NET.held[k] = now()
@@ -922,7 +929,8 @@ end
 -- the game knows of, the last one brought nothing: ready to summon again (and they are told so).
 function resummon(c, key, id, buyer, ride, was, kept)
 	local live = (DR.cast and W.Key(DR.cast.name or "") == key) or call("SummonPending", c) == true
-	call("GiftSettle", c) -- (they hear that it is free now)
+	c.giftTell = nil -- (4.2.1: their own Wuber hears of a gift below, so no whisper about it is waiting any more)
+	call("GiftSettle", c, "heard") -- (they hear that it is free now)
 	local free = c.gifted
 	local price = tonumber(was and was.price) or tonumber(c.wuberPrice) or kept
 	local r = { id = id, buyer = buyer, stage = live and 0 or STAGE_RANK.summoning, price = price, at = now(), label = ride.label }
@@ -964,7 +972,7 @@ local function onRequest(ride)
 	local id, buyer = str(ride.id), str(ride.buyer)
 	if not id or not buyer then return end
 	local key = W.Key(buyer)
-	if not call("CrewRideKey", key) then logNet("wreq") end -- (2.7.0) a crew ride is no demand
+	if not call("CrewRideKey", key) and not call("AskLater", key) then logNet("wreq") end -- (2.7.0) a crew ride is no demand
 	if not key then return end
 	if isBlocked(key) then
 		call("BlockedAskToast", buyer)
@@ -1087,12 +1095,14 @@ local function onRequest(ride)
 		end
 		-- (a paid or done row of the old ride never carries over to the new ride id, any rider version)
 		if (newVer or finished) and not due then call("Remove", old, "rebook")
-		elseif due and old.state == "joined" then goesTo(old, here) end
+		elseif due then if old.state == "joined" then goesTo(old, here) end
+		else call("CameNot", old) end
 	end
 	local c = (mate or stays) and customerOf(key) == served and served or call("Request", buyer, "wuber", "WTB summon to " .. wuberDest(here) .. " (Wuber)")
 	if type(c) ~= "table" then
 		-- one of the crew, a helper, held, or a name that can't be served: a 2.7.0 rider is told which
 		local why = W.VerAtLeast and W.VerAtLeast(str(ride.riderVer), "2.7.0") and call("WhyNot", key)
+		if not why and call("AskLater", key) then why = "busy" end -- (4.2.1: a rider's Wuber older than 2.7.0 does not know the word for "later")
 		decline(ride, buyer, why or "blocked", why and "is-" .. why or "not-taken-see-the-line-before")
 		return
 	end
@@ -1157,7 +1167,7 @@ end
 -- or they have left another group. ride.grouped: they sit in another group now.
 local function onAgain(ride)
 	local key = type(ride) == "table" and W.Key(str(ride.buyer))
-	if key then call(ride.grouped and "InOtherGroup" or "InviteAgain", key) end
+	if key then call(ride.grouped and "InOtherGroup" or "InviteAgain", key, true) end -- (4.2.1, true: their own word, DR.InviteAgain)
 end
 
 -- What is said of a rider who called off with the summon under way
@@ -1193,6 +1203,18 @@ local function onCancel(rideId, buyer, saidNo, late, unheard)
 		r, buyer = { id = rideId }, c.name
 	end
 	if not r or r.id ~= rideId then return end
+	-- (4.2.1) A rider's Wuber gives the ride up a minute after it read "invited". If they are in line again by then (DR.SeatLost), or have a new invite, the
+	-- ride goes on here, and their Wuber is told at once how it stands: it takes the ride up again on that word. Once for each invite.
+	local sentAt = c and c.invitedAt or 0
+	if late and not unheard and type(c) == "table" and (call("SeatLost", c) == true or (r.stage or 0) >= STAGE_RANK.invited
+		and (c.state == "queued" or c.state == "invited" and c.lineAgain and (r.at or 0) < sentAt and now() - sentAt < 55)) then
+		W.Log("ride.back", "out-of-time-but-there-was-no-seat", key)
+		NET.rides[key] = nil
+		afterChange()
+		r = NET.rides[key]
+		if r and c.state == "invited" then r.stage = 0 sendStage(c, r) end
+		return
+	end
 	NET.cancelled[key] = now()
 	local rank = tonumber(call("Rank", c and c.state or "")) or 0
 	local summoning = tonumber(call("Rank", "summoning")) or 99
@@ -1222,10 +1244,12 @@ local function onCancel(rideId, buyer, saidNo, late, unheard)
 	if type(c) == "table" then
 		-- (3.0.0) paid before the summon: that gold counts for their next ride, unless the driver hands it back
 		if call("KeepEarly", c, true) == true then text = text .. " · " .. W.L["paid"] .. " " .. W.Money(c.paid) end
+		call("CameNot", c, late)
 		call("CallOff", c)
 		if not late and c.state == "invited" and DR.lateYes then DR.lateYes[key] = now() end
 		call("Do", "DROP", c.name)
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
+		if c.asksAgain and rank < (tonumber(call("Rank", "joined")) or 0) and (tonumber(c.paid) or 0) <= 0 then return end
 	end
 	W.Print(text)
 	DR.CancelAlert(key, text)

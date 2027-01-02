@@ -2,7 +2,6 @@
 -- question all moments ask before they start (never in a fight, during a cast, a ride, or while the game itself asks something).
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
 
 local function settled(name)
 	local w = T.newWorld()
@@ -147,26 +146,21 @@ test("v3 moments: a new title waits for the driver's own summon to end", functio
 	done(w)
 end)
 
-test("v3 moments: GLOW UP, BALLER MODE and the crown never start during a cast", function()
+test("v3 moments: GLOW UP and BALLER MODE never start during a cast", function()
 	local w, c, W = settled()
 	local M, FX = W.Mod("FX.Moments"), W.FX
 	local cast = "Hearthstone"
 	c.env.UnitCastingInfo = function(u) if u == "player" then return cast end end
 	FX.OnGlow({ side = "rider", tier = 3, wasTier = 2, up = true }, "Mia")
 	FX.OnBaller()
-	V.give(W)
-	W.db.vigSeen = nil
-	FX.OnVig()
 	W.ride = { id = "t1", driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = "done", arrivedAt = 1 }
 	W.Fire("RIDE", W.ride)
 	w:advance(3)
 	eq(M.GlowRun(), nil, "GLOW UP waits")
 	eq(M.BallerRun(), nil, "BALLER MODE does not start")
-	eq(W.db.vigSeen, nil, "the crown waits, and is not marked as seen")
 	cast = nil
 	w:advance(1.1)
 	eq(#c:findText("Thanks for riding"), 0, "no thanks: the card after a ride is gone")
-	eq(W.db.vigSeen, true, "the crown plays")
 	w:advance(12)
 	eq(M.GlowPending(), nil, "GLOW UP has played too")
 	done(w)

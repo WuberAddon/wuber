@@ -53,7 +53,7 @@ test("v300 call: drivers who are offered to nobody here, or are of another realm
 		end
 		if how == "left out" then
 			local real = W.IsHidden
-			W.IsHidden = function(k) return k ~= nil and k:find("^lock%a driver$") ~= nil or real(k) end -- stub: Net.Vig leaves them out
+			W.IsHidden = function(k) return k ~= nil and k:find("^lock%a driver$") ~= nil or real(k) end -- stub: Net.Update leaves them out
 		end
 		call(w, d, "Ann Rider", "Ratchet", "bb01")
 		eq(offers(w, "Ann Rider"), how == "listed" and 0 or 1, how .. (how == "listed" and ": five are cheaper, control: I am silent" or ": I am the first"))

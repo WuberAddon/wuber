@@ -86,6 +86,11 @@ test("money 265: a delayed earlier stage does not put the old cashier back as th
 	if not ride then return end
 	w:inject(T.ANITA, "A~1~" .. ride.id .. "~6000~5", "WHISPER", r)
 	w:advance(1)
+	-- (4.2.1: the driver summons first)
+	w:group({ T.ANITA, T.TESTCHAR })
+	w:advance(1)
+	w:summon(T.ANITA, T.TESTCHAR)
+	w:advance(1)
 	w:inject(T.ANITA, "S~1~" .. ride.id .. "~arrived~Bea Jones~Cal Brown", "WHISPER", r)
 	w:advance(1)
 	eq(r.W.ride.state, "arrived", "setup: arrived")

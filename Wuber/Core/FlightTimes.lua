@@ -2,7 +2,7 @@
 -- Purpose: real flight times with no other addon: records the player's own flights (TakeTaxiNode
 --   hook, take-off and landing), the estimate from the game's own flight splines and its calibration,
 --   the cheapest route's node ids for the map, and the flight map's calibration (TaxiNodePosition).
--- API: W.FlightRoute, W.OnTaxi, W.FlightLeft, Mod.resume, Mod.Estimate, Mod.MapOpened, Mod.MapClosed,
+-- API: W.FlightRoute, W.OnTaxi, W.FlightLeft, Mod.resume, Mod.Estimate, Mod.Plausible, Mod.MapOpened, Mod.MapClosed,
 --   Mod.Calibration, Mod.MapCal, Mod.FitAffine
 -- Internals: (none)
 -- Uses: Core.Places, Core.Flights
@@ -104,11 +104,11 @@ local function isBoat(a, b)
 end
 
 -- The route's flying seconds at FLY.SPEED (uncalibrated) and its other seconds (take-offs,
--- crossings); nil when the table can't route it or a leg has no length.
-local function rawEstimate(from, to, mine)
+-- crossings); nil when the table can't route it or a leg has no length. air: the route with no boat or zeppelin.
+local function rawEstimate(from, to, mine, air)
 	local FLY, s = W.FLY, side()
 	if type(FLY) ~= "table" or type(FLY.Route) ~= "function" or not s then return nil end
-	local path = FLY.Route(from, to, mine, s)
+	local path = FLY.Route(from, to, mine, s, air)
 	if type(path) ~= "table" or #path < 2 then return nil end
 	local lens = lensIndex()
 	local fly, other = 0, FLY.TAKEOFF
@@ -153,6 +153,18 @@ function Mod.Estimate(from, to, mine)
 	local secs = fly * Mod.Calibration() + other
 	if secs < W.FLY.MIN_SECS then return nil end
 	return math.floor(math.min(secs, W.FLY.MAX_SECS) + 0.5)
+end
+
+-- (4.2.1) Whether a time somebody else passes on (a, b: store keys) can be that flight.
+function Mod.Plausible(a, b, secs)
+	local from, to = exact(a), exact(b)
+	local fly, other = rawEstimate(from, to, false, true)
+	if not fly then
+		local here, there = (W.PlaceWorld(from)), (W.PlaceWorld(to))
+		return here == nil or there == nil or here == there
+	end
+	local est = fly * Mod.Calibration() + other
+	return secs >= est / 2 and secs <= est * 2
 end
 
 -- One own flight's ratio into the calibration (from, to: store keys); skipped when the estimate

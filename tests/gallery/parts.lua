@@ -79,7 +79,7 @@ local ORDER = { "cards", "rows", "buttons", "boxes", "sheet", "tall", "wide", "f
 function Page.cards()
 	local b = pane(0, 360, 620, say("Card kinds", "Kartenarten"))
 	local y = 44
-	for _, kind in ipairs({ "plain", "picked", "raised", "gold", "vig", "founder", "warn", "alert", "sheet", "float" }) do
+	for _, kind in ipairs({ "plain", "picked", "raised", "gold", "founder", "warn", "alert", "sheet", "float" }) do
 		if T.IsKind(kind) then
 			local card = T.Card(b, b.wide, 46, { kind = kind })
 			card:SetPoint("TOPLEFT", 0, -y)
@@ -137,8 +137,8 @@ function Page.rows()
 	end
 	item({ title = "Grimwick", who = "Grimwick", sub = say("Undercity Express", "Unterstadt-Express"), price = 5000, fav = true, dot = "good" })
 	item({ title = "Millicent Hexenmeisterin", who = "Millicent", sub = say("4 open seats · 12 minutes", "4 freie Plätze · 12 Minuten Wartezeit"), price = 25000, picked = true, dot = "waiting" })
-	item({ kind = "vig", title = "Zul'jara", who = "Zul", sub = say("WUBER HOUR", "WUBER-STUNDE"), price = 15000,
-		chips = { { id = "a", text = "VIG", tone = "vig" }, { id = "b", text = say("Danger nearby", "Gefahr in der Nähe"), tone = "warn" }, { id = "c", text = "x2", tone = "good" } } })
+	item({ kind = "gold", title = "Zul'jara", who = "Zul", sub = say("WUBER HOUR", "WUBER-STUNDE"), price = 15000,
+		chips = { { id = "a", text = say("New", "Neu"), tone = "caution" }, { id = "b", text = say("Danger nearby", "Gefahr in der Nähe"), tone = "warn" }, { id = "c", text = "x2", tone = "good" } } })
 	item({ kind = "warn", title = "Tobi", who = "Tobi", sub = say("Not in range, move closer", "Außer Reichweite, geh näher heran"), subTone = "warn", price = 5000 })
 	item({ title = "Morgana", who = "Morgana", sub = say("Offline since 21:47", "Offline seit 21:47 Uhr"), price = 7000, off = say("She is offline", "Sie ist offline") })
 	item({ title = say("Ratchet", "Ratschet"), icon = "pin", sub = say("Rated 4 of 5", "Bewertet mit 4 von 5"), stars = 4, offer = { label = say("Again", "Noch einmal"), act = "x" } },

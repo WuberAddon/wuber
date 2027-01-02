@@ -122,12 +122,6 @@ local STATES = {
 	end, check = function(d)
 		eq(d.drivers[1].tone, "gold") eq(d.drivers[1].crown, "creator") eq(d.drivers[1].dim, false)
 	end },
-	{ id = "vig", set = function(s)
-		driver(s, "eve ember", "Ratchet")
-		s.vig = "eve ember"
-	end, check = function(d)
-		eq(d.drivers[1].tone, "accent") eq(d.drivers[1].crown, "vig")
-	end },
 	{ id = "shared_place", set = function(s)
 		driver(s, "bob stone", "Gadgetzan", "busy", 1000)
 		driver(s, "cal cole", "Gadgetzan", "open", 9000)
@@ -267,11 +261,10 @@ local STATES = {
 
 local function setup(s, st)
 	clear(s)
-	s.creator, s.vig = nil, nil
+	s.creator = nil
 	s.w:placePlayer(s.r.player, st.spot or "Orgrimmar")
 	if st.set then st.set(s) end
 	s.W.IsCreator = function(key) return key ~= nil and key == s.creator end
-	s.W.IsVig = function(key) return key ~= nil and key == s.vig end
 end
 
 for _, st in ipairs(STATES) do
@@ -553,7 +546,7 @@ test("v3.world data: what is drawn is what the data says", function()
 		local s = world({ faction = side, spot = side == "Horde" and "Orgrimmar" or "Stormwind" })
 		local Mod, W = s.Mod, s.W
 		setup(s, {})
-		s.creator, s.vig = "dee dark", "eve ember"
+		s.creator = "dee dark"
 		-- (no two places so close that the drawing pushes their pins apart: each pin must stand where the data says)
 		driver(s, "bob stone", "Ratchet", "open", 5500, { queue = 1 })
 		driver(s, "cal cole", "Ratchet", "busy", 100)
@@ -590,7 +583,7 @@ test("v3.world data: what is drawn is what the data says", function()
 			ok(p, e.key .. " has a pin")
 			eq(e.offer.label, tipOf(p, "title")) eq(e.offer.tip, tipOf(p, "text"))
 			eq(e.count or "", p.count:GetText() or "")
-			eq(e.crown == "creator", (p.crown and p.crown:IsShown()) == true) eq(e.crown == "vig", (p.vigCrown and p.vigCrown:IsShown()) == true)
+			eq(e.crown == "creator", (p.crown and p.crown:IsShown()) == true)
 			if p.tag and p.tag:IsShown() then ok(e.tag, e.key .. " has a price tag") end
 			placed(e, p, 0, 2, e.key .. "'s pin") -- (its foot, 2 under the spot)
 		end

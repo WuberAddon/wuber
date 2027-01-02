@@ -4,6 +4,7 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local X = dofile(T.dir .. "/v3_slots_request/setup.lua")(T)
 local C = X.C
+local turns = dofile(T.dir .. "/lib/turns.lua")(T) -- whose turn it is for this rider
 
 local function reload(S)
 	S.r = S.w:reload(S.r)
@@ -17,6 +18,8 @@ for _, page in ipairs(X.PAGES) do
 	for _, fight in ipairs({ false, true }) do
 		test(("slots-request reload: %s%s: nothing is asked by itself, and the page books at its first click"):format(page.id, fight and ", in a fight" or ""), function()
 			local S = X.scene({ second = { price = 10200 } })
+			-- (4.2.1: after the /reload these two close fares take turns as in the game, and whose turn it is, is each rider's own: here Anita's)
+			turns(S.r, T.ANITA, T.BOB)
 			page.open(S)
 			if fight then C.fightStuck(S) end
 			local x, y = X.middle(X.button(S))

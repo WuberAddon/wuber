@@ -377,6 +377,9 @@ function L.SimAccept()
 	local me = L.me
 	acceptedFrom = driver
 	L.simAccepted = L.Now()
+	-- (4.2.1) The game shows no summon box in test mode, so the ride is told of this pretend one.
+	local W = W_()
+	if W and type(W.ride) == "table" then W.ride.sawBox = true end
 	send(driver, "SIM~accept~" .. (str(me) or "?"))
 	L.Log("sim", "accepted " .. driver)
 	return true

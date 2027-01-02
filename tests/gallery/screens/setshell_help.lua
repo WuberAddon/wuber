@@ -30,7 +30,6 @@ return {
 			"Nobody there? Click Ping drivers, or Tell me when a driver opens.",
 			"Wuber answers riders and thanks your driver for you. Settings can turn both off.",
 			"Where to get Wuber",
-			"To stop the note that says a newer Wuber is out, type /wuber updates off.",
 			"Got an idea?",
 			"Tell us what would make Wuber better.",
 		} },

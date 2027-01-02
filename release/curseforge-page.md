@@ -6,7 +6,7 @@
 
 **Never type "WTB summon" again.**
 
-WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [YouTube](https://www.youtube.com/@WuberAddon) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
 Wuber is a summoning service for WoW Forever: book a Warlock's summon like a ride, earn gold by selling summons, or deliver food & water to other players as a Mage.
 
@@ -27,11 +27,11 @@ Wuber is a summoning service for WoW Forever: book a Warlock's summon like a rid
 
 ## Wuber Eats: a Mage brings you food and water
 
-[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [YouTube](https://www.youtube.com/@WuberAddon) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
-Hungry or thirsty, and no Mage nearby? Open Wuber, press **Order water** or **Order food**, and a Mage comes to you with it. Our gnome courier is the face of Wuber Eats.
+Hungry or thirsty, and no Mage nearby? Open the **Eats** tab, pick a Mage and press **Order** (up to 6 stacks). The Mage comes to you. Our gnome courier is the face of Wuber Eats.
 
-- **Riders:** press Order water or Order food on the Ride screen. Wuber picks a Mage for you and chooses a stack. Check it, press Order, and wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
+- **Riders:** open the Eats tab, pick a Mage and press Order (up to 6 stacks). Wuber chooses a stack for you. Then wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
 - **Mages:** press Start delivering once. Set your own fee, see your stock at a glance and accept orders as they come in. The hand-over is a normal trade.
 - **Quiet by design:** Wuber Eats never opens a card by itself to offer you food or water. A small mark by the minimap button shows when Mages are delivering. Wuber Eats can be switched off in Settings or with `/wuber eats off`.
 - **Your gold stays yours:** Wuber never puts gold in a trade for you.
@@ -307,9 +307,4 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 Made with AI. Deal with it.
 
-**Watch Wuber being built, live:** [youtube.com/@WuberAddon/live](https://www.youtube.com/@WuberAddon/live) A cosy pixel village shows the work happening in real time, and you can help shape it.
-
-**Got an idea or found a bug? Type it in the live chat:**
-
-- For the addon, put the word **Wuber** in your message, e.g. *"Wuber idea: a sound when a summon is ready"* or *"Wuber bug: the map button does nothing"*
-- For the stream, put the word **village** in your message, e.g. *"village idea: add a fishing pond"* Every idea is saved and read. The best ones get built, and the stream shows them off with credit to "an idea from chat" (no names are ever shown). Cheers.
+**Wuber on YouTube:** [youtube.com/@WuberAddon](https://www.youtube.com/@WuberAddon) Short videos on booking a summon, driving and Wuber Eats.

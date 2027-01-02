@@ -23,7 +23,7 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 
 **Never type "WTB summon" again.**
 
-WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [YouTube](https://www.youtube.com/@WuberAddon) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
 Wuber is a summoning service for WoW Forever: book a Warlock's summon like a ride, earn gold by selling summons, or deliver food & water to other players as a Mage.
 
@@ -44,11 +44,11 @@ Wuber is a summoning service for WoW Forever: book a Warlock's summon like a rid
 
 ## Wuber Eats: a Mage brings you food and water
 
-[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
+[Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [YouTube](https://www.youtube.com/@WuberAddon) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
-Hungry or thirsty, and no Mage nearby? Open Wuber, press **Order water** or **Order food**, and a Mage comes to you with it. Our gnome courier is the face of Wuber Eats.
+Hungry or thirsty, and no Mage nearby? Open the **Eats** tab, pick a Mage and press **Order** (up to 6 stacks). The Mage comes to you. Our gnome courier is the face of Wuber Eats.
 
-- **Riders:** press Order water or Order food on the Ride screen. Wuber picks a Mage for you and chooses a stack. Check it, press Order, and wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
+- **Riders:** open the Eats tab, pick a Mage and press Order (up to 6 stacks). Wuber chooses a stack for you. Then wait where you are: the Mage opens a trade, and you type the fee yourself. Want another rank or another Mage? Press More.
 - **Mages:** press Start delivering once. Set your own fee, see your stock at a glance and accept orders as they come in. The hand-over is a normal trade.
 - **Quiet by design:** Wuber Eats never opens a card by itself to offer you food or water. A small mark by the minimap button shows when Mages are delivering. Wuber Eats can be switched off in Settings or with `/wuber eats off`.
 - **Your gold stays yours:** Wuber never puts gold in a trade for you.
@@ -79,7 +79,7 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 
 ## Careful by design
 
-Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
+Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default Wuber sends only three chat lines by itself, all of them whispers: one back to someone asking for a summon in public chat (switch it off in Settings, Driving), one to a rider who whispered you when you gift their ride, so they know there is nothing to pay, and one thank-you to your driver after a ride (change it or switch it off in Settings). The greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 
@@ -99,7 +99,7 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 
 - **First-click Request summon:** Request summon works on the first click for players with a UI pack, ultrawide or multi-monitor setup, and `/wuber status` says whether the Request button is ready.
 - **Realm type learned by itself:** Wuber now works out your server's realm type automatically from the Wuber Helper's server list, from 3 or more other Wuber players on the same server, or from the realm type you picked in the Helper, so there is nothing to set up. If nothing knows it yet, one small card asks once with one tap. Your own pick in Settings always wins, and a learned type is never passed on to other players.
-- **Wuber Eats finds Mages faster:** When you are low on food or water (sitting down to eat or drink, or health or mana under half with nothing to eat or drink in your bags), Wuber now listens quietly for delivering Mages even while its window is shut (sending nothing while it listens, never in a fight, dungeon or raid). Opening Wuber Eats asks once (at most once a minute) so delivering Mages show within seconds instead of up to a minute.
+- **Wuber Eats finds Mages faster:** Opening Wuber Eats asks once (at most once a minute) so delivering Mages show within seconds instead of up to a minute.
 - **Clearer Wuber Helper messages:** When the Wuber Helper is installed but has no character ticked (or no list fetched yet), the signal bars now show amber instead of red, tell you how to fix it (open the Helper from its icon by the clock, tick this character, then type `/reload`), and open the help page instead of the download link when tapped.
 
 ## New in 2.8.0
@@ -343,10 +343,5 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 Made with AI. Deal with it.
 
-**Watch Wuber being built, live:** [youtube.com/@WuberAddon/live](https://www.youtube.com/@WuberAddon/live) A cosy pixel village shows the work happening in real time, and you can help shape it.
-
-**Got an idea or found a bug? Type it in the live chat:**
-
-- For the addon, put the word **Wuber** in your message, e.g. *"Wuber idea: a sound when a summon is ready"* or *"Wuber bug: the map button does nothing"*
-- For the stream, put the word **village** in your message, e.g. *"village idea: add a fishing pond"* Every idea is saved and read. The best ones get built, and the stream shows them off with credit to "an idea from chat" (no names are ever shown). Cheers.
+**Wuber on YouTube:** [youtube.com/@WuberAddon](https://www.youtube.com/@WuberAddon) Short videos on booking a summon, driving and Wuber Eats.
 <!-- DESCRIPTION-END -->

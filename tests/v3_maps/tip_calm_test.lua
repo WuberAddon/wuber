@@ -37,7 +37,6 @@ test("v3 maps tip: a pin's card has four lines at the most: who, where to, how m
 	local w, r, pins = world(0)
 	local W, L = r.W, r.W.L
 	W.IsFav = function() return true end
-	W.IsVig = function() return true end
 	W.PioneerKind = function() return "driver" end
 	local all = { service = "Lou's Portals", team = 1, queue = 2, seats = 0, rank = 60000, badge = "star" }
 	local function last(what, want, o)

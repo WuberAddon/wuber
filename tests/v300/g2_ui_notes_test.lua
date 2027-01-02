@@ -82,9 +82,8 @@ test("v300 notes: two drivers at one place on the map: the second one's crown st
 		f.SetSeed = function(_, n) set[#set + 1] = n end
 		return f
 	end
-	W.VigGold = function() return true end
 	local function paint(id)
-		Pins.Paint(pin, { key = id, name = id, service = id, state = "open", price = 50000, dest = "Ratchet", team = 1 })
+		Pins.Paint(pin, { key = id, name = id, service = id, state = "open", price = 50000, dest = "Ratchet", team = 1 }, false, nil, true)
 		return set[#set]
 	end
 	local ana, zed = paint("ana"), paint("zed")

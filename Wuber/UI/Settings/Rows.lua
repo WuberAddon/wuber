@@ -16,7 +16,7 @@
 -- Uses: UI.Kit
 -- Later: UI.Tips (IsOn, SetOn: the Tips switch), UI.Settings.Panel (linesFor), FX.Emblem (W.Emblem: the Pioneer emblem rows),
 --   UI.Rider.ListBar (SetFreeOnly)
--- Events: listens Listen NEWER_VERSION, FONT_READY, TEXT_SCALE; fires SETTINGS
+-- Events: listens Listen FONT_READY, TEXT_SCALE; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/settings/rows_test.lua
 -- Also tested in: tests/v3_setrows/toolkit_test.lua (Mod.Page), tests/v3_setrows/data_test.lua (Data, Value, Acts), tests/v3_setrows/screen_test.lua
@@ -110,6 +110,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
 	[W.L["Big button on screen"]] = W.L["show big button keep closed always waiting only in wuber"],
 	[W.L["Alerts in battlegrounds"]] = W.L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"], -- (2.8.2)
+	[W.L["Thank-you alerts"]] = W.L["thank you thanks thx alert alerts sound banner glow bell quiet mute"], -- (4.2.1) the search words of a settings row: what finds this switch in the search box
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
 	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)
@@ -178,10 +179,11 @@ end
 --     Drive.Bell, the alert character).
 --   once an hour for each person; never in combat, an instance or during a ride: Drive.AutoReply
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
+--   (4.2.1) the gift whisper: Drive.AutoLines (DR.TellGift). It has no switch of its own.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
 local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
-	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."],
-	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
+	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), one thank-you whisper to your driver after you pay (change or switch off in Settings), and one whisper to a rider when you gift their ride. Every other line waits for your click, unless you switched it on in Messages."],
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), one whisper that tells a rider who whispered you that their ride is a gift (after your click on \"Gift ride\", and only with \"How whispers leave\" on Button; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 -- (driver list, build C) the driver's note, what riders see about a driver, and the rider's switch for notes.
 -- Every word here is a DRAFT for the maintainer (listed in the pull request); none is shortened to fit.
 local LISTWORDS = W.LWords(function() return {
@@ -201,7 +203,7 @@ local LISTWORDS = W.LWords(function() return {
 	},
 	seenName = W.L["What riders see about you"],
 	seenShort = W.L["While open: your name, place, price and how busy you are. Closed: Wuber sends nothing about you."],
-	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."]
+	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."]
 		-- (2.8.2) the beacon's guild flag (D field 31): its own line, so the long text above keeps its translations
 		.. " " .. W.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that guildies who book you with Wuber ride free."],
 	showName = W.L["Show drivers' notes"],
@@ -564,8 +566,6 @@ end
 
 -- the footer under the window's section (UI.Settings.Panel's st.about)
 local function aboutText()
-	local v = type(W.NewerVersion) == "function" and S(call(W.NewerVersion)) or nil
-	if v then return W.Lf("Wuber %s · Wuber %s is out. Get it on CurseForge.\n/wuber opens this app.", tostring(W.VERSION or ""), v) end
 	return W.Lf("Wuber %s · summons on demand · wuber.io\n/wuber opens this app.", tostring(W.VERSION or ""))
 end
 
@@ -1616,7 +1616,6 @@ local function syncRiding()
 end
 -- [end]
 -- (round 11) a newer version trusted while Settings is open: its lines say so at once
-W.Listen("NEWER_VERSION", function() syncUpdates() end)
 W.Listen("FONT_READY", function() Mod.Refit() end)
 W.Listen("TEXT_SCALE", function() Mod.Refit() end)
 

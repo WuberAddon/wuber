@@ -1978,7 +1978,8 @@ local function requestToast(c)
 	local customers = DR and DR.customers
 	if type(customers) == "table" then
 		for _, other in pairs(customers) do
-			if other ~= c and other.state ~= "lead" and other.state ~= "done" then return end
+			-- (4.2.1: the note is for the first rider on an empty list; one who waits behind the others does not count)
+			if other ~= c and other.state ~= "lead" and other.state ~= "done" and not other.asksAgain then return end
 		end
 	end
 	local t = now()
@@ -2058,6 +2059,7 @@ function UI.DriveWantsClick()
 	if dr("Lock") then return false end
 	local plan = DR.button and DR.button.plan or dr("Plan")
 	if type(plan) ~= "table" or plan.paused then return false end
+	if dr("Opt", "thanksAlerts") == false and dr("ThanksOnly", plan) then return false end -- (4.2.1: only a thank-you left to send, and "Thank-you alerts" is off: no glow)
 	return plan.type == "macro" or plan.type == "click" or plan.color == "alert"
 end
 

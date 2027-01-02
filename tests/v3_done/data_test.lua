@@ -192,12 +192,11 @@ test("v3 done data: the next one is who can take the rider now, however the list
 	driver(r, "Eve Stone", "Undercity", 15000)
 	local bea = driver(r, "Bea Jones", "Undercity", 20000)
 	W.drivers["eve stone"].queue = 1
-	W.IsVig = function(key) return key == "eve stone" end
 	W.db.listButtons = true
 	local List = W.Mod("UI.Rider.ListBar")
 	for _, order in ipairs({ "best", "ready", "price" }) do
 		List.SetOrder(order)
-		eq(W.UI.Drivers()[1].key, "eve stone", order .. ": control: the VIG is first in the list")
+		eq(W.UI.Drivers()[1].key, "eve stone", order .. ": control: Eve is first in the list")
 		W.drivers[bea].price = 16000 -- (with a rider waiting, 1g 50s counts as 1g 72s)
 		eq(Mod.Data(SORRY).next.key, bea, order .. ": the one nobody waits for")
 	end

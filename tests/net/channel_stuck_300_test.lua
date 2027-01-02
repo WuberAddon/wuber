@@ -331,7 +331,8 @@ test("channel stuck 300: marks and messages that come back in the first five sec
 	T.clean(v.w)
 end)
 
--- Every name the player may try refuses them. Only a full log out empties the game's list, so the window and one line in chat say so.
+-- Every name the player may try refuses them. (3.0.4) Up to 3.0.3 the window and one line in chat told them to log out: wrong, as they are still
+-- found, and it cost a driver every channel held. Now nothing says so (tests/v304/no_red_box_test.lua has the rest).
 local REFUSED = "The game won't let you into Wuber's channels. Log out to the character screen and back in."
 local function said(c)
 	local n = 0
@@ -343,18 +344,21 @@ local function shown(c)
 	return false
 end
 for _, who in ipairs({ "driver", "rider" }) do
-	test("channel stuck 300: a " .. who .. " refused by every name is told to log out, in the window and once in chat", function()
+	test("channel stuck 300: a " .. who .. " refused by every name is not told to log out, in the window or in chat", function()
 		local v = stuck(who, 12)
 		if who == "driver" then T.goOnline(v.c) else v.c.W.UI.Toggle(true) end
 		v.w:advance(240)
 		eq(works(v), false, "the scene: in no name")
-		eq(said(v.c), 1, "one line in chat")
+		eq(select(2, v.c.W.ChannelNote()), "refused", "the scene: Wuber knows why")
+		eq(said(v.c), 0, "nothing in chat")
 		if who == "driver" then
 			local s = v.c.W.Driver.ReachState(v.w.time, v.c.W.Driver.ReachFacts())
-			eq(s.todo, REFUSED, "Can riders see you?")
-		else ok(shown(v.c), "the line in the window") end
+			ok(s.level == "ok" or s.level == "check", "Can riders see you? " .. s.level)
+			ok(not (s.todo or ""):find("Log out", 1, true), "nor there: " .. tostring(s.todo))
+		else eq(shown(v.c), false, "nothing in the window") end
 		v.w:advance(300)
-		eq(said(v.c), 1, "still one")
+		eq(said(v.c), 0, "still nothing")
+		eq(shown(v.c), false, "in the window neither")
 		T.clean(v.w)
 	end)
 	test("channel stuck 300: a " .. who .. " with a name that works is told nothing", function()
@@ -368,7 +372,7 @@ for _, who in ipairs({ "driver", "rider" }) do
 	end)
 end
 
-test("channel stuck 300: the advice helps: logged out and in again, a driver gets into a name that has room now", function()
+test("channel stuck 300: logged out and in again, a driver gets into a name that has room now", function()
 	local v = stuck("driver", 12)
 	T.goOnline(v.c)
 	v.w:advance(240)

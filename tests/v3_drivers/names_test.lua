@@ -10,8 +10,8 @@ local NAMES = { "Tamm Forrest", "Nerethis Shadowvale", "Bartholomewx Strongarmer
 local PRICES = { 5000, 30000, 125000, 1250000 }
 local KINDS = {
 	{ rank = 12, glow = 2, danger = 2, avgSummon = 28 },
-	{ rank = 5400, glow = 4, vig = true, avgSummon = 28 },
-	{ rank = 5400, glow = 4, vig = true, danger = 2, avgSummon = 28 },
+	{ rank = 5400, glow = 4, creator = true, wuberHour = true, avgSummon = 28 },
+	{ rank = 5400, glow = 4, creator = true, wuberHour = true, danger = 2, avgSummon = 28 },
 	{ rank = 640, glow = 1, danger = 1, state = "busy", queue = 3, team = 1 },
 	{ rank = 33, danger = 2, state = "paused", team = 1 },
 }

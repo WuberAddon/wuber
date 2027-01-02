@@ -20,8 +20,12 @@
 --   3.0.0: 3466 -> 3495 KB (limit 3600): 3575 KB measured. Against the code of the evening before a login holds 249 functions and 50 small tables more: Net/Clickers 51 functions, Eats/Handover 30, UI/Overpay 27, the small window 19, ICanClick 19, Team 15, FindClickers 14 and smaller ones. It makes as many frames as before (46): nothing new is built at login.
 --   3.0.3: 3495 -> 3535 KB (limit 3641): 3601 KB measured on a hosted machine, 1 KB over. What came: code of 3.0.1 to 3.0.3 (regulars, the sound
 --   and Danger switches, the closed and paused notices, the spellings of the places). No list and no screen is built at login for it.
+--   4.2.1: 3535 -> 3575 KB (limit 3682): 3641 KB measured in the checks of 4.2.1, right at the limit. The words of a thank-you (Drive/Careful.lua, 10 KB) were
+--   made at every login: they are made at their first use now. What is left is code: 94 functions and 32 small tables more than 4.2.0 (Net/DriverList 42
+--   functions, Net/Rides 13, Drive/Queue 11, Drive/AutoLines 6 and smaller ones). It makes as many frames as 4.2.0: no screen and no list is built at login
+--   for it. Measured 3626 KB locally with that (4.2.0: 3605 to 3621; one reading of the same code can be 16 to 20 KB off another).
 return {
-	memory = { login_kb = 3535, frozen_at = "3.0.3 (the limit is 3,641 KB: the code of 3.0.1 to 3.0.3)" }, -- KB one login holds after a full collect; measured 3575 with the last screens joined, before that 3528 to 3543 with 2.9.6 to 2.9.8 and the further channel names joined: their functions, nothing is built early (3412 with every screen, 3295 before)
+	memory = { login_kb = 3575, frozen_at = "4.2.1 (the limit is 3,682 KB: the code of 4.2.1)" }, -- KB one login holds after a full collect; measured 3575 with the last screens joined, before that 3528 to 3543 with 2.9.6 to 2.9.8 and the further channel names joined: their functions, nothing is built early (3412 with every screen, 3295 before)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

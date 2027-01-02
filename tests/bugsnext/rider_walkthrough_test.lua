@@ -1,6 +1,7 @@
 -- Rider walkthrough proof tests (expected failures on origin/main; un-pend as each issue is fixed).
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
+local turns = dofile(T.dir .. "/lib/turns.lua")(T) -- (4.2.1) whom this rider asks first at one fare is the rider's own order
 
 test("rider walkthrough: auto-booking shows sorry screen when last remaining driver goes unavailable",
 	function()
@@ -13,6 +14,7 @@ test("rider walkthrough: auto-booking shows sorry screen when last remaining dri
 	T.goOnline(a)
 	T.goOnline(b)
 	T.settle(w, 2)
+	turns(r, T.ANITA, T.BOB)
 	r.W.UI.Toggle(true)
 	w:advance(2.5)
 
@@ -230,6 +232,7 @@ local function reachSorryWithoutRide()
 	T.goOnline(b)
 	T.goOnline(c)
 	T.settle(w, 2)
+	turns(r, T.ANITA, T.BOB)
 	r.W.UI.Toggle(true)
 	w:advance(2.5)
 

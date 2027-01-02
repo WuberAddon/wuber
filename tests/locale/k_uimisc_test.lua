@@ -7,7 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local KEYS = {
 	"%d min ago", "%d h ago", "under a minute", "%d min", "%d h", "%d h %d min", "Take %s rides.",
-	"Your price is now %s.", "Update notes: on.", "Update notes: off.", "Advanced mode: on.", "Advanced mode: off.",
+	"Your price is now %s.", "Effects: off.", "Effects: full.", "Advanced mode: on.", "Advanced mode: off.",
 	"%s of %s", "Portal opening", "Arrived", "Ride", "Trips", "Pioneer emblem look %s.",
 	"Pioneer emblems: on, look %s. Art: %s.", "Pioneer emblems: off, look %s. Art: %s.",
 	"You drive with %s. Use its own window.", "All %s checks passed.",
@@ -87,10 +87,10 @@ test("locale k uimisc: slash command lines (UI/Commands.lua) are whole sentences
 	local W = germanClient(w).W
 	local out = said(W, "price 1g")
 	ok(out:find("[de] Your price is now ", 1, true), "German price line: " .. out)
-	out = said(W, "updates on")
-	ok(out:find("[de] Update notes: on.", 1, true), "German update notes line: " .. out)
-	out = said(W, "updates off")
-	ok(out:find("[de] Update notes: off.", 1, true), "German update notes off line: " .. out)
+	out = said(W, "fx off")
+	ok(out:find("[de] Effects: off.", 1, true), "German effects line: " .. out)
+	out = said(W, "fx on")
+	ok(out:find("[de] Effects: full.", 1, true), "German effects on line: " .. out)
 	local first = said(W, "advanced")
 	local second = said(W, "advanced")
 	ok((first .. second):find("[de] Advanced mode: on.", 1, true) and (first .. second):find("[de] Advanced mode: off.", 1, true), "German advanced lines: " .. first .. second)
@@ -99,8 +99,8 @@ test("locale k uimisc: slash command lines (UI/Commands.lua) are whole sentences
 	local e = englishClient(w2).W
 	out = said(e, "price 1g")
 	ok(out:find("Your price is now ", 1, true) and not out:find("[de]", 1, true), "English price line: " .. out)
-	eq(said(e, "updates on"), "Update notes: on.", "English update notes")
-	eq(said(e, "updates off"), "Update notes: off.", "English update notes off")
+	eq(said(e, "fx off"), "Effects: off.", "English effects line")
+	eq(said(e, "fx on"), "Effects: full.", "English effects on line")
 	first = said(e, "advanced")
 	second = said(e, "advanced")
 	ok((first .. second):find("Advanced mode: on.", 1, true) and (first .. second):find("Advanced mode: off.", 1, true), "English advanced lines: " .. first .. second)

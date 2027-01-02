@@ -13,7 +13,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local ME, SPOT, FAR = T.TESTCHAR, "Ratchet", "Orgrimmar"
 local MOVER, FAIR = "Moving Mm", { "Fair Ax", "Fair Bx" }
 
@@ -28,7 +28,7 @@ local function D(r, o)
 end
 local function say(w, r, name, o)
 	if type(o) == "number" then o = { price = o } end
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	w:inject(name, D(r, o), o.chat or "WHISPER", r)
 end
 local function rider(seed, name, opts)
@@ -172,7 +172,7 @@ test("296 settled: a price limit goes by the present price", function()
 	T.clean(s.w)
 end)
 
-test("296 settled: at the same price in the order nothing but the usual rules decides, a VIG mark neither; the lower present price is no help", function()
+test("296 settled: at the same price in the order nothing but the usual rules decides, a gold mark that an older release claims neither; the lower present price is no help", function()
 	local firsts = 0
 	for seed = 1, 6 do
 		local w, r = rider(seed, "Rider " .. string.char(64 + seed) .. "x")
@@ -185,8 +185,8 @@ test("296 settled: at the same price in the order nothing but the usual rules de
 			eq(names(list), before, "rider " .. seed .. ": the same order as before")
 		end
 		if r.W.DriversSorted()[1].name == MOVER then firsts = firsts + 1 end
-		V.mark(r.W, "Fair Cx")
-		eq(names(r.W.DriverList.Sorted("best")), before, "a VIG mark changes nothing at one price in the order")
+		say(w, r, "Fair Cx", { price = 9000, f = { [25] = "1", [34] = "1" } })
+		eq(names(r.W.DriverList.Sorted("best")), before, "the claim changes nothing at one price in the order")
 		T.clean(w)
 	end
 	ok(firsts < 6, "the lowered one is not first for everybody")

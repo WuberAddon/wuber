@@ -17,15 +17,10 @@ return {
 	{
 		id = "[signal] <Frame> @Phone.lua",
 		on = "home",
-		does = "Clicking the signal badge opens the Helper copy box (when missing/stale) or the connection status Help page.",
+		does = "Clicking the signal badge opens the connection status Help page, whatever the Helper's state.",
 		check = function(ctx)
-			local hs = type(ctx.W.HelperStatus) == "function" and ctx.W.HelperStatus() or "mac"
-			if hs == "none" or hs == "stale" then
-				local box = ctx.W.UI.HelperCopyBox and ctx.W.UI.HelperCopyBox()
-				eq(box and box:IsShown() == true, true, "Helper copy box opened when Helper is missing/stale")
-			else
-				eq(ctx.W.UI.HelpShown(), true, "Help overlay opened for connection status")
-			end
+			eq(ctx.W.UI.HelpShown(), true, "Help overlay opened for connection status")
+			eq(rawget(ctx.c.env, "WuberHelperCopyBox"), nil, "no Helper copy box")
 		end,
 	},
 	{

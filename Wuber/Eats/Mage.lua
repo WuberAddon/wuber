@@ -30,6 +30,8 @@
 -- The waits are saved, so that a /reload does not ask once more. (Tests of both: tests/eats/mage_listed_test.lua.) The truth: Eats.Unheard gives the
 -- console's line while nobody can hear the Mage on the channel (off it, refused by every name, or no beacon came back).
 -- Being in a copy of the channel of her own cannot be seen from here: her echo comes back there.
+-- (4.2.1) The quiet listen of 2.8.3, told below, joins no channel any more (Mod.role in Net.ChannelSlots): players who only sat down to eat took places
+-- there from riders and drivers. The mark at the minimap shows the Mages that were heard while Wuber was in use. How it was until then:
 -- (2.8.3) The quiet listen, Eats.Listening: while the player is low (sitting down to eat or drink
 -- bought food; health under half with no food, or mana under half with no drink, nothing conjured of that kind)
 -- Net.ChannelSlots holds the faction's channel name as for a rider, window shut too, so the mark at the minimap can find the
@@ -40,7 +42,7 @@
 -- beacon says "on 0" (buyers drop the row at once, old versions too) and an order is answered "busy"; an order already
 -- accepted goes on. The once-a-second tick sees it start and end (no event of its own), and sends "on 1" at once when it ends.
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
--- Later: Net.Base (away, clock, fb), Net.Channels (state, clock, mayJoin), Net.ChannelSlots (shutOut), Net.Counts (W.CountBelieved: the rank heard), Drive.Team (DR.GroupChannel), Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
+-- Later: Net.Base (away, clock, fb), Net.Channels (state, clock, mayJoin), Net.ChannelSlots (shutOut), Net.Slots (refused), Net.Counts (W.CountBelieved: the rank heard), Drive.Team (DR.GroupChannel), Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, On PLAYER_LOGOUT, On PLAYER_ENTERING_WORLD, UNIT_AURA, BAG_UPDATE_DELAYED, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers", "heard")
 -- Standalone: no
 -- Test: tests/eats/mage_test.lua
@@ -744,7 +746,7 @@ local function unheardWhy()
 		if t - sent.offAt < OFF_WAIT then return sent.why end
 		if type(C.mayJoin) == "function" and not C.mayJoin() then return "full" end
 		local CS = netMod("Net.ChannelSlots")
-		return CS.shutOut and CS.shutOut() and "refused" or "off" -- (3.0.0: no name is left to try, as Net.Slots tells drivers and riders)
+		return CS.shutOut and CS.shutOut() and "refused" or "off" -- (3.0.0: no name is left to try; 4.2.1: only for the log and the bug report, Eats.Unheard)
 	end
 	sent.offAt = nil
 	if sent.waitOn ~= W.CHANNEL then sent.waitFrom, sent.waitAt = nil, nil end -- (she moved: her next beacon tells)
@@ -770,12 +772,16 @@ local function lookHeard()
 	W.Fire("EATS", "heard")
 end
 
--- Eats.Unheard() -> the line that says why nobody hears this Delivering Mage on the channel (words and why), or nil
+-- Eats.Unheard() -> the line that says why nobody hears this Delivering Mage on the channel (words and why), or nil. (4.2.1) Where the game refuses
+-- Wuber's channel names there are no words, only the why: the old line told the Mage to log out, and that mends nothing. Buyers still find the Mage by
+-- whisper, and Wuber keeps trying.
 function Eats.Unheard()
 	local why = delivering and not paused and sent.why or nil
 	if why == "account" then return W.L["This account can't send addon messages: listening only."], why end -- drawn by the console's status T.Para line (wraps; the console grows)
 	if why == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], why end -- drawn by the console's status T.Para line (wraps; the console grows)
-	if why == "refused" then return W.L["The game won't let you into Wuber's channels. Log out to the character screen and back in."], why end -- drawn by the console's status T.Para line (wraps; the console grows)
+	-- (4.2.1: the channel was refused, now or since the Mage has been off it: no words)
+	local refused = netMod("Net.Slots").refused
+	if why == "refused" or why == "off" and not W.OnNetwork() and refused and refused() then return nil, why end
 	if why then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], why end -- drawn by the console's status T.Para line (wraps; the console grows)
 	return nil
 end
@@ -955,8 +961,8 @@ function Eats.Low()
 	return false
 end
 
--- Eats.Listening() -> true while Wuber listens for Mages' beacons in the background (Net.ChannelSlots holds the channel
--- name as for a rider whose window is open). Nothing is sent for it. last: the answer as it was last given, no new look.
+-- Eats.Listening() -> true while the player is low and could use a Mage. last: the answer as it was last given, no new look.
+-- (4.2.1) Nothing is joined for it any more, and nothing is sent: see the top of this file.
 function Eats.Listening(last)
 	local t = clock()
 	if last or low.listenAt and t >= low.listenAt and t - low.listenAt < LISTEN_LOOK then return low.listening end
@@ -965,7 +971,7 @@ function Eats.Listening(last)
 	if W.db and W.db.eatsMark ~= false and Eats.IsOn() and call(Eats.IsMage) ~= true
 		and not Mod.inRaidOrInstance() and not Mod.orderLive()
 		and W.Plain(call(rawget(_G, "UnitIsDeadOrGhost"), "player")) ~= true then
-		-- (never starts in a fight: the channel name is joined after it; one already held stays)
+		-- (never starts in a fight; one that is on already goes on)
 		if (low.listening or not W.InCombat()) and Eats.Low() then low.lowAt = t end
 		on = low.lowAt ~= nil and t >= low.lowAt and t - low.lowAt <= LISTEN_TAIL
 	end

@@ -196,7 +196,7 @@ test("v24 diet: saved autoTrade false stays off after login and after opening Se
 	T.clean(w)
 end)
 
-test("v24 diet: typed commands toggle away, wants, sharenotes and updates", function()
+test("v24 diet: typed commands toggle away, wants and sharenotes", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
@@ -209,12 +209,6 @@ test("v24 diet: typed commands toggle away, wants, sharenotes and updates", func
 	d:slash("/wuber drive sharenotes off")
 	eq(d.W.Drive.opts().shareNotes, false, "shareNotes off")
 	ok(d:said("Sharing notes with your own accounts: off%."), "sharenotes off printed")
-	d:slash("/wuber updates off")
-	eq(d.env.WuberDB.updateNotes, false, "updateNotes false")
-	ok(d:said("Update notes: off%."), "updates off printed")
-	d:slash("/wuber updates on")
-	ok(d.env.WuberDB.updateNotes ~= false, "updateNotes back on")
-	ok(d:said("Update notes: on%."), "updates on printed")
 	T.clean(w)
 end)
 

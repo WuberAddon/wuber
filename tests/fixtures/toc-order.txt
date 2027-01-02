@@ -15,7 +15,6 @@ Core\PioneerList.lua
 Core\Stats.lua
 Core\Runtime.lua
 Core\Log.lua
-Core\Proof.lua
 Core\Perf.lua
 Core\Words.lua
 Core\Places.lua
@@ -38,7 +37,6 @@ Net\Rides.lua
 Net\Favourites.lua
 Net\Notes.lua
 Net\Discovery.lua
-Net\Vig.lua
 Net\HelperChannels.lua
 Net\Outreach.lua
 Net\Heard.lua

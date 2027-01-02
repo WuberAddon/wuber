@@ -163,8 +163,6 @@ return function(Hunt)
 			want = function(k) return k == "mapPins" or k == "plates" or k == "emblems" or k == "myEmblem" or k == "minimap" end },
 		{ id = "settings.sound_switch", name = "Sound", section = "sound", text = "The Sounds switch changes when you click it, and keeps that after a /reload.",
 			want = function(k) return k == "sound" end },
-		{ id = "settings.window_switches", name = "This window", section = "window", text = "The Tell me about updates switch changes when you click it, and keeps that after a /reload.",
-			want = function(k) return k == "updateNotes" end },
 	}
 	for _, f in ipairs(FAMILIES) do
 		Hunt.promise{

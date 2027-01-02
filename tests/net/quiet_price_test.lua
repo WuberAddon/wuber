@@ -4,6 +4,7 @@
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 local allocKB = dofile(T.dir .. "/lib/alloc.lua")(T.H)
+local turns = dofile(T.dir .. "/lib/turns.lua")(T)
 
 -- a D heard on the channel. o: dest, price, state, queue, team, rank, speed (usual summon), hour (WUBER HOUR), ver, ahead
 local function beacon(w, name, o)
@@ -110,17 +111,13 @@ test("quiet price: from 1g on a cheap driver is picked like anyone else, however
 		eq(list[#list].name, "Low Lock", c[1] .. ": asked last")
 		eq(offered(r)["Low Lock"], nil, c[1] .. ": offered first to nobody")
 	end
-	-- one who let this player down is after the others, a cheap one too; a VIG mark changes nothing
+	-- one who let this player down is after the others, a cheap one too
 	beacon(w, "Low Lock", { price = 20000 })
 	local was = r.W.LetDown
 	r.W.LetDown = function(key) return key == "low lock" end
 	eq(DL.OpenFor("Ratchet")[1].name, "Aye One", "let down: the next one")
 	eq(DL.OpenFor("Ratchet")[5].name, "Low Lock", "and they are last")
 	r.W.LetDown = was
-	r.W.IsVig = function(key) return key == "bee two" end
-	local marked = names(DL.OpenFor("Ratchet"))
-	r.W.IsVig = function() return false end
-	eq(marked, names(DL.OpenFor("Ratchet")), "a VIG at 5g stands where the fare puts them")
 	T.clean(w)
 end)
 
@@ -129,12 +126,12 @@ test("quiet price: a free driver under 1g is before a dearer one who has riders 
 	for _, line in ipairs({ { ahead = 1 }, { ahead = 2 }, { queue = 1 }, { queue = 2, ahead = 2 } }) do
 		local w, r, DL = rider()
 		local UI, what = r.W.UI, ("9g with %d ahead, %d waiting: "):format(line.ahead or 0, line.queue or 0)
-		-- the driver list on the screen, the page's own plan and what a booking asks: one order
-		local function all(want, why)
+		-- the driver list on the screen, the page's own plan and what a booking asks: one order (lists: theirs, where it is another)
+		local function all(want, why, lists)
 			eq(names(DL.OpenFor("Ratchet")), want, what .. why .. ": asked")
 			eq(names(r.W.Booking.Plan("Ratchet").drivers), want, what .. why .. ": the page's plan")
-			eq(names(UI.Drivers(nil, "list")), want, what .. why .. ": the list on the screen")
-			eq(names(UI.Drivers(nil, "best")), want, what .. why .. ": Best")
+			eq(names(UI.Drivers(nil, "list")), lists or want, what .. why .. ": the list on the screen")
+			eq(names(UI.Drivers(nil, "best")), lists or want, what .. why .. ": Best")
 		end
 		beacon(w, "Low Lock", { price = 5000, ver = "2.9.11" })
 		beacon(w, "Dear Lock", { price = 90000, ver = "2.9.11", queue = line.queue, ahead = line.ahead })
@@ -147,22 +144,23 @@ test("quiet price: a free driver under 1g is before a dearer one who has riders 
 		-- both have riders: the fare and the line decide, as for everybody
 		beacon(w, "Low Lock", { price = 5000, ver = "2.9.11", queue = line.queue, ahead = line.ahead })
 		all("Low Lock,Dear Lock", "both have riders")
-		-- another one who is free: last again, whatever that one asks
+		-- another one who is free: last again, whatever that one asks. (4.2.1) Of the two dearer ones the cheaper is first in the lists, with a rider
+		-- or two ahead as without, and who is asked first is each rider's own turn. Beside a row that names who waits but nobody ahead the free one is first.
 		beacon(w, "Low Lock", { price = 5000, ver = "2.9.11" })
 		beacon(w, "Fair Lock", { price = 95000 })
-		all("Fair Lock,Dear Lock,Low Lock", "somebody else is free")
+		local turn = r.W.TieRank("dear lock") < r.W.TieRank("fair lock") and "Dear Lock,Fair Lock" or "Fair Lock,Dear Lock"
+		all((line.ahead and turn or "Fair Lock,Dear Lock") .. ",Low Lock", "somebody else is free", line.ahead and "Dear Lock,Fair Lock,Low Lock")
 		eq(quiet(r), "Low Lock", what .. "and is quiet again")
 		beacon(w, "Fair Lock", { price = 95000, state = "paused" })
 		beacon(w, "Dear Lock", { price = 90000, ver = "2.9.11" })
 		eq(names(DL.OpenFor("Ratchet")), "Dear Lock,Low Lock", what .. "the line is gone: both are free")
-		-- a favourite and a VIG stand where they stood
+		-- a favourite stands where they stood
 		beacon(w, "Dear Lock", { price = 90000, ver = "2.9.11", queue = line.queue, ahead = line.ahead })
 		r.W.ToggleFav("Dear Lock")
 		eq(names(DL.OpenFor("Ratchet")), "Dear Lock,Low Lock", what .. "the rider's favourite first")
 		r.W.ToggleFav("Dear Lock")
 		beacon(w, "Fair Lock", { price = 95000 })
-		r.W.IsVig = function(key) return key == "fair lock" end
-		eq(names(DL.OpenFor("Ratchet")), "Fair Lock,Dear Lock,Low Lock", what .. "a VIG who is free first")
+		eq(names(DL.OpenFor("Ratchet")), (line.ahead and turn or "Fair Lock,Dear Lock") .. ",Low Lock", what .. "no favourite any more: as before it")
 		T.clean(w)
 	end
 end)
@@ -214,6 +212,7 @@ end)
 
 test("quiet price: Best has the fare last, and a very low one behind everybody who can take the rider", function()
 	local w, r, DL = rider()
+	turns(r, "Busy Low", "Low Lock") -- (4.2.1: both ask 50s below: which of the two is first by the price alone is this rider's own order)
 	-- (2.9.6) what a driver says of themselves (summons made, usual time, a whole crew) moves nobody up past a lower fare, one by one
 	-- or all of it at once; until 2.9.5 each of them did, and this test asked for that
 	-- (2.9.8: 3g 50s, not 3g: up to half as much again shares the riders of a place, the test below)
@@ -243,14 +242,10 @@ test("quiet price: Best has the fare last, and a very low one behind everybody w
 	-- the orders the player asks for
 	eq(DL.Sorted("price")[1].name, "Busy Low", "Price is honest")
 	eq(DL.Sorted("ready")[1].name, "Low Lock", "Ready now is honest")
-	-- (3.0.0) a VIG mark moves nobody: a dearer one stays behind, a very low fare stays quiet
-	r.W.IsVig = function(key) return key == "same dear" end
-	eq(names(DL.Sorted("best")), "Same Cheap,Same Dear,Low Lock,Busy Lock,Busy Low", "a dearer VIG")
-	r.W.IsVig = function(key) return key == "low lock" or key == "same dear" or key == "busy low" end
-	eq(names(DL.Sorted("best")), "Same Cheap,Same Dear,Low Lock,Busy Lock,Busy Low", "nor a very low one")
+	eq(names(DL.Sorted("best")), "Same Cheap,Same Dear,Low Lock,Busy Lock,Busy Low", "Best as before")
 	eq(names(DL.Sorted("list")), "Same Cheap,Same Dear,Low Lock,Busy Lock,Busy Low", "in the list too")
-	eq(DL.Quiet("low lock"), true, "a VIG's very low fare is in no headline")
-	eq(DL.Quiet("busy low"), true, "a busy one with a very low fare is not")
+	eq(DL.Quiet("low lock"), true, "a very low fare is in no headline")
+	eq(DL.Quiet("busy low"), true, "nor is a busy driver's")
 	T.clean(w)
 end)
 
@@ -323,7 +318,7 @@ test("quiet price: every page's list of drivers follows the rider's sort: last u
 	bar.SetOrder("best")
 	eq(names(UI.Drivers()), "Fair Lock,Dear Lock,Low Lock,Busy Lock,Shut Lock", "Best: behind the others who are open")
 	eq(names(UI.Drivers()), names(DL.Sorted("list")), "the same order as the engine's")
-	eq(names(UI.Drivers()), names(DL.Sorted("best")), "and nobody with a VIG mark: the order Wuber picks by")
+	eq(names(UI.Drivers()), names(DL.Sorted("best")), "the order Wuber picks by")
 	bar.SetOrder("price")
 	eq(names(UI.Drivers()), "Low Lock,Fair Lock,Dear Lock,Busy Lock,Shut Lock", "Price: where the fare belongs")
 	bar.SetOrder("ready")

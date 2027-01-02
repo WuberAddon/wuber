@@ -123,7 +123,7 @@ local function pinsInto(pins, list, mapID)
 				onSpot[spot] = (onSpot[spot] or 0) + 1
 			end
 			p.tone = p.open and "accent" or d.state == "busy" and "amber" or "off"
-			p.founder, p.gold, p.glow = d.creator and true or false, d.vig and not d.creator or false, prominence(d, list)
+			p.founder, p.glow = d.creator and true or false, prominence(d, list)
 		end
 	end
 	return UI.CutAfter(pins, n)
@@ -131,7 +131,7 @@ end
 
 -- Mod.Data(arg, out): the map of where the player is. arg: { drivers = a list of drivers, own = true: the player's own pin too,
 --   map = another map, me = { x, y } or false on it, was = the map whose picture art is }
---   map, art (its tiles; nil: no picture), x, y (you, 0..1), zone, offline, pins { id, key, x, y, dx, dy (beside the spot, in pin widths), tone, open, founder, gold, glow }, own { x, y }
+--   map, art (its tiles; nil: no picture), x, y (you, 0..1), zone, offline, pins { id, key, x, y, dx, dy (beside the spot, in pin widths), tone, open, founder, glow }, own { x, y }
 function Mod.Data(arg, out)
 	out = out or {}
 	local mapID, x, y, zone = playerSpot()
@@ -155,7 +155,6 @@ function Mod.PinTip(key)
 	if d.creator then lines[1] = { W.L["Wuber founder"], "gold" } end
 	local words, tone = pioneer(d.key)
 	if words then lines[#lines + 1] = { words, tone } end
-	if d.vig then lines[#lines + 1] = { W.L["Very Important Geezer"], "amber" } end
 	lines[#lines + 1] = W.Lf("%s · to %s", d.who or d.name, W.PlaceLabel(d.dest))
 	lines[#lines + 1] = { W.GuildRideWith(d) and W.L["On the house"] or money(d.price), "gold" }
 	lines[#lines + 1] = { d.state == "open" and W.L["Click to request"] or W.L["Click to see this driver"], "glow" }
@@ -349,13 +348,13 @@ local function pinAt(m, i)
 	return p
 end
 
--- a crown over a pin, made when it is first needed: the founder's, or the gold one
-local function crown(p, field, on, key, kind)
-	if on and not p[field] then
-		p[field] = T.Crown(p, 18, key, kind)
-		p[field]:SetPoint("BOTTOM", p, "TOP", 0, -4)
+-- the founder's crown over a pin, made when it is first needed
+local function crown(p, on, key)
+	if on and not p.crown then
+		p.crown = T.Crown(p, 18, key)
+		p.crown:SetPoint("BOTTOM", p, "TOP", 0, -4)
 	end
-	if p[field] then p[field]:SetShown(on) end
+	if p.crown then p.crown:SetShown(on) end
 end
 
 local function hidePins(m, from)
@@ -546,8 +545,7 @@ local function paintPins(m, pins, ox, up, cw, ch)
 		p.ring:SetVertexColor(T.RGB(d.founder and "gold" or "white"))
 		p.halo:SetSize(size * 2.4, size * 2.4)
 		p.halo:SetVertexColor(T.RGB(d.founder and "gold" or "magenta", d.founder and 0.9 or d.glow * 0.8))
-		crown(p, "crown", d.founder, d.key)
-		crown(p, "vigCrown", d.gold, d.key, "gold")
+		crown(p, d.founder, d.key)
 		p:SetFrameLevel((N(m.dots:GetFrameLevel()) or 0) + (d.founder and 5 or 1))
 		if d.open and not p.pulse.running then p.pulse:Start() elseif not d.open and p.pulse.running then p.pulse:Stop() end
 		p:Show()

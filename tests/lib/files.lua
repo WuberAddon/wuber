@@ -135,8 +135,6 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Counts.lua",
 	-- 3.0.0: the driver's half of the call
 	"Net/Call.lua",
-	-- 2.9.6: the VIG mark's proof, and what a rider makes of other players' marks
-	"Core/Proof.lua", "Net/Vig.lua",
 	-- 3.0.0: the Pioneer Drivers with their numbers
 	"Core/PioneerList.lua",
 	-- living themes

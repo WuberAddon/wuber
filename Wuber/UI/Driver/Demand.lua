@@ -466,7 +466,12 @@ end
 local WHERE_MIN = 2 -- riders for the same place
 local function whereToDrive()
 	if D.Role and D.Role() ~= "driver" then return nil end
-	if W.Mod("UI.Driver.State").RidersHere() or (W.ChannelNote and W.ChannelNote()) then return nil end
+	if W.Mod("UI.Driver.State").RidersHere() then return nil end
+	-- (4.2.1) the reason counts as well as the line: where the game refuses Wuber's channel names there is a reason and no line, and Wuber hears too little
+	-- then to say that nobody drives to a place
+	local note, why = nil, nil
+	if W.ChannelNote then note, why = W.ChannelNote() end
+	if note or why then return nil end
 	local info = ridersLooking()
 	for _, e in ipairs(info and info.places or {}) do -- (most riders first)
 		if e.riders >= WHERE_MIN and e.newest and not isPlaceServedByOpen(e.place, info.manned) then return e end
@@ -817,7 +822,7 @@ end
 -- A place is one thing everywhere: the first of the page stands large beside the portal (buildFirst), every other one is a row
 -- (buildPlace): on the page, on the sheet and on the card of the side pane. The bar at a row's foot is its riders beside the place
 -- with the most of them (it.share), so the eye finds where they are asking before it reads a number.
-local TONE = { glow = "good", amber = "vig", teal = "coupon", muted = "quiet" } -- (the words lie on glass)
+local TONE = { glow = "good", amber = "caution", teal = "coupon", muted = "quiet" } -- (the words lie on glass)
 local ROW = { side = 12, air = 10, under = 3, gap = 10, pill = 32, bar = 3, over = 7 }
 local FIRST = { portal = 84, gap = 14, none = 120 }
 local PLACE_FIELDS = { "place", "title", "mark", "asks", "riders", "word", "tone", "rest", "share", "picked", "offer", "full", "tipText" }

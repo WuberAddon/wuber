@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local Old = dofile(T.dir .. "/lib/old_ways.lua")
+local turns = dofile(T.dir .. "/lib/turns.lua")(T)
 local test, eq, ok = T.test, T.eq, T.ok
 
 local ANA, BEA = T.ANA, T.BEA
@@ -29,6 +30,7 @@ local function fallbackCase(change)
 	makeDriver(w, ANA, "Ratchet", 5000)
 	makeDriver(w, BEA, "Ratchet", 6000)
 	T.settle(w)
+	turns(r, ANA, BEA) -- (4.2.1: close fares, and whom this rider asks first among them is the rider's own order)
 	local plan = r.W.Booking.Plan("Ratchet", 10000)
 	eq(#plan.drivers, 2, "setup: both drivers are in the plan")
 	ok(r.W.Booking.Start("Ratchet", 10000), "setup: the booking starts")

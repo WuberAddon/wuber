@@ -108,49 +108,19 @@ test("version two-digit: W.VerAtLeast and UI.Rider.Ride.verAtLeast handle two-di
 	T.clean(w)
 end)
 
-test("version two-digit: W.HeardVersion and W.NewerVersion trust newer two-digit releases and ignore prereleases", function()
-	local cases = {
-		{ mine = "2.9.9", peer = "2.9.10", want = "2.9.10" },
-		{ mine = "2.9.12", peer = "2.10.0", want = "2.10.0" },
-		{ mine = "2.99.99", peer = "3.0.0", want = "3.0.0" },
-		{ mine = "2.9.10", peer = "2.9.9", want = nil },
-		{ mine = "2.10.0", peer = "2.9.12", want = nil },
-		{ mine = "3.0.0", peer = "2.99.99", want = nil },
-		{ mine = "2.9.9", peer = "2.9.10-rc1", want = nil },
-		{ mine = "2.9.9", peer = "2.9.10-dev", want = nil },
-	}
-	for _, c in ipairs(cases) do
+test("version two-digit: a newer two-digit version is heard as it is and never told of; the wire keeps 2.9.10 and strips -rc1", function()
+	-- (4.2.1: the line that told of it is gone; what a driver says of their own version is still read whole)
+	for _, c in ipairs({ { "2.9.9", "2.9.10" }, { "2.9.12", "2.10.0" }, { "2.99.99", "3.0.0" }, { "2.9.10", "2.9.9" }, { "3.0.0", "2.99.99" } }) do
 		local w = T.newWorld({ realm = H.FOUNDER_REALM })
-		local r = T.rider(w, TESTCHAR, { version = c.mine })
+		local r = T.rider(w, TESTCHAR, { version = c[1] })
 		T.settle(w)
-		beacon(w, ANITA, c.peer)
-		eq(r.W.NewerVersion(), c.want, "founder " .. c.peer .. " vs mine " .. c.mine)
-		T.clean(w)
-	end
-
-	-- Two-player quorum agreement & upgrade clearing across two-digit boundaries
-	do
-		local w = T.newWorld({ realm = H.FOUNDER_REALM })
-		local r = T.rider(w, TESTCHAR, { version = "2.9.9" })
-		T.settle(w)
-		local W = r.W
-		beacon(w, ANITA, "2.9.10")
-		eq(W.NewerVersion(), "2.9.10", "founder 2.9.10 trusted over 2.9.9")
-		w:advance(86400 + 60) -- (2.9.6: for a day others do not raise the founder's word: own_word_first_296_test)
-		eq(W.NewerVersion(), "2.9.10", "a day later: still told")
-		W.HeardVersion(BOB, "2.10.0")
-		eq(W.NewerVersion(), "2.9.10", "one player 2.10.0 not yet trusted")
-		W.HeardVersion(CAL, "2.9.12")
-		eq(W.NewerVersion(), "2.9.12", "two players >= 2.9.12: trusts 2.9.12")
-		W.HeardVersion(BEA, "2.10.0")
-		eq(W.NewerVersion(), "2.10.0", "two players >= 2.10.0: trusts 2.10.0")
-		W.VERSION = "2.10.0"
-		eq(W.NewerVersion(), nil, "upgrading to 2.10.0 clears notice")
-		eq(W.HeardVersion(ANITA, "2.9.12"), false, "2.9.12 older than 2.10.0")
-		eq(W.HeardVersion(ANITA, "2.99.99"), true, "2.99.99 newer than 2.10.0")
-		eq(W.NewerVersion(), "2.99.99", "2.99.99 trusted")
-		W.HeardVersion(ANITA, "3.0.0")
-		eq(W.NewerVersion(), "3.0.0", "3.0.0 beats 2.99.99")
+		local told = r:toldOfNewer()
+		beacon(w, ANITA, c[2])
+		beacon(w, BOB, c[2])
+		beacon(w, CAL, c[2])
+		w:advance(40)
+		eq(#told, 0, c[2] .. " said by three to a " .. c[1] .. ": nothing told")
+		eq(r.W.db.newer, nil, "nothing saved")
 		T.clean(w)
 	end
 

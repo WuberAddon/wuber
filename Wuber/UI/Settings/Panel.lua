@@ -12,13 +12,13 @@
 --   helpWide, helpLayout, viewLayout, search, openSection, openResult, back, selectSection, sectionMove, pagesOf, mayTravel, coverTab,
 --   pushedShown, coverSoon, panelMove, syncGlassBackdrop, helpTitle, linesFor, placePara, paragraph, creditsInfo, creditsText,
 --   layoutCredits, optionsFrame (many also under their old names on UI.Settings.Pages, below);
---   sets UI.Settings.Rows.syncStarterNote (the notes under the starter list's row and the check's row)
+--   sets UI.Settings.Rows.syncStarterNote (the note under the starter list's row)
 -- One page at a time (3.0.0): on the glass nothing lies under a page that would show through it. Folded, Settings and Help come in from
 --   the right in place of the tab (or Help in place of Settings) and what was there comes back from the left (A.Push, A.PopPage, single);
 --   a section takes the place of the Settings home the same way. The 2.9 handset (a /reload straight after an update) has a painted
 --   wall behind each page: there the page travels over the tab, which dims. All of it inside st.pages, a frame the size of the window
---   that cuts them off. In combat the swap is at once (opts.secure). Unfolded, or when the call itself opens the window, a page
---   slides in a little. A move ends first on a fold, a close, a new open.
+--   that cuts them off. In combat the swap is at once (opts.secure). Unfolded, or when the call itself opens the window, Help
+--   slides in a little and Settings is there at once. A move ends first on a fold, a close, a new open.
 -- st.open: Settings is open, also while Help stands in its place (its panel is hidden then).
 -- Unfolded: the search box and the list of sections on the left (UI.Settings.Find), the chosen section's name and rows on the right
 --   (the scroll area shows only that section's range); a search shows its matches there instead. Help takes the whole pane.
@@ -147,9 +147,9 @@ function Mod.pagesOf(win)
 end
 
 -- Whether a panel may travel now: only in the folded window that was already open (unfolded, Settings and Help
--- are two panes wide: they keep the short slide they had).
+-- are two panes wide: Help keeps the short slide it had, Settings is there at once).
 function Mod.mayTravel(ui, wasShown)
-	if not wasShown or st.wide then return false end
+	if not wasShown or st.wide and not st.foldDue then return false end -- (foldDue: closed, Settings only kept its unfolded layout)
 	if (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1 then return false end
 	local F = UI.Fold
 	if type(F) == "table" and type(F.IsUnfolded) == "function" and F.IsUnfolded() then return false end
@@ -208,14 +208,20 @@ function Mod.panelMove(ui, panel, push)
 	return A.PopPage(panel, glass and (under or UI.GetTab(ui.tab):GetParent()) or st.under, opts)
 end
 
--- a page of ours comes; travels: folded, over a window that was open already
+-- a page of ours comes; travels: folded, over a window that was open already. Settings itself is there at once where it does not travel:
+-- the game walks every text under a frame for an animation on it (Theme/Anim.lua), and Settings holds hundreds
 local function arrive(ui, panel, travels, there)
 	if travels then
 		if there then Mod.coverTab(true) else Mod.panelMove(ui, panel, true) end
 	else
 		local under = below(panel)
 		if under and onGlass() then under:Hide() elseif under then coverBelow(under) end
-		A.SlideIn(panel, 40, 0.24)
+		if panel == st.panel then
+			panel:SetAlpha(1)
+			panel:Show()
+		else
+			A.SlideIn(panel, 40, 0.24)
+		end
 		Mod.coverTab(true)
 	end
 	Mod.coverSoon(ui)
@@ -228,9 +234,9 @@ local function leave(ui, panel, atOnce)
 		if under then under:Show() end
 	elseif Mod.mayTravel(ui, ui.win:IsShown()) then
 		Mod.panelMove(ui, panel, false)
-	elseif onGlass() then -- (two pages would show through each other while one fades)
+	elseif onGlass() or panel == st.panel then -- (two pages would show through each other while one fades)
 		panel:Hide()
-		if under then A.SlideIn(under, -24, 0.2) end
+		if under then under:Show() end
 	else
 		if under then under:Show() end
 		A.SlideOut(panel, 40, 0.18)
@@ -537,11 +543,9 @@ end
 local function syncStarterNote()
 	local d = Mod.Data("starter")
 	st.notes = st.notes or {}
-	local changed1, starterBelow = setRowNote(st.controls and st.controls["starter"], "starterNoteText", d.starter)
-	local changed2, checkBelow = setRowNote(st.controls and st.controls["check"], "checkNoteText", d.check)
-	st.notes.helperList = d.list and starterBelow or nil
-	st.notes.helperOutdated = d.outdated and (d.onStarter and starterBelow or checkBelow) or nil
-	return changed1 or changed2
+	local changed, starterBelow = setRowNote(st.controls and st.controls["starter"], "starterNoteText", d.starter)
+	st.notes.helperList = d.starter and starterBelow or nil
+	return changed
 end
 RowsMod.syncStarterNote = syncStarterNote
 
@@ -559,22 +563,16 @@ function Mod.SectionShows(key)
 	return r == "helper" or r == "driver"
 end
 
--- the notes under two rows: the Wuber Helper's list of names (under "List me in Wuber's starter list"), and that the Helper is out of
--- date (there too; under "Check my game" for who does not see that row)
+-- the note under "List me in Wuber's starter list": the Wuber Helper's list of names
 local function starterNotes()
 	local out, hl = {}, type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
 	if type(hl) == "table" and hl.count then
 		local checked = type(hl.checked) == "number" and hl.checked > 0
 		local hhmm = type(date) == "function" and date("%H:%M", checked and hl.checked or hl.made) or "00:00"
-		out.list = checked
+		out.starter = checked
 			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
 			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
 	end
-	out.outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
-	out.onStarter = Mod.isAdvanced() and Mod.SectionShows("driving")
-	local both = out.onStarter and out.outdated
-	out.starter = out.list and both and (out.list .. "\n" .. both) or out.list or both or nil
-	out.check = not out.onStarter and out.outdated or nil
 	return out
 end
 
@@ -582,16 +580,14 @@ function Mod.address() return S(W.UPDATE_URL) or "" end
 function Mod.playerKey() return W.myKey end
 function Mod.isAdvanced() return type(W.Advanced) == "function" and W.Advanced() == true end
 
--- Mod.Data("help")    -> { title, lines = the page's sentences (the first one large), address = { title, boxTip, note, url }, rows = { { id, title, sub,
+-- Mod.Data("help")    -> { title, lines = the page's sentences (the first one large), address = { title, boxTip, url }, rows = { { id, title, sub,
 --   label, buttonTip, act } ... }, footer }
--- Mod.Data("starter") -> { starter, check = the words under those two rows, or nil; list, outdated, onStarter = what they are made of }
+-- Mod.Data("starter") -> { starter = the words under the starter list's row, or nil }
 function Mod.Data(arg)
 	if arg == "starter" then return starterNotes() end
 	local out = { title = UI.HELP_TITLE, lines = {}, footer = UI.HELP_FOOTER,
-		-- the note that says a newer Wuber is out opens Help here: say how to turn it off (the typed command)
 		address = { title = W.L["Where to get Wuber"], url = Mod.address(),
-			boxTip = W.L["Click the box, then press Ctrl+C to copy the address."],
-			note = W.L["To stop the note that says a newer Wuber is out, type /wuber updates off."] } }
+			boxTip = W.L["Click the box, then press Ctrl+C to copy the address."] } }
 	for i, one in ipairs(UI.HELP) do out.lines[i] = one.text end
 	out.rows = {
 		{ id = "coach", act = "replay", title = W.L["How Wuber works"], sub = W.L["Five short tips: find a driver, pay, sell summons."], label = W.L["Replay"],
@@ -1020,19 +1016,24 @@ function Mod.fitDue(key)
 	return did
 end
 
--- folded: a section fills the page; unfolded: the list left, the section right
+-- folded: a section fills the page; unfolded: the list left, the section right. Closed while unfolded it keeps that layout, and its pages
+-- their width (st.foldDue): the window is mostly unfolded again when it opens next, and UI.OpenSettings folds it when not
 function Mod.foldLayout(unfolded)
 	if not (st.panel and st.nav) then return end
 	A.StopPage(st.pages) -- (design 2, N) a fold or unfold ends a page's move first
-	st.wide = unfolded and true or false
-	st.clip:ClearAllPoints()
-	st.clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", st.wide and WIDE.paneX or 0, -WIDE.clipTop)
-	st.clip:SetWidth(st.wide and WIDE.paneW or WIN_W)
-	fitPages(st.wide and WIDE.paneW or WIN_W)
-	st.secShown = nil
-	showIf(st.nav, st.wide)
-	UI.LayoutSettings()
-	if UI.HelpShown() then Mod.helpWide(st.wide) end
+	unfolded = unfolded and true or false
+	st.foldDue = not unfolded and st.wide and not st.open or nil
+	if not st.foldDue then
+		st.wide = unfolded
+		st.clip:ClearAllPoints()
+		st.clip:SetPoint("TOPLEFT", st.panel, "TOPLEFT", st.wide and WIDE.paneX or 0, -WIDE.clipTop)
+		st.clip:SetWidth(st.wide and WIDE.paneW or WIN_W)
+		fitPages(st.wide and WIDE.paneW or WIN_W)
+		st.secShown = nil
+		showIf(st.nav, st.wide)
+		UI.LayoutSettings()
+	end
+	if UI.HelpShown() then Mod.helpWide(unfolded) end
 end
 
 ---------------------------------------------------------------------------
@@ -1101,7 +1102,6 @@ local function buildHelp(win)
 	help.urlCard = T.Card(c, INNER, 60, { kind = "plain" })
 	help.urlHead = select(2, Mod.paragraph(help.urlCard, 0, d.address.title, "body", "white", "bold", INNER - HELP_X * 2, HELP_X))
 	help.urlBox = addressBox(help.urlCard, d.address)
-	help.urlNote = select(2, Mod.paragraph(help.urlCard, 0, d.address.note, "caption", "muted", "regular", INNER - HELP_X * 2, HELP_X))
 	help.rows = T.RowGroup(c, INNER)
 	for _, it in ipairs(d.rows) do
 		local r = help.rows:Row({ title = it.title, sub = it.sub, right = "button", value = it.label, subSlack = 1, tip = { title = it.label, body = it.buttonTip },
@@ -1142,7 +1142,7 @@ function Mod.helpLayout(w)
 	local uy = Mod.placePara(help.urlHead, 14, tw) + 8
 	help.urlBox:SetWidth(tw)
 	T.PlaceOnce(help.urlBox, "TOPLEFT", help.urlCard, "TOPLEFT", HELP_X, -uy)
-	uy = Mod.placePara(help.urlNote, uy + 32 + 10, tw) + 14
+	uy = uy + 32 + 14
 	help.urlCard:SetSize(inner, uy)
 	y = y + uy + 24
 	-- a tip, an idea
@@ -1189,12 +1189,12 @@ local function helpRange()
 	help.scrollMax = math.max(0, (help.height or 0) - (N(help.clip:GetHeight()) or 490))
 end
 
--- (E3b-06, H24-07) Help in the pane's width: unfolded it takes the whole of it and lays itself out again.
+-- (E3b-06, H24-07) Help in the pane's width: unfolded it takes the whole of it and lays itself out again (4.2.1: so it does at another window size).
 function Mod.helpWide(on)
 	if not help.panel then return end
 	on = on and true or false
-	if help.wide == on then return end
-	help.wide = on
+	if help.wide == on and help.epoch == T.scaleEpoch then return end
+	help.wide, help.epoch = on, T.scaleEpoch
 	local w = on and KitMod.WIDE_W or WIN_W
 	help.clip:ClearAllPoints()
 	Mod.helpTitle(w)
@@ -1322,8 +1322,9 @@ function UI.OpenSettings(where)
 	toRow()
 	UI.HoldSlots("settings", 0.3)
 	W.Fire("PAGE")
+	if st.foldDue then Mod.foldLayout(false) end -- (it was closed unfolded, and the window is folded now)
 	-- (design 2, N) folded, Settings is a page pushed in from the right; unfolded (the PAGE above unfolds the
-	-- window) or with the window just opened it keeps its short slide
+	-- window) or with the window just opened it is there at once
 	arrive(ui, st.panel, Mod.mayTravel(ui, wasShown), there)
 	-- the page layout (wide window) puts the section back to its top: scroll to the row again
 	UI.Refresh(true)
@@ -1361,7 +1362,7 @@ function Mod.openFeedback()
 end
 
 -- Opens the page (from "settings", "home" or "status"). Returns true when it shows.
--- where = "address": scrolled to "Where to get Wuber" (the newer-version note)
+-- where = "address": scrolled to "Where to get Wuber"
 function UI.OpenHelp(from, where)
 	if not W.modules["UI.Settings.Pages"] then return false end
 	local ui = window()

@@ -137,7 +137,7 @@ test("v3 riding page: words take the portal's room, the portal never gets too sm
 end)
 
 test("v3 riding page: BALLER MODE turns the portal gold for a moment, and a golden ride keeps its gold", function()
-	for _, id in ipairs({ "arrived", "vig" }) do
+	for _, id in ipairs({ "arrived", "creator_portal" }) do
 		local w, c = S.scene(id)
 		local s = pageOf(c)
 		local colours, real = {}, s.portal.Set

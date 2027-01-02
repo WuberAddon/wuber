@@ -50,6 +50,23 @@ class Releases(unittest.TestCase):
         self.assertNotIn("streamer-kit", str(body))
         self.assertNotIn("STREAMER KIT NOTES", str(body))
 
+    def test_only_a_preview_lists_a_version_without_a_tag(self):
+        cfg = {"version": "4.2.1", "github": "https://example.invalid"}
+        with mock.patch.object(bs, "git", lambda *a: "v4.2.0\n"), mock.patch.object(bs, "github_releases", dict):
+            self.assertNotIn('id="v4-2-1"', bs.changelog_page(cfg)["body"])
+            self.assertEqual([v for v, _, _ in bs.release_notes("4.2.1")], ["4.2.1", "4.2.0"])
+            self.assertIn('id="v4-2-1"', bs.changelog_page(dict(cfg, preview=True))["body"])
+
+    def test_an_extra_line_is_only_on_the_website(self):
+        with mock.patch.object(bs, "git", lambda *a: "v4.2.1\n"), mock.patch.object(bs, "github_releases", dict):
+            notes = {v: h for v, h, _ in bs.release_notes()}
+        self.assertEqual(notes["4.2.1"].count("https://youtu.be/6GaAJ5y2Y0Y"), 1)
+        for f in ("docs/release-notes-4.2.1.md", "release/CHANGELOG-4.2.1.md"):   # what the stores and GitHub show
+            self.assertNotIn("youtu", bs.read(os.path.join(bs.ROOT, f)))
+        self.assertEqual(bs.site_extras("4.2.0", "text\n"), "text\n")
+        with self.assertRaises(SystemExit):
+            bs.site_extras("4.2.1", "no such place\n")
+
     def test_download_count_leaves_out_other_tags(self):
         def http(url, headers=None, timeout=10):
             if "api.github.com" in url:
@@ -87,7 +104,7 @@ def video_data(page):
 
 class Video(unittest.TestCase):
     def test_no_id_builds_nothing_about_a_video(self):
-        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="", wuber_hour_video="", wuber_hour_video_date="")
+        code, pages = build(eats_video="", eats_video_date="", wuber_hour_video="", wuber_hour_video_date="")
         self.assertEqual(code, 0)
         for name, page in pages.items():
             for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
@@ -108,20 +125,6 @@ class Video(unittest.TestCase):
         self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
         self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
         self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
-
-    def test_the_home_page_shows_the_baller_mode_video(self):
-        code, pages = build(eats_video="", eats_video_date="", baller_video=TEST_ID, baller_video_date="2026-01-03")
-        self.assertEqual(code, 0)
-        home = pages[""]
-        self.assertEqual(home.count('id="video"'), 1)
-        self.assertLess(home.index('id="baller"'), home.index('id="video"'))
-        self.assertLess(home.index('id="video"'), home.index('id="eats"'))
-        self.assertNotIn("<iframe", home)
-        self.assertIn("#baller", pages["privacy"])
-        self.assertNotIn("guides/wuber-eats/#video", pages["privacy"])
-        data = video_data(home)
-        self.assertEqual(len(data), 1)
-        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT2M59S", "2026-01-03"))
 
     def test_nothing_is_loaded_from_youtube_before_the_click(self):
         guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]
@@ -331,9 +334,117 @@ class CurseForgeCount(unittest.TestCase):
         self.assertEqual(total, "70,000")
 
 
+    def test_our_service_counts_as_the_number_already_live(self):
+        down = {"api.curseforge.com": OSError("down"), "cfwidget": OSError("down"), "site.invalid": self.LIVE}
+        for answer, want in (('{"total": 71234, "at": 1}', "71,234"), ('{"total": 69000, "at": 1}', "70,000"),
+                             ('{"total": 100000000}', "70,000"), ('{"total": "99999"}', "70,000"), ('{"total": 80000.5}', "70,000"),
+                             ('{"total": true}', "70,000"), ("[]", "70,000"), ("<html>", "70,000"), (OSError("503"), "70,000")):
+            total, _, _ = self.run_with(dict(down, **{"/v1/downloads": answer}))
+            self.assertEqual(total, want, str(answer))
+
+
+# A page with two counts and the portal's label, a clock and a service made by the test; prints what the page shows.
+LIVE_COUNT_JS = r"""
+const fs = require("fs"), vm = require("vm");
+const [file, plan] = [process.argv[2], JSON.parse(process.argv[3])];
+const on = {}, asks = [], drawn = [];
+let clock = 1e12, every = null, frames = [];
+const el = () => ({ _t: "1,000", get textContent() { return this._t; }, set textContent(v) { this._t = v; drawn.push(v); } });
+const spots = [el(), el()];
+const label = { a: "1,000 Downloads across X", getAttribute() { return this.a; }, setAttribute(k, v) { this.a = v; } };
+const document = { readyState: "interactive", visibilityState: plan.hidden ? "hidden" : "visible",
+  querySelectorAll: () => spots, querySelector: () => label, addEventListener: (k, f) => { on[k] = f; } };
+const window = { addEventListener: (k, f) => { on[k] = f; }, AbortController, matchMedia: () => ({ matches: !!plan.still }),
+  requestAnimationFrame: f => frames.push(f), cancelAnimationFrame: () => { frames = []; } };
+const fetch = window.fetch = (url, opt) => {
+  asks.push([url, Object.keys(opt).sort().join(), opt.credentials, opt.referrerPolicy]);
+  const a = plan.answers[Math.min(asks.length, plan.answers.length) - 1];
+  if (a === "offline") return Promise.reject(new TypeError("Failed to fetch"));
+  return Promise.resolve({ status: a.status || 200, json: async () => JSON.parse(a.body) });
+};
+vm.runInNewContext(fs.readFileSync(file, "utf8"), { document, window, fetch, AbortController, Number, parseInt,
+  Date: { now: () => clock }, setTimeout: () => 1, clearTimeout: () => {}, setInterval: (f, ms) => { every = [f, ms]; } });
+const settle = async () => { await new Promise(r => setImmediate(r));
+  for (let t = 1; frames.length; t += 100) { const f = frames; frames = []; f.forEach(x => x(t)); } };
+(async () => {
+  const before = asks.length, seen = [];
+  on.load(); await settle(); seen.push(spots[0]._t);
+  for (const s of plan.steps || []) {
+    if (s === "show" || s === "hide") { document.visibilityState = s === "show" ? "visible" : "hidden"; on.visibilitychange(); }
+    else { clock += s * 60000; if (s >= 5) every[0](); }
+    await settle(); seen.push(spots[0]._t);
+  }
+  console.log(JSON.stringify({ before, seen, asks, drawn, every: every[1], label: label.a, same: spots[0]._t === spots[1]._t }));
+})();
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class LiveDownloadCount(unittest.TestCase):
+    """assets/downloads.js: shows a good new count, and keeps the number on the page for everything else."""
+    JS = os.path.join(bs.SITE, "assets", "downloads.js")
+
+    def page(self, *answers, **plan):
+        plan["answers"] = [a if isinstance(a, dict) or a == "offline" else {"body": a} for a in answers]
+        with tempfile.TemporaryDirectory() as tmp:
+            run = os.path.join(tmp, "run.js")
+            with open(run, "w", encoding="utf-8") as f:
+                f.write(LIVE_COUNT_JS)
+            r = subprocess.run(["node", run, self.JS, json.dumps(plan)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stderr, "")
+        return json.loads(r.stdout)
+
+    def test_a_good_answer_counts_up_everywhere(self):
+        got = self.page('{"total": 1234567, "at": 1}')
+        self.assertEqual(got["before"], 0)  # only after the page has loaded
+        self.assertEqual(got["seen"], ["1,234,567"])
+        self.assertTrue(got["same"])
+        self.assertEqual(got["label"], "1,234,567 Downloads across X")
+        steps = [int(s.replace(",", "")) for s in got["drawn"]]
+        self.assertGreater(len(set(steps)), 5)
+        self.assertEqual(steps, sorted(steps))
+
+    def test_reduced_motion_gets_the_number_at_once(self):
+        self.assertEqual(self.page('{"total": 2000}', still=True)["drawn"], ["2,000", "2,000"])
+
+    def test_everything_else_keeps_the_built_number(self):
+        for bad in ('{"total": 999}', '{"total": 1000}', '{"total": 0}', '{"total": -5}', '{"total": 2000.5}', '{"total": "2000"}',
+                    '{"total": null}', '{"total": true}', '{"total": [2000]}', '{"total": 100000000}', '{"total": 1e400}', "{}", "null",
+                    "[]", "<html>", "", "offline", {"status": 503, "body": '{"total": 2000}'}, {"status": 404, "body": ""}):
+            got = self.page(bad)
+            self.assertEqual((got["seen"], got["drawn"], got["label"]), (["1,000"], [], "1,000 Downloads across X"), str(bad))
+            self.assertEqual(len(got["asks"]), 1)
+
+    def test_it_asks_about_every_five_minutes_and_only_in_view(self):
+        good = ['{"total": %d}' % n for n in (1001, 1002, 1003, 1004)]
+        got = self.page(*good, steps=[5, "hide", 5, 5, "show", "hide", 1, "show", 5])
+        self.assertEqual(got["every"], 300000)
+        self.assertEqual(got["seen"], ["1,001", "1,002", "1,002", "1,002", "1,002", "1,003", "1,003", "1,003", "1,003", "1,004"])
+        self.assertEqual(self.page(good[0], hidden=True)["asks"], [])
+        # after a failure it tries again, and a lower number later changes nothing
+        self.assertEqual(self.page("offline", '{"total": 3000}', '{"total": 2000}', steps=[5, 5])["seen"], ["1,000", "3,000", "3,000"])
+
+    def test_nothing_is_sent_but_the_plain_request(self):
+        self.assertEqual(self.page('{"total": 2000}')["asks"], [[bs.DOWNLOADS_URL, "credentials,referrerPolicy,signal", "omit", "no-referrer"]])
+        js = bs.read(self.JS)
+        self.assertNotRegex(js, r"(?i)cookie|storage|innerHTML|console\.")
+        host = re.match(r"https://[^/]+", bs.DOWNLOADS_URL).group(0)
+        self.assertRegex(bs.read(os.path.join(bs.SITE, "templates", "base.html")), r"connect-src [^;]*" + re.escape(host))
+
+    def test_every_page_with_the_count_has_the_script(self):
+        for name in ("index.html", "download.html"):
+            self.assertIn("assets/downloads.js", bs.read(os.path.join(bs.SITE, "pages", name)))
+        for folder, _, names in os.walk(os.path.join(bs.SITE, "pages")):
+            for name in names:
+                text = bs.read(os.path.join(folder, name))
+                self.assertEqual("{{download" in text, "assets/downloads.js" in text, name)
+        self.assertIn("newest download count", bs.read(os.path.join(bs.SITE, "pages", "privacy.html")))
+
+
 class GrowingCounts(unittest.TestCase):
-    """Public 'Wuber is growing' card on home and Helper pages: uses only already-published download totals and
-    the 16 public Helper list JSONs, degrades cleanly offline, preserves privacy promises and honest wording."""
+    """The public 'Wuber is growing' card on the home page (published download totals only), the short page that says
+    the Wuber Helper is retired, and the privacy promises."""
 
     ROOT = os.path.dirname(HERE)
 
@@ -358,30 +469,38 @@ class GrowingCounts(unittest.TestCase):
             }
         return code, pages
 
-    def test_home_and_helper_render_growing_card_with_offline_fallback(self):
+    def test_home_renders_the_download_count(self):
         code, pages = self.build_pages(downloads_fallback=73456)
         self.assertEqual(code, 0)
+        page = pages["home"]
+        self.assertIn('id="growing"', page)
+        self.assertIn("Wuber is growing", page)
+        self.assertIn("73,456", page)
+        self.assertNotIn("{{", page)
+        # the counts that came from the Helper's lists are gone with it
+        self.assertNotIn("data-growing", page)
+        self.assertNotIn("counts.js", page)
 
-        for name in ("home", "helper"):
-            page = pages[name]
-            self.assertIn('id="growing"', page, name)
-            self.assertIn("Wuber is growing", page, name)
-            self.assertIn("73,456", page, name)
-            self.assertIn("assets/helper/counts.js", page, name)
-            # Live Helper tiles start hidden so offline / no-JS visitors never see broken zeros.
-            self.assertIn("data-growing-live hidden", page, name)
-            self.assertIn('data-growing-count="drivers"', page, name)
-            self.assertIn('data-growing-count="clickers"', page, name)
-            self.assertIn('data-growing-count="riders"', page, name)
-            self.assertIn("data-growing-status", page, name)
-            self.assertIn("data-growing-fallback", page, name)
-            self.assertIn("<noscript>", page, name)
-            self.assertNotIn("{{", page, name)
+    def test_helper_page_says_it_is_retired_and_offers_no_download(self):
+        # wuber.io/helper is written in the addon, so the page stays
+        code, pages = self.build_pages()
+        self.assertEqual(code, 0)
+        page = pages["helper"]
+        main = page[page.index('<main id="main">'):page.index("</main>")]
+        self.assertIn('content="noindex"', page)
+        for words in ("The Wuber Helper is retired", "You don't need it any more", "Wuber finds drivers by itself in the game",
+                      "Uninstall it like any other Windows app", 'href="../privacy/helper/"'):
+            self.assertIn(words, main)
+        self.assertNotRegex(main, r"(?i)apps\.microsoft|releases|\.zip|download|<(?:form|script|iframe)\b")
 
-        self.assertIn('href="./helper/#growing"', pages["home"])
-        self.assertIn('id="helper-counts"', pages["helper"])
-        self.assertIn('href="#sends"', pages["helper"])
-        self.assertIn('href="../privacy/helper/#public"', pages["helper"])
+    def test_no_menu_leads_to_the_helper_and_no_page_offers_it(self):
+        base = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
+        self.assertNotIn("helper/", base)
+        for folder, _, names in os.walk(bs.SITE):
+            for name in names:
+                if name.endswith((".html", ".txt", ".json")):
+                    path = os.path.join(folder, name)
+                    self.assertNotRegex(bs.read(path), r"(?i)apps\.microsoft\.com|microsoft store|get (?:the )?wuber helper", path)
 
     def test_honest_wording_and_privacy_promises_intact(self):
         code, pages = self.build_pages()
@@ -392,43 +511,28 @@ class GrowingCounts(unittest.TestCase):
         self.assertIn("sets no cookies, runs no analytics or tracking", pages["privacy"])
         self.assertIn("rides, prices, chat", pages["helper_privacy"])
         self.assertIn("never leave your PC", pages["helper_privacy"])
-        self.assertIn("gold, rides, prices, chat", pages["helper"])
-        self.assertIn("never leave your PC", pages["helper"])
 
-        # Inspect only the #growing card text on home and helper pages.
-        for name in ("home", "helper"):
-            m = re.search(r'<section[^>]*id="growing".*?</section>', pages[name], re.S)
-            self.assertIsNotNone(m, name + ": missing #growing section")
-            plain = re.sub(r"<[^>]+>", " ", m.group(0))
-            plain_lo = plain.lower()
-            self.assertIn('before wuber', plain_lo, name + ": explicit no-baseline disclaimer required")
-            self.assertNotIn("!", plain, name + ": no exclamation marks in body text")
-            for bad in ("free", "summons per hour", "summons/hour", "summons an hour", "vip", "reward", ".lua", ".py", "pull request", "claude", "gemini"):
-                self.assertNotRegex(plain_lo, r"\b" + re.escape(bad), name + ": forbidden wording: " + bad)
+        # Inspect only the #growing card text on the home page.
+        m = re.search(r'<section[^>]*id="growing".*?</section>', pages["home"], re.S)
+        self.assertIsNotNone(m, "missing #growing section")
+        plain = re.sub(r"<[^>]+>", " ", m.group(0))
+        plain_lo = plain.lower()
+        self.assertIn('before wuber', plain_lo, "explicit no-baseline disclaimer required")
+        self.assertNotIn("!", plain, "no exclamation marks in body text")
+        for bad in ("free", "summons per hour", "summons/hour", "summons an hour", "vip", "reward", ".lua", ".py", "pull request", "claude", "gemini"):
+            self.assertNotRegex(plain_lo, r"\b" + re.escape(bad), "forbidden wording: " + bad)
 
-    def test_css_supports_hidden_tiles_and_reduced_motion(self):
+    def test_css_keeps_the_growing_card_still(self):
         css = bs.read(os.path.join(bs.SITE, "assets", "site.css"))
         marker = "/* Wuber is growing:"
         self.assertIn(marker, css)
         self.assertIn(".growing-card", css)
-        self.assertIn("[data-growing-live][hidden]", css)
-        self.assertIn(".growing-fallback[hidden]", css)
         self.assertIn("prefers-reduced-motion:reduce", css)
         grow_css = css[css.index(marker):]
         self.assertNotIn("animation:", grow_css)
         self.assertNotIn("@keyframes", grow_css)
         self.assertNotIn("transition:", grow_css)
         self.assertNotRegex(grow_css, r"(?<!-)transform:")
-
-    def test_counts_js_runtime_via_node(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("node not installed")
-        res = subprocess.run(
-            [node, os.path.join(HERE, "test_helper_counts.js")],
-            capture_output=True, text=True, timeout=15,
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
 
 class SiteTemplateAndAssets(unittest.TestCase):

@@ -2171,10 +2171,10 @@ function T.FxFrame(fn, ...)
 	return f
 end
 
--- The creator's or VIG's crown at size on parent: W.FX.Crown, else the plain crown glyph in gold.
+-- The creator's crown at size on parent: W.FX.Crown, else the plain crown glyph in gold.
 -- Returns a frame (pos it with SetPoint).
-function T.Crown(parent, size, seed, look)
-	local f = T.FxFrame("Crown", parent, size, seed, look)
+function T.Crown(parent, size, seed)
+	local f = T.FxFrame("Crown", parent, size, seed)
 	if f then return f end
 	f = CreateFrame("Frame", nil, parent)
 	f:SetSize(size, size)
@@ -2196,20 +2196,10 @@ function T.BadgeTexture(id)
 	return nil
 end
 
--- T.SetBadgeIcon(tex, id[, gold]) -> drawn: the still icon of a badge id on a texture; gold: the VIG's gold one when there is.
-function T.SetBadgeIcon(tex, id, gold)
+-- T.SetBadgeIcon(tex, id) -> drawn: the still icon of a badge id on a texture.
+function T.SetBadgeIcon(tex, id)
 	local path = T.BadgeTexture(id)
 	if not path then return false end
-	local fx = W.FX
-	if gold and type(fx) == "table" and type(fx.BADGE_IDS) == "table" and type(fx.FrameCoords) == "function" then
-		for n, bid in ipairs(fx.BADGE_IDS) do
-			if bid == id then
-				tex:SetTexture(T.MEDIA .. "fx\\marks_gold")
-				tex:SetTexCoord(fx.FrameCoords("marks_gold", n - 1))
-				return true
-			end
-		end
-	end
 	tex:SetTexture(path)
 	tex:SetTexCoord(0, 1, 0, 1)
 	return true
@@ -2217,19 +2207,17 @@ end
 
 -- A driver badge (W.BADGES id) at size on parent. still: the face-on icon (T.BadgeTexture) and no
 -- effect sheet (driver cards); else W.FX.Badge (spins), else the same icon, else a plain star token.
--- gold: the VIG gold sheet cell (marks_gold.tga) when true.
-function T.DriverBadge(parent, id, size, still, gold)
+function T.DriverBadge(parent, id, size, still)
 	if type(id) ~= "string" or id == "" then return nil end
-	local useGold = gold == true
 	local path = T.BadgeTexture(id)
-	local f = not (still and path) and T.FxFrame("Badge", parent, id, size, useGold) or nil
+	local f = not (still and path) and T.FxFrame("Badge", parent, id, size) or nil
 	if f then return f end
 	if path then
 		f = CreateFrame("Frame", nil, parent)
 		f:SetSize(size, size)
 		f.icon = f:CreateTexture(nil, "ARTWORK")
 		f.icon:SetAllPoints(f)
-		T.SetBadgeIcon(f.icon, id, useGold)
+		T.SetBadgeIcon(f.icon, id)
 		f.plain = true
 		return f
 	end

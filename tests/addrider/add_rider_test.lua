@@ -280,9 +280,14 @@ local function overlap(x, y)
 	return x.l < y.l + y.w - 0.01 and y.l < x.l + x.w - 0.01 and x.b < y.b + y.h - 0.01 and y.b < x.b + x.h - 0.01
 end
 
--- the pill on one drawn row: inside the row, clear of its words and the Options button, whole words, high enough
-local function checkRow(r, what)
-	local b = r.addBtn
+-- the pills on one drawn row (3.0.4: "Clicker" too): inside the row, clear of its words and the Options button, whole words, high enough
+local checkRow
+function checkRow(r, what, field)
+	if not field then
+		checkRow(r, what .. ", Clicker", "clickBtn")
+		ok(not overlap(H.rect(r.addBtn), H.rect(r.clickBtn)), what .. ": the two pills are apart")
+	end
+	local b = r[field or "addBtn"]
 	ok(b and H.visible(b), what .. ": the pill shows")
 	local R, B = H.rect(r), H.rect(b)
 	ok(B.l >= R.l and B.b >= R.b - 0.01 and B.l + B.w <= R.l + R.w and B.b + B.h <= R.b + R.h + 0.01, what .. ": inside its row")
@@ -305,7 +310,7 @@ local function places(rows)
 	return table.concat(out, "; ")
 end
 
-for _, loc in ipairs({ "enUS", "deDE", "koKR" }) do
+for _, loc in ipairs({ "enUS", "deDE", "koKR", "frFR" }) do
 	for _, size in ipairs({ { "smallest", 0.4 }, { "largest", 2 } }) do
 		test("add rider: it fits and moves no row, " .. loc .. ", " .. size[1] .. " window, folded and unfolded", function()
 			for _, fold in ipairs({ false, true }) do
@@ -322,14 +327,15 @@ for _, loc in ipairs({ "enUS", "deDE", "koKR" }) do
 				checkRow(rowOf(a, EVE), what)
 				checkRow(rowOf(a, FAY), what)
 				local with = places(rows)
-				local can = D.CanAddRider
+				local can, clicks = D.CanAddRider, W.Drive.CanBeClicker
 				-- stub: the same list as it was before this button, to compare the rows' places
 				D.CanAddRider = function() return false end
+				W.Drive.CanBeClicker = D.CanAddRider -- stub: nor the other one
 				D.RefreshNow()
 				w:advance(1)
 				ok(noPill(rowOf(a, EVE)), what .. ": control: no pill")
 				eq(with, places(rows), what .. ": no row moved")
-				D.CanAddRider = can
+				D.CanAddRider, W.Drive.CanBeClicker = can, clicks
 				D.RefreshNow()
 				-- the small list under the big button draws the same rows, 284 wide and 44 high
 				local host = a.env.CreateFrame("Frame", nil, a.env.UIParent)

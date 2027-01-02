@@ -15,7 +15,7 @@ end
 local FIELDS = { "key", "name", "price", "note", "offer", "chips" }
 local function data()
 	return { key = "a-1", name = "Bob", price = 5, offer = { label = "Request", act = "ask", arg = { key = "a-1", price = 5 } },
-		chips = { { id = "vig", text = "VIG", tone = "gold" }, { id = "raid", text = "Raid", icon = "skull" } } }
+		chips = { { id = "hour", text = "HOUR", tone = "gold" }, { id = "raid", text = "Raid", icon = "skull" } } }
 end
 
 test("v3 layout: T.Changed is true at the first draw and for each field that differs, false when nothing did", function()
@@ -71,7 +71,7 @@ test("v3 layout: part.wuberShown is a copy: a table filled again never changes w
 	ok(shown.offer ~= d.offer and shown.offer.arg ~= d.offer.arg and shown.chips ~= d.chips and shown.chips[1] ~= d.chips[1], "copies")
 	-- the redraw's table is used again for the next driver, before anything is drawn
 	d.key, d.offer.label, d.offer.arg.key, d.offer.arg.price, d.chips[1].text = "b-2", "Book", "b-2", 99, "x"
-	eq(shown.key .. shown.offer.label .. shown.offer.arg.key .. shown.offer.arg.price .. shown.chips[1].text, "a-1Requesta-15VIG", "still the first one")
+	eq(shown.key .. shown.offer.label .. shown.offer.arg.key .. shown.offer.arg.price .. shown.chips[1].text, "a-1Requesta-15HOUR", "still the first one")
 	eq(Th.Changed(part, d, FIELDS), true, "now it is drawn")
 	eq(part.wuberShown, shown, "the same table")
 	eq(shown.key .. shown.offer.arg.key .. shown.offer.arg.price .. shown.chips[1].text, "b-2b-299x", "the second one")
@@ -137,7 +137,7 @@ test("v3 layout: a part may be drawn again from what it shows: part.wuberShown, 
 	local function whole(why)
 		local s = part.wuberShown
 		eq(s.offer.label .. " " .. s.offer.act .. " " .. tostring(s.offer.arg.key) .. " " .. tostring(s.offer.arg.price), "Request ask a-1 5", why .. ": the offer")
-		eq(#s.chips .. " " .. s.chips[1].text .. " " .. s.chips[2].text, "2 VIG Raid", why .. ": the chips")
+		eq(#s.chips .. " " .. s.chips[1].text .. " " .. s.chips[2].text, "2 HOUR Raid", why .. ": the chips")
 	end
 	Th.Forget(part)
 	eq(Th.Changed(part, part.wuberShown, FIELDS), true, "forgotten: painted")

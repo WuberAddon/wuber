@@ -33,7 +33,6 @@ local function crowd(g)
 	driver(g, "Ivy Dale", 0.54, 0.42, { price = 40000 })
 	driver(g, "Rex Hill", 0.62, 0.42, { state = "busy", badge = "moon" })
 	g.W.IsFav = function(key) return key == "tod vale" end
-	g.W.VigGold = function(key) return key == "ivy dale" end
 	local real = g.W.Prominence
 	g.W.Prominence = function(d) if d.key == "sol wren" then return 1, true end return real(d) end
 	g.W.DriverList.Quiet = function(d) return d.key == "una field" end

@@ -10,14 +10,9 @@ own colours. Everything is drawn 8x larger and scaled down, so the edges are smo
                                          # the flat phone emblems at their in-game sizes (a picture for people)
     python3 tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
                                          # the flat effects (portal mark, arrival, milestone, paid, coin), likewise
-    python3 tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]
-                                         # Media/fx/crown_gold.tga: the founder's crown in gold (the gold rank look); --big:
-                                         # Media/fx/crown_gold_big.tga, the celebration's crown at 96 px a cell. Needs
-                                         # Blender for its frames (tools/fx/crown_blend.py, variant "gold")
     python tools/make_media.py --gold-marks [--preview PNG]
-                                         # the gold rank's flat marks in gold: Media/portal_gold.tga (the map pin's mark),
-                                         # Media/fx/milestone_gold.tga (the milestone pop) and Media/fx/marks_gold.tga
-                                         # (the badges, the rank medals and the milestone tile)
+                                         # flat marks in gold: Media/fx/milestone_gold.tga (the milestone pop) and
+                                         # Media/fx/marks_gold.tga (the badges, the rank medals and the milestone tile)
     python tools/make_media.py --glowup [--preview PNG]
                                          # 2.9.0 GLOW UP: Media/fx/glow_ui.tga, the screens' 256 x 64 atlas (cells: GLOW_CELLS)
 """
@@ -2310,7 +2305,7 @@ def portal_mark(px=256, stroke=9.0, disc=FX_VIOLET):
     """Media/portal.tga: the violet disc (r 46 of 100, #A974F5 -> #6A35D9), its white rim (r 44, 2 wide, 0.9 as
     the preview's CSS draws it) and the white two-turn spiral (round caps, the preview's 32 px weight so it still
     reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it.
-    disc: the disc's two colours, top to bottom (Media/portal_gold.tga gives GOLD_DISC; nothing else differs)."""
+    disc: the disc's two colours, top to bottom."""
     P = Paint(px)
     m = _sc(px * SS / 100.0)
     _fill_circle(P, m, 50, 50, 46, disc)
@@ -2652,31 +2647,6 @@ def soulshard(px=64):
     return bleed(out.reduce(ss))
 
 
-# ---------------------------------------------------------------------------
-# The gold crown (a special rank): the founder's crown again, in gold, with a warm glint that sweeps across as it turns
-# ---------------------------------------------------------------------------
-# The founder's crown (Media/fx/crown.tga) is a Blender Cycles render (tools/fx/crown_blend.py, packed by
-# tools/make_fx.py), not flat art. The gold one is the same model, the same turn and the same camera rendered with a
-# gold skin (crown_blend.py's "gold" variant) and packed here on the founder's grid: 512 x 256, 8 x 4 cells of 64
-# with a 2 px clear gutter, 32 frames = one 72 degree turn (five-fold symmetry: the loop has no seam), drawn with
-# BLEND (straight alpha). Frame 0, the rest frame and the tooltip icon, carries no glint.
-#
-#     python tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]
-CROWN_GOLD = {"name": "crown_gold", "cell": 64, "content": 60, "cols": 8, "rows": 4, "frames": 32, "res": 240, "samples": 40}
-# The celebration's big crown (--big): the same 32 frames at 96 px a cell, ten across, in a 1024 x 512 sheet (the
-# last 64 columns and the rows under the fourth stay clear), so the crown is still crisp at a fifth of the screen.
-CROWN_GOLD_BIG = {"name": "crown_gold_big", "cell": 96, "content": 92, "cols": 10, "rows": 4, "w": 1024, "h": 512, "frames": 32,
-                  "res": 496, "samples": 48}
-CROWN_GOLD_HALO = (1.0, 0.76, 0.28)    # the soft halo round it (the founder's is violet)
-CROWN_GOLD_GLINT = (1.0, 0.94, 0.72)   # the light that sweeps across
-CROWN_GOLD_SWEEP = (0.16, 0.78)        # the part of the loop the glint crosses in (it is gone again before the loop ends)
-
-
-def crown_gold_work(c=None):
-    import tempfile
-    return os.path.join(tempfile.gettempdir(), "wuber-fx", (c or CROWN_GOLD)["name"])
-
-
 def _fblur(a, sigma):
     """A Gaussian blur of a float array, (h, w) or (h, w, n)."""
     import numpy as np
@@ -2696,145 +2666,24 @@ def _fblur(a, sigma):
     return out
 
 
-def crown_gold_glint(index, frames=32, content=60):
-    """The glint's strength 0..1 over a content x content cell for frame index: a band of light leaning like "/",
-    with a bright core and a soft skirt, that enters from the left and leaves on the right inside CROWN_GOLD_SWEEP.
-    Outside the sweep (frame 0 too) it is zero everywhere."""
-    import numpy as np
-    u = (index % frames) / float(frames)
-    u0, u1 = CROWN_GOLD_SWEEP
-    if not u0 < u < u1:
-        return np.zeros((content, content))
-    s = (u - u0) / (u1 - u0)
-    ys, xs = np.mgrid[0:content, 0:content].astype(np.float64)
-    q = (xs + 0.5) / content - 0.38 * ((ys + 0.5) / content - 0.5)
-    c = -0.30 + 1.60 * s
-    band = np.exp(-((q - c) / 0.085) ** 2) + 0.55 * np.exp(-((q - c) / 0.20) ** 2)
-    return np.clip(band * math.sin(math.pi * s) ** 0.6, 0, 1)
-
-
-def crown_gold_frame(path, index, frames=32, content=60):
-    """One Blender frame -> a game cell's content: scaled down (premultiplied), the glint laid on the metal (brightest
-    where it already shines), and behind it a soft gold halo and the bloom of its own highlights. Straight alpha."""
-    import numpy as np
-    src = np.asarray(Image.open(path).convert("RGBA"), dtype=np.float64) / 255.0
-    src[..., :3] *= src[..., 3:4]
-    P = np.dstack([np.asarray(Image.fromarray(src[..., i].astype(np.float32), "F").resize((content, content), Image.LANCZOS),
-                              dtype=np.float64) for i in range(4)])
-    P = np.clip(P, 0, 1)
-    a = P[..., 3]
-    col = np.clip(P[..., :3] / np.maximum(a, 1e-3)[..., None], 0, 1)
-    weights = np.array([0.30, 0.55, 0.15])
-    lum = col @ weights
-    k = crown_gold_glint(index, frames, content) * (0.30 + 0.70 * np.clip(lum, 0, 1) ** 1.4) * 0.62
-    col = np.clip(col + (np.asarray(CROWN_GOLD_GLINT) - col) * k[..., None] + 0.10 * k[..., None], 0, 1)
-    lum = col @ weights
-    P = np.dstack([col * a[..., None], a])
-    z = content / 60.0  # the halo and bloom keep their look at any cell size
-    bright = np.clip(lum - 0.62, 0, None)[..., None] * col * a[..., None]
-    g = 0.9 * _fblur(bright, 1.2 * z) + 0.7 * _fblur(bright, 3.0 * z)
-    g += _fblur(a, 2.6 * z)[..., None] * np.asarray(CROWN_GOLD_HALO) * 0.36
-    ga = np.clip(g.max(axis=2), 0, 0.85)
-    G = np.dstack([np.clip(g / np.maximum(ga, 1e-3)[..., None], 0, 1) * ga[..., None], ga])
-    out = np.clip(P + G * (1 - a[..., None]), 0, 1)
-    oa = out[..., 3]
-    rgb = np.where(oa[..., None] > 1e-4, out[..., :3] / np.maximum(oa, 1e-4)[..., None], 0)
-    arr = np.dstack([np.clip(rgb, 0, 1) * 255, oa * 255])
-    return Image.fromarray(np.clip(np.round(arr), 0, 255).astype(np.uint8), "RGBA")
-
-
-def crown_gold_sheet(work=None, c=None):
-    """Media/fx/crown_gold.tga from the Blender frames f00.png .. f31.png in work (crown_gold_render makes them); with
-    c = CROWN_GOLD_BIG the celebration's big crown, Media/fx/crown_gold_big.tga. Clear pixels next to the art take its
-    colour (bleed: no fringe when the game filters); the rest of the clear is one gold, which the file's run-length
-    packing folds away."""
-    import numpy as np
-    c = c or CROWN_GOLD
-    work = work or crown_gold_work(c)
-    sheet = Image.new("RGBA", (c.get("w", c["cols"] * c["cell"]), c.get("h", c["rows"] * c["cell"])), (0, 0, 0, 0))
-    pad = (c["cell"] - c["content"]) // 2
-    for i in range(c["frames"]):
-        fr = crown_gold_frame(os.path.join(work, "f%02d.png" % i), i, c["frames"], c["content"])
-        sheet.paste(fr, ((i % c["cols"]) * c["cell"] + pad, (i // c["cols"]) * c["cell"] + pad))
-    arr = np.asarray(bleed(sheet)).copy()
-    reach = 2 * int(round(3 * c["content"] / 60.0)) + 1
-    near = np.asarray(sheet.getchannel("A").point(lambda v: 255 if v else 0).filter(ImageFilter.MaxFilter(reach))) > 0
-    arr[~near, :3] = (226, 164, 22)
-    return Image.fromarray(arr, "RGBA")
-
-
-def crown_gold_render(work=None, rerender=False, c=None):
-    """Renders the gold crown's 32 frames with Blender (hidden, below-normal priority) unless they are there."""
-    import subprocess
-    c = c or CROWN_GOLD
-    work = work or crown_gold_work(c)
-    have = all(os.path.exists(os.path.join(work, "f%02d.png" % i)) for i in range(c["frames"]))
-    if have and not rerender:
-        return work
-    cmd = [sys.executable, os.path.join(HERE, "fx", "run_blender.py"), "crown_blend.py", work,
-           str(c["frames"]), str(c["res"]), str(c["samples"]), "gold"]
-    if subprocess.run(cmd).returncode != 0:
-        raise SystemExit("crown_blend.py failed: see blender.log in " + work)
-    return work
-
-
-def crown_gold_preview(path):
-    """A picture for people: the founder's crown above, the gold one below, eight frames of the turn at twice the size."""
-    c = CROWN_GOLD
-    sheets = [Image.open(os.path.join(OUT, "fx", n + ".tga")).convert("RGBA") for n in ("crown", "crown_gold")]
-    cell, big = c["cell"], c["cell"] * 2
-    img = Image.new("RGBA", (8 * big + 16, 2 * big + 24), (11, 11, 22, 255))
-    for r, sh in enumerate(sheets):
-        for k in range(8):
-            i = k * 4
-            fr = sh.crop(((i % 8) * cell, (i // 8) * cell, (i % 8 + 1) * cell, (i // 8 + 1) * cell)).resize((big, big), Image.BILINEAR)
-            img.alpha_composite(fr, (8 + k * big, 8 + r * (big + 8)))
-    img.convert("RGB").save(path)
-    return path
-
-
-def crown_gold_main(args):
-    """python tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]"""
-    import importlib.util
-    c = CROWN_GOLD_BIG if "--big" in args else CROWN_GOLD
-    work = args[args.index("--frames") + 1] if "--frames" in args else None
-    work = crown_gold_render(work, "--rerender" in args, c)
-    img = crown_gold_sheet(work, c)
-    path = os.path.join(OUT, "fx", c["name"] + ".tga")
-    write_tga(img, path)
-    line = check("fx/" + c["name"], img)
-    spec = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
-    rle = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(rle)
-    before, after, _ = rle.compress_file(path)  # lossless, checked by decoding it again
-    print(line)
-    print("packed: %d -> %d bytes" % (before, after))
-    if "--preview" in args:
-        print(crown_gold_preview(args[args.index("--preview") + 1]))
-    return 0
-
-
 # ---------------------------------------------------------------------------
-# The gold marks (a special rank): the flat marks Wuber draws for that rank, again in the gold crown's gold
+# The gold marks: flat marks again, in gold
 # ---------------------------------------------------------------------------
-# The same flat phone shapes as everyone's (the portal mark, the milestone pop, the badge tiles, the title medals),
+# The same flat phone shapes as the usual ones (the milestone pop, the badge tiles, the title medals),
 # with gold where the colour was: nothing is redrawn, moved or resized, so each gold mark sits exactly where the
 # usual one does. The golds are the coin's and the gold rider medal's, deepened a step so the one white glyph still
-# reads at 14 px, and they sit beside the gold crown (Media/fx/crown_gold.tga) without a jump in hue.
+# reads at 14 px.
 #
 #     python tools/make_media.py --gold-marks [--preview PNG]
 #
-#   Media/portal_gold.tga        128 x 128: the portal mark on a gold disc (a gold-rank driver's map pin)
 #   Media/fx/milestone_gold.tga  512 x 512, 4 x 4 cells of 128, 16 frames: the milestone pop with a gold tile and gold,
 #                                cream and white confetti (the grid and timing of Media/fx/milestone.tga)
 #   Media/fx/marks_gold.tga      512 x 128, 8 x 2 cells of 64, flat stills (one frame each):
 #                                cells 0-5 the six driver badges on gold tiles (FX.BADGE_IDS order), cell 6 the
 #                                milestone's round tile in gold (the pop card's tile), cell 7 clear,
 #                                cells 8-12 the five rank medals in gold (FX.TITLE_IDS order without the founder's,
-#                                who keeps the violet crest), cells 13-15 clear
-#   Media/fx/title_emblems_top_gold.tga  1024 x 512: the eleven top rank medals in gold, on the grid and with the ten
-#                                frames of Media/fx/title_emblems_top.tga
-GOLD_DISC = ("#FFCF52", "#C17F08")                # a round face, top to bottom: the pin's disc, the pop's tile
+#                                who keeps the violet crest), cells 13-15 clear. The addon draws cell 6
+GOLD_DISC = ("#FFCF52", "#C17F08")                # a round face, top to bottom: the pop's tile
 GOLD_TILE = ("#FFCE4F", "#BD7B08")                # a tile, top-left to bottom-right
 GOLD_RING = ("#FFF6D0", "#F9C53E", "#A86D00")     # a medal's rim (the gold rider medal's)
 GOLD_FACE = ("#F3B92F", "#A56B00")                # a medal's face
@@ -2843,12 +2692,6 @@ GOLD_BADGE_CELLS = ("bolt", "star", "flame", "moon", "crystal", "skull")        
 GOLD_TILE_CELL = 6
 GOLD_TITLE_CELLS = ("learner", "cabbie", "black_cab", "chauffeur", "knowledge")  # cells 8-12
 GOLD_TITLE_FIRST = 8
-GOLD_PIN_PX = 128                                 # Media/portal.tga's shipped size (drawn at 256, then right-sized)
-
-
-def portal_gold():
-    """Media/portal_gold.tga: the portal mark with a gold disc; the white rim and spiral are the violet mark's own."""
-    return portal_mark(disc=GOLD_DISC)
 
 
 def milestone_gold_sheet():
@@ -2879,23 +2722,6 @@ def gold_ms_tile(px=64):
     return P.image()
 
 
-def gold_top_title(tid, frame=0, px=64):
-    """A top rank's medal (rungs 6..16) in gold: phone_top_title's own shape, glyph and shine, the ring and the face gold."""
-    spec = dict(PHONE_TOP_TITLES[tid], ring=GOLD_RING, face=GOLD_FACE, shine_col="#ffffff")
-    if spec["collar"]:
-        spec["collar"] = ("#FFF2B8", "#9A5F00")
-    if spec["trim"]:
-        spec["trim"] = "#FFF0B0"
-    if spec.get("face_glow"):
-        spec["face_glow"] = ("#FFF2B0", spec["face_glow"][1])
-    return phone_top_title(tid, frame, px, spec)
-
-
-def title_top_gold_sheet():
-    """Media/fx/title_emblems_top_gold.tga: the grid and frames of Media/fx/title_emblems_top.tga, every medal in gold."""
-    return _sheet([gold_top_title(tid, f) for tid in PHONE_TOP_ORDER for f in range(10)], 16, 8, 64)
-
-
 def marks_gold_sheet():
     """Media/fx/marks_gold.tga: 512 x 128, 8 x 2 cells of 64 (the layout is in the block comment above)."""
     clear = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -2908,8 +2734,7 @@ def marks_gold_sheet():
     return _sheet(cells, 8, 2, 64)
 
 
-GOLD_TEXTURES = [("portal_gold", portal_gold), ("fx/milestone_gold", milestone_gold_sheet), ("fx/marks_gold", marks_gold_sheet),
-                 ("fx/title_emblems_top_gold", title_top_gold_sheet)]
+GOLD_TEXTURES = [("fx/milestone_gold", milestone_gold_sheet), ("fx/marks_gold", marks_gold_sheet)]
 
 
 def gold_marks_preview(path):
@@ -2926,7 +2751,6 @@ def gold_marks_preview(path):
         return marks.crop(((i % 8) * 64, (i // 8) * 64, (i % 8 + 1) * 64, (i // 8 + 1) * 64))
     glyph = load("ms_car") if os.path.exists(os.path.join(OUT, "ms_car.tga")) else ms_glyph("car")
     rows = [
-        ("Map pin mark: usual, gold (64, 32, 20, 18 px)", [load("portal"), load("portal_gold")], (64, 32, 20, 18)),
         ("Driver badges: usual", [phone_badge(b) for b in GOLD_BADGE_CELLS], (64, 26, 20, 14)),
         ("Driver badges: gold", [mark(i) for i in range(6)], (64, 26, 20, 14)),
         ("Rank medals: usual", [phone_title(t) for t in GOLD_TITLE_CELLS], (64, 30, 18, 14)),
@@ -2965,22 +2789,11 @@ def gold_marks_main(args):
     spec = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
     rle = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rle)
-    spec = importlib.util.spec_from_file_location("pack_icons", os.path.join(HERE, "art", "pack_icons.py"))
-    icons = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(icons)
-    from pathlib import Path
     for name, fn in GOLD_TEXTURES:
         img = fn().convert("RGBA")
         path = os.path.join(OUT, name + ".tga")
         write_tga(img, path)
         line = check(name, img)
-        if name == "portal_gold":
-            # the shipped Media/portal.tga is the 256 px drawing right-sized to 128 (tools/art/pack_icons.py): the gold
-            # mark goes through the same step, so the two are the same size and softness on a pin
-            small = icons.resize_premul(icons.tga_to_rgba(Path(path)), GOLD_PIN_PX, GOLD_PIN_PX)
-            Path(path).write_bytes(icons.rgba_to_tga(small))
-            print("%s  right-sized to %d px and packed: %d bytes" % (line, GOLD_PIN_PX, os.path.getsize(path)))
-            continue
         before, after, _ = rle.compress_file(path)  # lossless, checked by decoding it again
         print("%s  packed: %d -> %d bytes" % (line, before, after))
     if "--preview" in args:
@@ -3778,7 +3591,7 @@ def _baller_shades_frame(frame_idx, content_px=BALLER_SHADES_CONTENT):
     rgb = np.clip(P[..., :3] / np.maximum(a, 1e-4)[..., None], 0.0, 1.0)
     lum = rgb @ np.array([0.30, 0.55, 0.15])
 
-    # --- Subtle crown_gold-style warm 24k gold bloom + soft halo ---
+    # --- Subtle warm 24k gold bloom + soft halo ---
     bright = np.clip(lum - 0.64, 0.0, None)[..., None] * rgb * a[..., None]
     g = 0.85 * _fblur(bright, 1.1) + 0.60 * _fblur(bright, 2.6)
     g += _fblur(a, 2.2)[..., None] * np.array([1.0, 0.76, 0.26]) * 0.26
@@ -3825,7 +3638,7 @@ def baller_shades():
     for i in range(BALLER_SHADES_FRAMES):
         fr = _baller_shades_frame(i, content_px=BALLER_SHADES_CONTENT)
         sheet.paste(fr, ((i % cols) * cell + pad, (i // cols) * cell + pad))
-    # Bleed edge RGB into clear pixels (like crown_gold_sheet) so bilinear filtering never pulls a dark fringe
+    # Bleed edge RGB into clear pixels so bilinear filtering never pulls a dark fringe
     arr = np.asarray(bleed(sheet)).copy()
     near = np.asarray(sheet.getchannel("A").point(lambda v: 255 if v else 0).filter(ImageFilter.MaxFilter(7))) > 0
     arr[~near, :3] = (226, 164, 22)
@@ -4109,8 +3922,6 @@ def main():
     if sys.argv[1:2] == ["--flatfx-preview"]:
         print(flatfx_preview(sys.argv[2]))
         return 0
-    if sys.argv[1:2] == ["--crown-gold"]:
-        return crown_gold_main(sys.argv[2:])
     if sys.argv[1:2] == ["--gold-marks"]:
         return gold_marks_main(sys.argv[2:])
     if sys.argv[1:2] == ["--baller"]:

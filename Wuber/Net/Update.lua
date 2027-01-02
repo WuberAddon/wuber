@@ -1,58 +1,35 @@
 -- Module: Net.Update
--- Purpose: "A newer Wuber is out" (round 11). Learns other players' Wuber versions from
---   messages that already arrive (driver beacons D field 11, ride requests R field 6, crew HI field
---   3: no new traffic), trusts a newer one when the founder says it (W.IsFounder on the message's
---   real sender key, never a name in a payload) or when a third of the players who said a newer one in the last 24 h (2 at
---   least) said it or higher (2.9.6: that may lower a saved one too; never one more than U.AHEAD above ours in its first
---   number; the founder's word goes before others'), keeps it in WuberDB.newer = { ver, at, sure, told }, and says so in one
---   line in the player's own chat window once the player is idle (2.9.19: no toast): once per session, and at most once a day
---   per account (told = { ver, at }, the last line; a still newer version may be told the same day). /wuber updates off
---   (WuberDB.updateNotes, nil = on) turns the line off. A saved version not heard again for 14 days is forgotten.
---   And the one line in the player's own chat window at Christmas (WuberDB.xmasSaid: when it was last said).
--- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why, Mod.Christmas
---   Why(): nil, or the line /wuber why prints while a known newer version's notice is held back; read-only.
--- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, news, saved, trust, agreed, prune, forgetAbove, busy, noticeOn, toldToday, tryNotice, schedule; for
---   tests: Mod.count, Mod.shown, Mod.tryNotice, Mod.U
--- Uses: (none)
--- Later: UI.Toasts (UI.ToastShowing), Net.Rides (W.RideActive), Drive.Queue (DR.Busy)
--- Events: listens Listen SETTINGS (updateNotes), login; fires NEWER_VERSION
+-- Purpose: what versions of Wuber say: reading and comparing them ("2.10.0" is newer than "2.9.0").
+--   (4.2.1) "A newer Wuber is out" is gone. What was saved for it is cleared at login.
+--   The one line in the player's own chat window at Christmas (WuberDB.xmasSaid: when it was last said).
+--   And (2.9.9) which driver is left out of my lists: one whose own D does not fit the version it names, or names none
+--   (tests/v299/version_fit_test.lua).
+-- API: W.ParseVersion, W.CompareVersions, W.UPDATE_URL, W.LeftOut, Mod.Christmas, NETK.{FIT_GAP,FIT_SAME,FIT_KEEP}
+-- Internals: parse, parseCompare, splitChunks, comparePre;
+--   Mod.fit (every D that takes a row: Net.Beacons heardBeacon), Mod.tick (from Net.Inbox, every second); for
+--   tests: Mod.unfit, Mod.resetFit
+-- Uses: Net.Base
+-- Later: Net.Beacons (list)
+-- Events: login; sets Net.Beacons.anyLeftOut
 -- Standalone: no
 -- Test: tests/net/update_test.lua
 -- From: new in round 11
 --
--- Who is believed: Net.Inbox, Net.Requests and Drive.Team pass the key of the message's sender (the
--- game's own sender field). A version newer than ours from one ordinary player is only remembered
--- (at most U.MAX players, each for U.KEEP seconds); a second player saying it (or higher) makes it
--- trusted. With more than six such players a third of them must say it or higher (2.9.6), and what they say now stands in
--- for what is saved, higher or lower. What the founder said (sure = when) others never lower, nor raise for U.KEEP
--- seconds. Nothing is sent, nothing plays a sound, and the saved part is one small table.
--- Crew windows are usually one person's own characters: two of them count as two players (the brief
--- allows it; the founder's word or two senders is the rule).
--- Release rule: the founder's characters announce their own W.VERSION to every EU-PvE player, so bump
--- W.VERSION to a plain number only in the build that goes up on CurseForge; a test build says
--- "a.b.c-dev", which parse() rejects: nothing here runs for it, and a peer's "-dev" is never heard.
+-- Release rule: a copy names its own W.VERSION to every other one, so bump W.VERSION to a plain number only in the build that goes up on
+-- CurseForge; a test build says "a.b.c-dev", which parse() rejects.
 -- Test installs: the build the maintainer looks at in the game keeps the plain number (Leylines reads it), so it is
--- marked instead (W.IsTestBuild, Core.Base): such a build sends W.WireVersion ("a.b.c-dev", ignored above by older
--- copies) and, while marked, does not take the founder's word alone: two different players are needed.
+-- marked instead (W.IsTestBuild, Core.Base): such a build sends W.WireVersion ("a.b.c-dev").
 
 local _, W = ...
-local Mod = W.Module("Net.Update", {})
+local Mod = W.Module("Net.Update", { "Net.Base" })
+local BaseMod, BeaconsMod = W.Mod("Net.Base"), W.Mod("Net.Beacons")
+local NETK, now = BaseMod.NETK, BaseMod.now
 
-local U = {
-	KEEP = 86400,  -- a player's report counts for 24 h
-	MAX = 50,      -- at most 50 players remembered (a new one pushes out the oldest report)
-	NEED = 2,      -- different players needed (the founder alone is enough) ...
-	SHARE = 1 / 3, -- ... and this share of those who said a newer version than ours
-	FIRST = 20,    -- seconds after login before a saved notice may show
-	SOON = 5,      -- seconds after a newer version is first trusted
-	FORGET = 14 * 86400, -- a saved version nobody repeated for 14 days is dropped (a forged one dies out)
-	DAY = 86400,   -- the line comes at most once in this long, on all of the account's characters
-	RETRY = 15,    -- while in combat, on a ride or summoning: look again this often
-	AHEAD = 1,     -- a version is believed up to this many above ours in its first number
-	URL = "curseforge.com/wow/addons/wuber",
-}
-Mod.U = U
-W.UPDATE_URL = U.URL
+NETK.FIT_GAP = 20  -- (2.9.9) seconds between the first D that does not fit its version and one that counts as the second
+NETK.FIT_SAME = 60 -- ... and, for one without an order number, as long as the same text may be the first one repeated
+NETK.FIT_KEEP = 700 -- ... and how long the last of them counts (a row lives 660 s at most: it is gone before)
+
+W.UPDATE_URL = "curseforge.com/wow/addons/wuber" -- (Settings, Help)
 
 -- "2.3.1" -> "2.3.1", 20301. Only three parts of digits, each 0..99 ("2.10.0" > "2.9.0");
 -- anything else (letters, two or four parts, "100.0.0", spaces) -> nil.
@@ -135,195 +112,9 @@ function W.CompareVersions(a, b)
 	return comparePre(pa, pb)
 end
 
--- this copy's version as a number (nil: W.VERSION isn't one, and nothing here runs)
-local function mine()
-	local _, n = parse(W.VERSION)
-	return n
-end
-
--- Whether version n is newer than ours (my) and may exist: 3.x is news to a 2.x copy, 9.x is nobody's release.
-local function news(n, my)
-	return n > my and math.floor(n / 10000) <= math.floor(my / 10000) + U.AHEAD
-end
-
-local function clock() return W.Now() end
-local function wall()
-	local ok, t = pcall(time)
-	return ok and W.Num(t) or 0
-end
-
--- The saved newer version, while it is still news to this copy (updated, or one that cannot be: it is cleared).
-local function saved()
-	local d = W.db
-	if type(d) ~= "table" or d.newer == nil then return nil end
-	local s, v, n = d.newer, nil, nil
-	if type(s) == "table" then v, n = parse(s.ver) end
-	local my = mine()
-	local at = type(s) == "table" and W.Num(s.at) or nil
-	local t = wall()
-	if not (v and my and news(n, my)) or not at or (t > 0 and t - at > U.FORGET) then
-		d.newer = nil
-		return nil
-	end
-	return v, n
-end
-
--- The newer version to tell the player about, or nil.
-function W.NewerVersion() return (saved()) end
-
-local function noticeOn()
-	local d = W.db
-	return type(d) == "table" and d.updateNotes ~= false
-end
-
--- Busy: in combat, on a ride (rider), summoning / serving riders (driver), or another toast is up.
-local function busy()
-	if W.InCombat() then return "combat" end
-	local UI = W.UI
-	if type(UI) == "table" and type(UI.ToastShowing) == "function" and UI.ToastShowing() == true then return "toast" end
-	if type(W.RideActive) == "function" and W.RideActive() == true then return "ride" end
-	local DR = W.Drive
-	if type(DR) == "table" and type(DR.Busy) == "function" and DR.Busy() == true then return "summoning" end
-	if type(W.incoming) == "table" and #W.incoming > 0 then return "summoning" end
-	return nil
-end
-
-local shown, waiting = false, false
-local told -- the last line, { ver, at }: WuberDB.newer.told, read at login and saved again with every newer version
-local schedule
-
--- version n was told less than a day ago, here or on another character (a newer one than was told may come)
-local function toldToday(n)
-	local at, _, was = type(told) == "table" and W.Num(told.at) or nil, nil, nil
-	if at then _, was = parse(told.ver) end
-	return was ~= nil and n <= was and math.abs(wall() - at) < U.DAY
-end
-
--- The line in the player's own chat window: no toast, no sound, nothing sent. Once per session, once a day, only when idle
--- and the setting is on.
-local function tryNotice()
-	if shown or not noticeOn() then return false end
-	local v, n = saved()
-	if not v or toldToday(n) then return false end
-	if busy() then
-		schedule(U.RETRY)
-		return false
-	end
-	W.Print(W.Lf("Wuber %s is out. Get it on CurseForge.", v))
-	told = { ver = v, at = wall() }
-	W.db.newer.told = told
-	shown = true
-	return true
-end
-
-schedule = function(secs)
-	if waiting or shown then return end
-	waiting = true
-	W.After(secs, function()
-		waiting = false
-		tryNotice()
-	end)
-end
-
--- What the players agree on now (or, founder: the founder's word) stands in for what is saved, higher or lower; only the
--- founder's own word is never lowered by others, nor raised for U.KEEP seconds.
-local function trust(v, n, founder)
-	local d = W.db
-	if type(d) ~= "table" then return end
-	local t = wall()
-	local _, have = saved()
-	if have == n then
-		d.newer.at = t -- heard again: kept another 14 days
-		if founder then d.newer.sure = t end
-		return
-	end
-	local sure = have and not founder and W.Num(d.newer.sure)
-	if sure and (n < have or math.abs(t - sure) < U.KEEP) then return end
-	d.newer = { ver = v, at = t, sure = founder and t or nil, told = told }
-	W.Fire("NEWER_VERSION", v)
-	schedule(U.SOON)
-end
-
--- the reports: heard[key] = { v, n, at, seq }; count of them; arrived counts the reports in order, so two heard in
--- the same clock tick still have an order (the oldest is never picked by table walk order)
-local heard, count, arrived = {}, 0, 0
-
-local function prune()
-	local cut = clock() - U.KEEP
-	for k, e in pairs(heard) do
-		if e.at < cut then
-			heard[k] = nil
-			count = count - 1
-		end
-	end
-end
-
--- the newest version that U.SHARE of the players heard, and U.NEED at least, said (it or higher)
-local function agreed()
-	local list = {}
-	for _, e in pairs(heard) do list[#list + 1] = e end
-	if #list < U.NEED then return nil end
-	table.sort(list, function(a, b) return a.n > b.n end)
-	local e = list[math.max(U.NEED, math.ceil(#list * U.SHARE))]
-	return e.v, e.n
-end
-
--- The founder's version is the newest there is: reports of a higher one are forgotten (they count again when said again).
-local function forgetAbove(n)
-	for k, e in pairs(heard) do
-		if e.n > n then
-			heard[k] = nil
-			count = count - 1
-		end
-	end
-end
-
--- W.HeardVersion(key, ver): a message from the player with this key (the game's sender) said this
--- version. true when it was newer than ours and counted.
-function W.HeardVersion(key, ver)
-	local v, n = parse(ver)
-	local my = mine()
-	if not (v and my) or n < my or not (n == my or news(n, my)) then return false end
-	key = W.Str(key)
-	if not key or key == "" or key == W.myKey then return false end
-	if W.IsFounder(key) and not W.IsTestBuild() then
-		forgetAbove(n)
-		if n == my then -- (the founder has what I have: a newer one saved from others is none)
-			if saved() then W.db.newer = nil end
-			return false
-		end
-		trust(v, n, true)
-		return true
-	end
-	if n == my then return false end
-	prune()
-	if not heard[key] then
-		if count >= U.MAX then
-			local oldK, oldAt, oldSeq
-			for k, e in pairs(heard) do
-				if not oldAt or e.at < oldAt or (e.at == oldAt and e.seq < oldSeq) then
-					oldK, oldAt, oldSeq = k, e.at, e.seq
-				end
-			end
-			if oldK then
-				heard[oldK] = nil
-				count = count - 1
-			end
-		end
-		count = count + 1
-	end
-	arrived = arrived + 1
-	heard[key] = { v = v, n = n, at = clock(), seq = arrived }
-	local av, an = agreed()
-	if av then trust(av, an) end
-	return true
-end
-
--- after a relog: a saved notice shows once more, a day after the last line at the soonest (updated since: it is cleared)
 W.OnLogin(function()
 	local d = W.db
-	told = type(d) == "table" and type(d.newer) == "table" and d.newer.told or nil
-	if saved() then schedule(U.FIRST) end
+	if type(d) == "table" then d.newer = nil end -- (4.2.1: what older releases kept for the line that is gone)
 	W.After(8, function() W.Safe("christmas", Mod.Christmas) end)
 end)
 
@@ -338,32 +129,82 @@ function Mod.Christmas()
 	W.Print(W.L["Happy Christmas from Wuber! Thank you for every ride."])
 end
 
--- the setting turned back on: the line may still come this session
-W.Listen("SETTINGS", function(key)
-	if key == "updateNotes" and noticeOn() and saved() then schedule(U.SOON) end
-end)
+---------------------------------------------------------------------------
+-- (2.9.9) A D that does not fit the version it names
+---------------------------------------------------------------------------
+-- Two pairs are judged, because neither can come from any release:
+--   field 34 "1" beside a version from before 2.9.6. The D of those releases ends at field 33 or earlier. Those that may write a
+--   "1" there (2.9.6 to 4.2.0) make it in the same file as W.VERSION, so an update caught half way cannot mix the two.
+--   (Field 33 is not judged: for some days copies existed that sent it and still said 2.9.0.)
+--   field 11 (the version) empty beside a field 26 or 27 (its number, its place on the channels; both new in 2.6.5). Every
+--   release names itself in every D, a fixed text. Only W.Encode could take it out, by cutting every text to nothing: then the
+--   state (field 7) is empty too. A version that is strange, cut or unknown is not "none": listed.
+-- Both halves are read from one and the same message, never from the row, which may hold older words.
+-- Left out is a driver whose newest D does not fit when an earlier one did not either: another message by its order number
+-- (one without a number: by its text, and the same text again after NETK.FIT_SAME s), NETK.FIT_GAP s or more before, and none
+-- that fits in between. Any D that fits, or that leaves a doubt, ends it at once, and so does an error here. Only the driver's
+-- own D counts, under a name that can be nobody else's; not the community's channel, which crosses worlds, and not a D that
+-- takes no row (the other faction, another server type, a fare below the lowest: somebody else of that name). My own ride
+-- stays as it is. Nothing is saved, sent or said.
 
--- /wuber why: nil when no newer version is known (or the notice is due to show), else one line naming
--- the first of tryNotice's rules that holds it back. Read-only (saved() would clear a stale field).
-function Mod.Why()
-	local d = W.db
-	local s = type(d) == "table" and d.newer or nil
-	if type(s) ~= "table" then return nil end
-	local v, n = parse(s.ver)
-	local my, at, t = mine(), W.Num(s.at), wall()
-	if not (v and my and news(n, my)) or not at or (t > 0 and t - at > U.FORGET) then return nil end
-	if shown then return W.Lf("Update notice: already shown this session (Wuber %s is out).", v) end
-	if not noticeOn() then return W.L["Update notice: off (type /wuber updates on)."] end
-	if toldToday(n) then return W.Lf("Update notice: already shown today (Wuber %s is out).", v) end
-	local why = busy()
-	if why == "combat" then return W.L["Update notice: not in combat."] end
-	if why == "toast" then return W.L["Update notice: waits for another message to close."] end
-	if why == "ride" then return W.L["Update notice: not during a ride."] end
-	if why == "summoning" then return W.L["Update notice: not while you are summoning."] end
-	return nil
+-- the releases it is certain for, by their exact text: each numbers its D (field 26), none has a field 34
+local ENDS_SOONER = {}
+for ver in ("2.6.5 2.7.0 2.7.1 2.7.2 2.7.3 2.7.4 2.7.5 2.7.6 2.8.0 2.8.1 2.8.2 2.9.0 2.9.1 2.9.2 2.9.3 2.9.4 2.9.5"):gmatch("%S+") do ENDS_SOONER[ver] = true end
+local unfit = {} -- key -> { n (order number), text (instead of one), first, at (when the first and the last one came), out }: only who sent such a D
+
+local function number(v) return v ~= nil and v:find("^%d+$") ~= nil and (W.Int(v) or 0) > 0 end
+
+local function misfits(f)
+	if #f > 34 then return false end -- (more than any release sends: newer than this copy)
+	local ver = f[11]
+	if ver == "" then return (f[7] or "") ~= "" and (number(f[26]) or number(f[27])) end
+	return f[34] == "1" and ENDS_SOONER[ver] == true and number(f[26])
+end
+
+function Mod.fit(key, addr, f, viaComm)
+	local o = unfit[key]
+	unfit[key] = nil -- (whatever happens below: listed)
+	if not misfits(f) then return end
+	if viaComm or not addr:find("^[A-Za-z]+ [A-Za-z]+$") then unfit[key] = o return end -- (perhaps somebody else of that name: no word either way)
+	local n, t = number(f[26]) and W.Int(f[26]) or 0, now()
+	local text = n == 0 and table.concat(f, "~") or nil
+	if not o then
+		o = { n = n, text = text, first = t }
+	else
+		local another = n > o.n
+		if text then another = text ~= o.text or t - o.first >= NETK.FIT_SAME end
+		if another and t - o.first >= NETK.FIT_GAP then o.out, BeaconsMod.anyLeftOut = true, true end
+	end
+	o.at = t
+	unfit[key] = o
+end
+
+-- Whether this driver is left out of what offers drivers to a rider. Asked by W.IsHidden, which every list asks.
+function W.LeftOut(key)
+	key = W.Key(key)
+	local o = unfit[key]
+	if not (o and o.out == true and now() - o.at <= NETK.FIT_KEEP) then return false end
+	local r = W.ride
+	return not (type(r) == "table" and W.Key(r.driverKey) == key) -- (my ride goes on as it is until it is cleared)
+end
+
+-- The row lies where W.IsHidden says: among the drivers, or aside with the hidden ones.
+local function settle(key)
+	local from, to = W.hiddenDrivers, W.drivers
+	if W.IsHidden(key) then from, to = to, from end
+	local d = from[key]
+	if not d then return end
+	from[key] = nil
+	if to == W.hiddenDrivers then to[key] = to[key] or d elseif not to[key] then BeaconsMod.list(key, d) end -- (2.9.15: asked like any other)
+	W.DriversChanged()
+end
+
+function Mod.tick()
+	for key, o in pairs(unfit) do
+		if o.out then settle(key) end -- (my ride with them ended)
+	end
 end
 
 -- for tests
-function Mod.count() return count end
-function Mod.shown() return shown end
-Mod.tryNotice = tryNotice
+function Mod.unfit() return unfit end
+function Mod.resetFit() unfit = {} end

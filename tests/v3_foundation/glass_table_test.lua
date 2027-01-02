@@ -9,8 +9,8 @@ local RULE = 4.5
 -- (a warning on dark glass stays red instead of going nearly white: 3 to 1 at the one worst place, over snow)
 local RED, RED_RULE = { warn = true, bad = true, danger2 = true }, 3
 local SNOW, NIGHT = { 1, 1, 1 }, { 0, 0, 0 }
-local KINDS = { "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
-local WORDS = { "white", "quiet", "fare", "owed", "founder", "vig", "danger1", "danger2", "warn", "bad", "good", "waiting", "link", "crossing", "coupon" }
+local KINDS = { "picked", "field", "typing", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
+local WORDS = { "white", "quiet", "fare", "owed", "founder", "caution", "danger1", "danger2", "warn", "bad", "good", "waiting", "link", "crossing", "coupon" }
 
 local function round(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) / 255 end -- as the screen draws it
 local function lum(c)

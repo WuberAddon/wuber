@@ -7,7 +7,7 @@
 --             newer one say it; they may lower a saved one; the founder's word goes before theirs; a saved one that cannot be
 --             is cleared at login
 --   realm     a guessed realm type leaves nobody out: no beacon, saved driver, contact or passed-on name
---   summoner  a founder or a VIG is named as the one who summons by themselves alone; only a player's name is shown
+--   summoner  a founder is named as the one who summons by themselves alone; only a player's name is shown
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -461,102 +461,6 @@ test("own word 296 order: the dungeon card names a driver heard first-hand befor
 end)
 
 ---------------------------------------------------------------------------
--- The version notice
----------------------------------------------------------------------------
-
-local function versionRider(saved, seed)
-	local w = T.newWorld({ seed = seed, realm = T.H.FOUNDER_REALM })
-	local r = T.rider(w, ME, { version = "2.9.6", saved = saved })
-	T.settle(w)
-	return w, r
-end
-
-test("own word 296 version: up to one above ours in the first number, whoever says it", function()
-	local w, r = versionRider(nil, 19)
-	local W = r.W
-	for _, n in ipairs({ "one player", "two player", "three player" }) do eq(W.HeardVersion(n, "99.99.99"), false, "99.99.99 is no news") end
-	eq(W.HeardVersion("one player", "4.0.0"), false, "nor 4.0.0 to a 2.x copy")
-	eq(W.HeardVersion(W.Key(T.ANITA), "9.0.0"), false, "nor from the founder")
-	eq(W.NewerVersion(), nil, "nothing is saved")
-	W.HeardVersion("one player", "3.0.0") W.HeardVersion("two player", "3.0.0")
-	eq(W.NewerVersion(), "3.0.0", "3.0.0 is")
-	T.clean(w)
-end)
-
-test("own word 296 version: the founder's word stands in for a higher one others said", function()
-	local w, r = versionRider(nil, 20)
-	local W = r.W
-	W.HeardVersion("one player", "3.5.0") W.HeardVersion("two player", "3.5.0")
-	eq(W.NewerVersion(), "3.5.0", "two players' word")
-	W.HeardVersion(W.Key(T.ANITA), "2.9.7")
-	eq(W.NewerVersion(), "2.9.7", "the founder's")
-	W.HeardVersion("three player", "2.9.7")
-	eq(W.NewerVersion(), "2.9.7", "the earlier reports do not bring the higher one back")
-	W.HeardVersion("one player", "3.5.0") W.HeardVersion("two player", "3.5.0")
-	W.HeardVersion(W.Key(T.ANITA), "2.9.6")
-	eq(W.NewerVersion(), nil, "the founder has what this copy has: nothing newer is out")
-	W.HeardVersion("one player", "2.9.8") W.HeardVersion("two player", "2.9.8")
-	eq(W.NewerVersion(), "2.9.8", "a later release is heard as ever")
-	T.clean(w)
-end)
-
-test("own word 296 version: a third of the players who say a newer one decide, and they may lower a saved one", function()
-	local w, r = versionRider({ Wuber = { newer = { ver = "3.9.9", at = H.EPOCH - 3600 } } }, 30)
-	local W = r.W
-	eq(W.NewerVersion(), "3.9.9", "saved before")
-	for i, n in ipairs({ "ea", "eb" }) do W.HeardVersion(n, "3.9.9") end
-	for i = 1, 4 do W.HeardVersion("good" .. i, "2.9.7") end
-	eq(W.NewerVersion(), "3.9.9", "two of six: a third")
-	W.HeardVersion("good5", "2.9.7")
-	eq(W.NewerVersion(), "2.9.7", "two of seven: the version the others have")
-	eq(W.db.newer.ver, "2.9.7", "and that is saved")
-	W.HeardVersion("ea", "3.9.9") W.HeardVersion("eb", "3.9.9")
-	eq(W.NewerVersion(), "2.9.7", "said again: still two of seven")
-	for i = 1, 3 do W.HeardVersion("good" .. i, "2.9.8") end
-	eq(W.NewerVersion(), "2.9.8", "the next release is told once a third of them have it")
-	T.clean(w)
-end)
-
-test("own word 296 version: others never lower the founder's word, nor raise it for a day", function()
-	local w, r = versionRider(nil, 31)
-	local W = r.W
-	W.HeardVersion(W.Key(T.ANITA), "2.9.8")
-	for i = 1, 9 do W.HeardVersion("low" .. i, "2.9.7") end
-	eq(W.NewerVersion(), "2.9.8", "nine say 2.9.7")
-	for i = 1, 9 do W.HeardVersion("high" .. i, "3.5.0") end
-	eq(W.NewerVersion(), "2.9.8", "nine say 3.5.0 the same day")
-	w:advance(86400 + 60)
-	for i = 1, 9 do W.HeardVersion("low" .. i, "2.9.7") end
-	eq(W.NewerVersion(), "2.9.8", "a day later: still not lowered")
-	for i = 1, 9 do W.HeardVersion("high" .. i, "2.9.9") end
-	eq(W.NewerVersion(), "2.9.9", "a later release is told")
-	T.clean(w)
-end)
-
-test("own word 296 version: 3.0.0 is announced to a 2.9.x copy, by two drivers' beacons or by the founder's alone", function()
-	for i, who in ipairs({ { "Ann Own", "Bob Own" }, { T.ANITA } }) do
-		local w, r = versionRider(nil, 31 + i)
-		local told = r:toldOfNewer()
-		for _, n in ipairs(who) do say(w, r, n, { ver = "3.0.0" }) end
-		w:advance(30)
-		eq(r.W.NewerVersion(), "3.0.0", "heard from " .. #who)
-		eq(told[1] and told[1].text, "Wuber 3.0.0 is out. Get it on CurseForge.", "the line")
-		eq(told[1] and told[1].kind, "chat", "in the own chat window")
-		eq(#told, 1, "once")
-		T.clean(w)
-	end
-end)
-
-test("own word 296 version: a saved one that cannot be is cleared at login, one that can stays", function()
-	for i, c in ipairs({ { "99.99.99", nil }, { "4.0.0", nil }, { "3.0.0", "3.0.0" }, { "2.9.7", "2.9.7" } }) do
-		local w, r = versionRider({ Wuber = { newer = { ver = c[1], at = H.EPOCH - 86400 } } }, 20 + i)
-		eq(r.W.db.newer and r.W.db.newer.ver, c[2], "saved " .. c[1])
-		eq(r.W.NewerVersion(), c[2], "the notice for " .. c[1])
-		T.clean(w)
-	end
-end)
-
----------------------------------------------------------------------------
 -- The realm type, the summoner's name
 ---------------------------------------------------------------------------
 
@@ -650,13 +554,11 @@ test("own word 296 realm: a guessed type leaves no saved driver, contact or pass
 	T.clean(w)
 end)
 
-test("own word 296 summoner: a founder or a VIG is named by themselves alone", function()
+test("own word 296 summoner: a founder is named by themselves alone", function()
 	local w = T.newWorld({ seed = 26, realm = T.H.FOUNDER_REALM })
 	local r = T.rider(w, ME)
 	T.settle(w)
 	local W = r.W
-	local isVig = W.IsVig
-	W.IsVig = function(k) return W.Key(k) == W.Key("Vera Gold") or isVig(k) end
 	W.SaidName = W.CleanName
 	local function named(summoner)
 		say(w, r, "Runa Runner", { f = { [17] = summoner } })
@@ -664,7 +566,6 @@ test("own word 296 summoner: a founder or a VIG is named by themselves alone", f
 	end
 	eq(named("Bea Warlock"), "Bea Warlock", "a crew's Warlock is named as before")
 	eq(named(T.ANITA), nil, "a founder")
-	eq(named("Vera Gold"), nil, "a VIG")
 	ok(row(r, "Runa Runner"), "the driver stays listed")
 	T.clean(w)
 end)

@@ -59,8 +59,8 @@ v3 drivers names: the longest name with every mark is read at a glance, zhTW
 v3 drivers rows: a very cheap driver is last of those as ready as they are, and lower, readable, and opens like any other
 v3 drivers rows: two lines and a Ride button in no more than 38 of the page's height, all of them alike
 v3 page data: the facts, each with its tone, and nothing without news
-v3 riding data: riding, paid_before to dead_portal
-v3 riding data: riding, wrong_map to vig
+v3 riding data: riding, paid_before to stall_next
+v3 riding data: riding, wrong_map to creator_portal
 v3 riding page: a warning, a place in the line and the passphrase together: nothing lies over anything, nothing is cut, and what stood under the warning moves up when it goes
 v3 the driver's page: with everything to say the comparison steps aside whole, and nothing fades away at the edge
 ]==]):gmatch("[^\r\n]+") do on[name] = true end

@@ -95,11 +95,13 @@ end
 
 -- The drivers the list shows: list (already matched to the search) kept to open drivers while Open now is on, in the chosen order.
 -- ordered: list is what UI.Drivers() has just given, so "best" is its order already and it is not sorted again.
--- Returns the new list and how many drivers Open now left out.
+-- Returns the new list and how many drivers Open now left out (4.2.1: W.DriverList.OpenNow decides who).
 function Mod.Apply(list, ordered)
-	local out, hidden, DL, free = {}, 0, W.DriverList, Mod.FreeOnly()
-	for _, d in ipairs(list) do
-		if free and DL and not DL.FreeOnly(d) then hidden = hidden + 1 else out[#out + 1] = d end
+	local out, hidden, DL = {}, 0, W.DriverList
+	if DL and Mod.FreeOnly() then
+		out, hidden = DL.OpenNow(list)
+	else
+		for i, d in ipairs(list) do out[i] = d end
 	end
 	local order = Mod.Order()
 	if order ~= "price" and not (ordered and order == "best") and DL and #out > 1 then
@@ -157,6 +159,7 @@ function Mod.Data(arg, out)
 	local all = arg and arg.all and arg.allAt == W.Now() and arg.all or UI.Drivers()
 	local list, byName = CardsMod.found(all, filter)
 	list, out.hidden = Mod.Apply(list, true)
+	if filter and filter.place then list = W.DriverList.PlaceFirst(list, filter.place) end -- (4.2.1: whatever it is sorted by: who asks for a place wants to land in it, not at an entrance near it)
 	out.items = itemsInto(out.items or {}, list, not byName and filter and filter.place or nil) -- (a list that is not called by one place: every row says its own)
 	out.online, out.open = #list, 0
 	for _, d in ipairs(list) do

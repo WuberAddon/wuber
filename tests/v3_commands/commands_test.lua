@@ -30,7 +30,6 @@ test("v3 commands: the switches say what they are now, and change nothing else",
 	answers(run, {
 		{ "/wuber map", "Drivers on the world map: off." }, { "/wuber map", "Drivers on the world map: on." },
 		{ "/wuber minimap", "Minimap button: off." }, { "/wuber minimap", "Minimap button: on." },
-		{ "/wuber updates", "Update notes: on." }, { "/wuber updates off", "Update notes: off." }, { "/wuber updates on", "Update notes: on." },
 		{ "/wuber fx off", "Effects: off." }, { "/wuber fx light", "Effects: light." }, { "/wuber fx", "Effects: light." },
 		{ "/wuber fx on", "Effects: full." }, { "/wuber fx full", "Effects: full." }, { "/wuber fx much", "Use /wuber fx off, light or on." },
 		{ "/wuber advanced", "Advanced mode: off." }, { "/wuber advanced", "Advanced mode: on." },

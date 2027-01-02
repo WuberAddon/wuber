@@ -111,6 +111,37 @@ do
 		end })
 end
 
+-- (3.0.4) "Clicker" on the row of somebody who never asked for a ride (tests/layout/clicker_row_screens.lua). The two riders are made up, and a click
+-- on the button makes nobody a clicker
+screen({ id = "console_clicker_row", side = "driver", unfold = false,
+	title = "Driver console: Clicker on the row of somebody who never asked for a ride",
+	need = gate("the tour's console_open and Drive.CanBeClicker", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.CanBeClicker) == "function" and type(W.Driver) == "table" and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d, t = w.Drive, w.Driver, GetTime()
+		local list = {
+			{ name = "Dan Miller", key = "dan miller", state = "joined", source = "group", at = t - 20, price = 10000, paid = 0, order = 1 },
+			{ name = "Eva Stone", key = "eva stone", state = "lead", cameWith = "Dan Miller", helperOf = "Dan Miller", source = "group", at = t - 10, price = 10000, paid = 0, order = 2 },
+		}
+		if shotStub(dr, "Sorted", function() return list end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "CanBeClicker", function() return true end)
+		shotStub(dr, "MakeClicker", function() return false end)
+		shotStub(d, "CanAddRider", function(c) return c.helperOf ~= nil end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then shotStub(w.Bounty, "Demand", function() return nil end) end
+		if type(d.RefreshNow) == "function" then d.RefreshNow() end
+		local row = type(d.ui) == "table" and d.ui.console and d.ui.console.rows[1]
+		if not (row and row.clickBtn and row.clickBtn:IsShown()) then return "no Clicker button on the row" end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({
@@ -2127,6 +2158,8 @@ do
 		{ "reach_noproof", "Driver console: the Can riders see you? row, own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, false },
 		{ "reach_joining", "Driver console: the Can riders see you? row, just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, false },
 		{ "reach_echo", "Driver console: the Can riders see you? row, my messages do not come back", { echoLive = false, doubt = true, echoOn = NONE, othersLive = NONE }, false },
+		{ "reach_refused", "Driver console: the Can riders see you? row, the game refuses Wuber's channel names, nobody heard yet", { refused = true, joinedLive = false, echoLive = false, echoOn = NONE, othersLive = NONE }, false },
+		{ "reach_found", "Driver console: the Can riders see you? row, the same, and a rider asked", { refused = true, joinedLive = false, echoLive = false, echoOn = NONE, othersLive = NONE, rider = 40 }, false },
 		{ "reach_mark_ok", "Driver console, three riders: the Can riders see you? mark in the header, all green", { }, false, true },
 		{ "reach_mark_check", "Driver console, three riders: the Can riders see you? mark in the header, checking", { othersLive = NONE, others = NONE }, false, true },
 		{ "reach_mark_full", "Driver console, three riders: the Can riders see you? mark in the header, Group full and not on the riders' channel (the 17 Dec case)", { seats = 0, bstate = "busy", groupSize = 5, joinedLive = false, echoLive = false, echoOn = "WuberNet", othersLive = NONE }, false, true },
@@ -2137,6 +2170,7 @@ do
 		{ "reach_sheet_rest", "Driver console, the Can riders see you? sheet over it: the channel is resting", { resting = true, restLeft = 40, joinedLive = false, echoLive = false }, true },
 		{ "reach_sheet_type", "Driver console, the Can riders see you? sheet over it: others here say another realm type", { saidType = "US PvE", myType = "US PvP" }, true },
 		{ "reach_sheet_noproof", "Driver console, the Can riders see you? sheet over it: own echo, no other Wuber heard", { othersLive = NONE, others = NONE }, true },
+		{ "reach_sheet_found", "Driver console, the Can riders see you? sheet over it: the game refuses Wuber's channel names, and a rider asked", { refused = true, joinedLive = false, echoLive = false, echoOn = NONE, othersLive = NONE, rider = 40, stop = 200 }, true },
 		{ "reach_sheet_joining", "Driver console, the Can riders see you? sheet over it: just opened, joining", { echoLive = false, echoOn = NONE, joinedLive = true, age = 20 }, true },
 	}) do
 		screen({ id = sc[1], side = "driver", unfold = false, title = sc[2],
@@ -2724,106 +2758,20 @@ do
 	})
 end
 
--- (2.6.3 step 17h) VIG celebration card and VIG driver card on Home
+-- tests/layout/hour_screens.lua: the gold row of a driver in WUBER HOUR, a favourite, beside a row with a rank and a plain one,
+-- across living skins, Daylight Deluxe and Colorblind, and that driver's Confirm
 do
-	local function stopVig(w)
-		local okM, M = pcall(w.Mod, "FX.Moments")
-		if okM and type(M) == "table" and type(M.StopVig) == "function" then pcall(M.StopVig) end
-		if w and w._vigRestoreMinimap then
-			local mm = w._vigRestoreMinimap
-			w._vigRestoreMinimap = nil
-			if mm.Show then mm:Show() end
+	local savedTheme, savedGlass, savedCB
+	local function restoreLook(w)
+		if savedTheme == nil or type(w) ~= "table" or type(w.Theme) ~= "table" then return end
+		if type(w.Theme.Skins) == "table" and type(w.Theme.Skins.SetColorblind) == "function" and savedCB ~= nil then
+			pcall(w.Theme.Skins.SetColorblind, savedCB)
 		end
+		if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, savedTheme) end
+		if type(w.Theme.SetGlass) == "function" and savedGlass ~= nil then pcall(w.Theme.SetGlass, savedGlass) end
+		savedTheme, savedGlass, savedCB = nil, nil, nil
 	end
-	screen({ id = "vig_celebration", side = "rider", noWin = true, wait = 0.5,
-		title = "VIG celebration: gold crown, VIG kicker, and Very Important Geezer title",
-		need = gate("VIG celebration (W.FX.OnVig)", function(W)
-			return type(W.FX) == "table" and type(W.FX.OnVig) == "function"
-		end),
-		run = function(w)
-			if shotStub(w.FX, "Mode", function() return "off" end) == false then
-				return "no shot stub (L.PhotoKit)"
-			end
-			shotStub(w, "Print", function() end)
-			shotStub(w, "Sound", function() end)
-			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
-			if w.UI and w.UI.Toggle and w.UI.state and w.UI.state.win and w.UI.state.win:IsShown() then w.UI.Toggle(false) end
-			local mm = w.UI and w.UI.state and w.UI.state.minimap
-			if mm and mm:IsShown() then
-				mm:Hide()
-				w._vigRestoreMinimap = mm
-			end
-			for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "WuberDriveFrame", "WuberInFlight", "WuberCrewOffer", "WuberBell" }) do
-				local f = _G[name]
-				if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
-			end
-			local okBd, Bd = pcall(w.Mod, "UI.Bird")
-			if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then pcall(Bd.Hide) end
-			local okFP, FP = pcall(w.Mod, "UI.FlightPins")
-			if okFP and type(FP) == "table" and type(FP.Hide) == "function" then pcall(FP.Hide) end
-			undo(function() stopVig(w) end)
-			w.FX.OnVig(true)
-			return true
-		end,
-		afterShot = function() stopVig(L.W()) end,
-		hide = function() stopVig(L.W()) end })
-
-	screen({ id = "home_vig", side = "rider",
-		title = "Rider home: VIG driver card with gold look, VIG badge, and rank chip",
-		need = gate("VIG driver card (W.FX.OnVig, the tour's home)", function(W)
-			return type(W.FX) == "table" and type(W.FX.OnVig) == "function" and haveTour("home")
-		end),
-		run = function(w)
-			local okBd, Bd = pcall(w.Mod, "UI.Bird")
-			if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then pcall(Bd.Hide) end
-			if w.db then
-				shotStub(w.db, "coach", true)
-				shotStub(w.db, "openMapHint", true)
-				shotStub(w.db, "advanced", true)
-				shotStub(w.db, "groupFinder", false)
-			end
-			local okC, Coach = pcall(w.Mod, "UI.Coach")
-			if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then pcall(Coach.stopCoachForNow) end
-			local now = type(GetTime) == "function" and GetTime() or 0
-			if shotStub(w.UI, "Drivers", function()
-				return {
-					{
-						key = "bob stone", name = "Bob Stone", short = "Bob Stone",
-						service = "Bob's Rides", dest = "Undercity", price = 6000,
-						state = "open", team = 3, heard = now, badge = "star", rank = 35, vig = true,
-					},
-					{
-						key = "mia runner", name = "Mia Runner", short = "Mia Runner",
-						service = "Mia's Rides", dest = "Orgrimmar", price = 5000,
-						state = "open", team = 3, heard = now, badge = "bolt",
-					},
-				}
-			end) == false then
-				return "no shot stub (L.PhotoKit)"
-			end
-			shotStub(w, "IsVig", function(k) return k == "bob stone" end)
-			shotStub(w, "Usual", function() return nil end)
-			if w.UI and w.UI.state then
-				w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
-			end
-			w.UI.Show("home")
-			if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
-			refreshUI(w)
-			return true
-		end })
-
-	-- (2.9.1 Part G) VIG gold driver rows + WUBER HOUR + normal row across living skins, Daylight Deluxe, Colorblind, and Confirm
-	local vigSavedTheme, vigSavedGlass, vigSavedCB
-	local function restoreVigLook(w)
-		if vigSavedTheme == nil or type(w) ~= "table" or type(w.Theme) ~= "table" then return end
-		if type(w.Theme.Skins) == "table" and type(w.Theme.Skins.SetColorblind) == "function" and vigSavedCB ~= nil then
-			pcall(w.Theme.Skins.SetColorblind, vigSavedCB)
-		end
-		if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, vigSavedTheme) end
-		if type(w.Theme.SetGlass) == "function" and vigSavedGlass ~= nil then pcall(w.Theme.SetGlass, vigSavedGlass) end
-		vigSavedTheme, vigSavedGlass, vigSavedCB = nil, nil, nil
-	end
-	local function runVigSkin(w, themeId, cb, openConfirm)
+	local function runSkin(w, themeId, cb, openConfirm)
 		local okBd, Bd = pcall(w.Mod, "UI.Bird")
 		if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then pcall(Bd.Hide) end
 		if w.db then
@@ -2831,23 +2779,23 @@ do
 			shotStub(w.db, "openMapHint", true)
 			shotStub(w.db, "advanced", not openConfirm)
 			shotStub(w.db, "groupFinder", false)
-			shotStub(w.db, "favs", { ["vig rush"] = true })
+			shotStub(w.db, "favs", { ["gold rush"] = true })
 		end
 		local okC, Coach = pcall(w.Mod, "UI.Coach")
 		if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then pcall(Coach.stopCoachForNow) end
 		local now = type(GetTime) == "function" and GetTime() or 0
 		local list = {
 			{
-				key = "vig gold", name = "Vig Gold", short = "Vig Gold",
-				service = "Gold Express", dest = "Undercity", price = 5000,
+				key = "bob stone", name = "Bob Stone", short = "Bob Stone",
+				service = "Stone Express", dest = "Undercity", price = 5000,
 				state = "open", team = 3, queue = 0, avgSummon = 45, heard = now,
-				badge = "star", rank = 35, vig = true,
+				badge = "star", rank = 35,
 			},
 			{
-				key = "vig rush", name = "Vig Rush", short = "Vig Rush",
+				key = "gold rush", name = "Gold Rush", short = "Gold Rush",
 				service = "Golden Hour", dest = "Booty Bay", price = 6700,
 				state = "open", team = 3, queue = 0, avgSummon = 40, heard = now,
-				badge = "flame", vig = true, wuberHour = true,
+				badge = "flame", wuberHour = true,
 			},
 			{
 				key = "mia runner", name = "Mia Runner", short = "Mia Runner",
@@ -2860,12 +2808,11 @@ do
 			return "no shot stub (L.PhotoKit)"
 		end
 		shotStub(w.UI, "Driver", function(k) for _, d in ipairs(list) do if d.key == k then return d end end end)
-		shotStub(w, "IsVig", function(k) return k == "vig gold" or k == "vig rush" end)
 		shotStub(w, "Usual", function() return nil end)
-		if vigSavedTheme == nil and type(w.Theme) == "table" then
-			vigSavedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
-			vigSavedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
-			vigSavedCB = type(w.Theme.Skins) == "table" and type(w.Theme.Skins.IsColorblind) == "function" and w.Theme.Skins.IsColorblind() or false
+		if savedTheme == nil and type(w.Theme) == "table" then
+			savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
+			savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
+			savedCB = type(w.Theme.Skins) == "table" and type(w.Theme.Skins.IsColorblind) == "function" and w.Theme.Skins.IsColorblind() or false
 		end
 		if type(w.Theme) == "table" then
 			if type(w.Theme.Skins) == "table" and type(w.Theme.Skins.SetColorblind) == "function" then
@@ -2879,13 +2826,13 @@ do
 		end
 		if openConfirm then
 			local confDrv = {
-				key = "vig rush", name = "Goldrun", short = "Goldrun",
+				key = "gold rush", name = "Goldrun", short = "Goldrun",
 				service = "Goldrun", dest = "Orgrimmar", price = 6700,
 				state = "open", queue = 0, avgSummon = 40, heard = now,
-				badge = "flame", vig = true, wuberHour = true,
+				badge = "flame", wuberHour = true,
 			}
-			shotStub(w.UI, "Driver", function(k) if k == "vig rush" then return confDrv end end)
-			w.UI.Show("confirm", "vig rush")
+			shotStub(w.UI, "Driver", function(k) if k == "gold rush" then return confDrv end end)
+			w.UI.Show("confirm", "gold rush")
 		else
 			w.UI.Show("home")
 		end
@@ -2894,20 +2841,20 @@ do
 		return true
 	end
 	for _, sc in ipairs({
-		{ id = "home_vig_arcane", theme = "arcane_plasma", cb = false, title = "Rider home (Arcane Plasma): VIG gold row, VIG + WUBER HOUR row, and normal row" },
-		{ id = "home_vig_liquidgold", theme = "liquid_gold", cb = false, title = "Rider home (Liquid Gold): VIG gold row, VIG + WUBER HOUR row, and normal row" },
-		{ id = "home_vig_daylight", theme = "daylight_deluxe", cb = false, title = "Rider home (Daylight Deluxe): VIG gold row, VIG + WUBER HOUR row, and normal row" },
-		{ id = "home_vig_colorblind", theme = "colorblind_safe", cb = true, title = "Rider home (Colourblind-Safe): VIG gold row, VIG + WUBER HOUR row, and normal row" },
-		{ id = "confirm_vig_wh", theme = "arcane_plasma", cb = false, confirm = true, title = "Confirm card (Arcane Plasma): VIG gold driver header with WUBER HOUR banner and Favourite heart" },
+		{ id = "home_hour_arcane", theme = "arcane_plasma", cb = false, title = "Rider home (Arcane Plasma): a row with a rank, a WUBER HOUR row, and a normal row" },
+		{ id = "home_hour_liquidgold", theme = "liquid_gold", cb = false, title = "Rider home (Liquid Gold): a row with a rank, a WUBER HOUR row, and a normal row" },
+		{ id = "home_hour_daylight", theme = "daylight_deluxe", cb = false, title = "Rider home (Daylight Deluxe): a row with a rank, a WUBER HOUR row, and a normal row" },
+		{ id = "home_hour_colorblind", theme = "colorblind_safe", cb = true, title = "Rider home (Colourblind-Safe): a row with a rank, a WUBER HOUR row, and a normal row" },
+		{ id = "confirm_hour", theme = "arcane_plasma", cb = false, confirm = true, title = "Confirm card (Arcane Plasma): the driver with the WUBER HOUR banner and the favourite heart" },
 	}) do
 		screen({ id = sc.id, side = "rider",
 			title = sc.title,
-			need = gate("VIG driver card (W.FX.OnVig, the tour's home)", function(W)
-				return type(W.FX) == "table" and type(W.FX.OnVig) == "function" and haveTour("home")
+			need = gate("WUBER HOUR driver card (the tour's home)", function(W)
+				return type(W.FX) == "table" and type(W.FX.OnBaller) == "function" and haveTour("home")
 			end),
-			run = function(w) return runVigSkin(w, sc.theme, sc.cb, sc.confirm) end,
-			afterShot = function() restoreVigLook(L.W()) end,
-			hide = function() restoreVigLook(L.W()) end })
+			run = function(w) return runSkin(w, sc.theme, sc.cb, sc.confirm) end,
+			afterShot = function() restoreLook(L.W()) end,
+			hide = function() restoreLook(L.W()) end })
 	end
 end
 
@@ -2923,7 +2870,7 @@ do
 		return up and (up + size) or nil, up
 	end
 	screen({ id = "baller_stack", side = "rider", noWin = true, wait = 0.6,
-		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown for a VIG",
+		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown",
 		need = gate("BALLER shades over your head (W.Plates.BallerEnsureSelf, W.BallerMark)", function(W)
 			return type(W.Plates) == "table" and type(W.Plates.BallerEnsureSelf) == "function" and type(W.Plates.SelfCrown) == "function"
 				and type(W.Plates.BallerSelf) == "function" and type(W.BallerMark) == "function" and type(W.BallerShadesLine) == "function"
@@ -2931,7 +2878,6 @@ do
 		run = function(w)
 			local me = myKey(w)
 			if not me then return "no key of my own" end
-			if shotStub(w, "IsVig", function(k) return k == me end) == false then return "no shot stub (L.PhotoKit)" end
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			local left = type(w.BallerMarkLeft) == "function" and w.BallerMarkLeft(me) or nil
 			local wall = type(w.WallNow) == "function" and w.WallNow() or nil
@@ -2956,7 +2902,7 @@ do
 			local crown = w.Plates.SelfCrown()
 			local e = type(w.Emblem) == "table" and type(w.Emblem.SelfHolder) == "function" and w.Emblem.SelfHolder() or nil
 			local shades = w.Plates.BallerSelf()
-			if crown and crown:IsShown() then return "a VIG has no crown over the head (3.0.0)" end
+			if crown and crown:IsShown() then return "there is a crown over the head" end
 			if not (e and e:IsShown()) then return "the emblem does not show" end
 			if not (shades and shades:IsShown()) then return "the shades do not show" end
 			local eTop = top(e, e and tonumber(e.stackSize) or 0)
@@ -3277,11 +3223,11 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 2.6.4 step 07h: Settings > Driving with outdated Wuber Helper note
+-- 2.6.4 step 07h: Settings > Driving with outdated Wuber Helper
 ---------------------------------------------------------------------------
 
 screen({ id = "settings_helper_outdated", side = "settings", only = "unfolded", unfold = true,
-	title = "Settings > Driving with outdated Wuber Helper note",
+	title = "Settings > Driving with outdated Wuber Helper",
 	need = gate("the tour's settings_driving", function() return haveTour("settings_driving") end),
 	run = function(w)
 		shotStub(w, "HelperOutdated", function() return true end)
@@ -4682,8 +4628,7 @@ for _, sc in ipairs({
 		{ held = { { rs = "EU-PvP", fac = "A" } }, rs = "EU-PvE", fac = "A" } },
 	{ "home_helper_elsewhere_unknown", "Rider home, signal tip: two Wuber Helper lists, this character's realm type not known",
 		{ held = { { rs = "EU-PvE", fac = "A" }, { rs = "EU-PvP", fac = "A" } }, rs = nil, fac = "A" } },
-	-- (2.9.0) the Helper's file is there but no character is ticked in it (W.HelperStatus "nolist"): "...no character is
-	-- ticked in it." + "Open the Helper from its icon by your clock, tick this character, then type /reload."
+	-- (2.9.0) the Helper's file is there but no character is ticked in it (W.HelperStatus "nolist")
 	{ "home_helper_nolist", "Rider home, signal tip: the Wuber Helper is installed, but no character is ticked in it",
 		nil, "nolist" },
 }) do

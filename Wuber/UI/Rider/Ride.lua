@@ -4,9 +4,10 @@
 -- API: UI.DoAction, UI.FlexText, UI.RitualText, Mod.Data (what the page says, as plain values), Mod.Acts (what a click does),
 --   Mod.Ticking, Mod.PayMoved (3.0.0: near enough for a trade), Mod.crewWait (2.5.2: the summon waits for a clicker), Mod.verAtLeast, Mod.invitePending, Mod.buildFound, Mod.buildFinding,
 --   Mod.otherInvite, Mod.otherInviteWords, Mod.otherGroupLine (2.9.6: another player's invite, another group)
--- Internals: buildPage (what both pages are made of), buildDriver, buildTaps, buildBaller, showRider
+-- Internals: buildPage (what both pages are made of), buildDriver, buildTaps, buildBaller, showRider, stallInto (4.2.1: a wait that leads nowhere,
+--   W.RideStalled of Net.Rides: the page says so, and its big button offers another driver)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.Confirm, UI.Rider.Booking, UI.Rider.Pay
--- Later: UI.Share (the Share button's registration), UI.Rider.Trips (Scrolling), FX.Effects (the portal), FX.Moments (BALLER MODE), at run time
+-- Later: UI.Rider.Done (NextBest), UI.Rider.Cards (Shown, ReadFirst, Acts.open), UI.Share (the Share button's registration), UI.Rider.Trips (Scrolling), FX.Effects (the portal), FX.Moments (BALLER MODE), at run time
 -- Events: listens Listen RITUAL, Listen WUBER_HOUR_CHANGED; fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/ride_test.lua
@@ -189,6 +190,24 @@ function UI.FlexText(rv)
 	return W.Clean(line, 240)
 end
 
+-- (4.2.1) A wait that leads nowhere: no invite, a line that does not move, or a group in which nobody summons the player (W.RideStalled). The page says it
+-- plainly and offers a way on. out.stall, or nil while all is well:
+--   why      "next" (no invite), "line" (it does not move) or "summon" (none came)
+--   key      the next best driver to the same place, never this ride's own
+--   soon     no other driver is known yet, but Wuber has only just begun to listen (after a /reload): then nobody can say that there is none
+--   grouped  the player is in the driver's group, which that click leaves for them
+local function stallInto(out, rv)
+	local why = rv.rank < RIDE_RANK.arrived and not rv.portalUp and type(W.RideStalled) == "function" and call(W.RideStalled, rv.raw) or nil
+	if not why then
+		out.stall = nil
+		return
+	end
+	local s, best = part(out, "stall"), W.Mod("UI.Rider.Done").NextBest
+	local d = best and call(best, rv)
+	s.why, s.key, s.grouped = why, d and d.key or nil, inGroup() or nil
+	s.soon = not d and call(ConfirmMod.Listening) == true or nil
+end
+
 function Mod.dead() return call(W.Drive.Dead, "player") == true end
 
 -- The page's big words and the line under them.
@@ -227,6 +246,11 @@ local function wordsInto(out, rv)
 		title, line = W.L["On the way"], ""
 	end
 	if Mod.crewWait(rv) then line = W.Lf("%s needs a moment. Your summon starts when they're ready.", caster) end
+	local stall = out.stall
+	if stall then -- (4.2.1) what the player has not got, instead of the words that promise it, and what they can do
+		title = stall.why == "summon" and W.L["No summon has come yet"] or stall.why == "next" and W.L["No invite has come yet"] or W.L["This line isn't moving"]
+		line = (stall.key or stall.soon) and W.L["You can keep waiting or try another driver."] or W.Lf("Nobody else goes to %s right now. You can keep waiting or cancel.", dest)
+	end
 	out.dead = Mod.dead()
 	if out.dead and rv.rank < RIDE_RANK.arrived then line = W.L["Come back to life first."] end -- (3.0.0: no summon reaches the dead)
 	out.title, out.line = title, line
@@ -243,7 +267,7 @@ local function driverInto(out, rv)
 	-- (3.0.0) Until the driver's yes is here, what their card said: the invite can come before it. The yes names the fare, or that there is none.
 	if not raw.tookAt and not raw.restored and W.GuildRideWith(W.drivers[rv.driverKey]) then d.guild = true end
 	d.service = d.crew and W.L["Crew ride"] or rv.summoner and W.Lf("Summoned by %s", rv.summoner) or rv.service or W.L["Wuber driver"]
-	d.crown = rv.driverKey and (W.IsCreator(rv.driverKey) == true and "creator" or W.IsVig(rv.driverKey) == true and "vig") or nil
+	d.crown = rv.driverKey and W.IsCreator(rv.driverKey) == true and "creator" or nil
 	if d.guild then
 		d.price = W.L["On the house"]
 	elseif d.gift then
@@ -291,7 +315,7 @@ local function portalInto(out, rv)
 	else
 		out.taps = nil
 	end
-	-- the summon of Wuber's maker or a VIG is gold (any doubt: the theme's own colour)
+	-- the summon of Wuber's maker is gold (any doubt: the theme's own colour)
 	p.colour = W.GoldSummon(rv.raw) == true and "founder" or false
 end
 
@@ -531,6 +555,14 @@ local function mainInto(out, rv, stranger)
 		if out.note and out.note.kind == "map" then m.style = "ghost" end -- (3.0.0: the summoner is not where the ride goes. It still accepts)
 	elseif st == "invited" and invitePending(rv) then
 		m.label, m.act, m.style, m.tip = W.L["Accept invite"], "invite", "primary", W.L["Joins the driver's group so they can summon you."]
+	elseif out.stall and (out.stall.key or out.stall.soon) then -- (4.2.1) an offer beside the wait: not in the gold of a step that is to be taken
+		m.label, m.act, m.style = W.L["Try another driver"], "another", "dark"
+		m.tip = W.L["Cancels this ride and shows the next driver to the same place. Nothing to pay."]
+			.. (out.stall.grouped and " " .. W.L["Leaves the driver's group for you."] or "")
+	elseif out.stall then -- (4.2.1) nobody else goes there: the bell, as on the page of a place that no driver is open to
+		local on = UI.IsWatching(rv.dest) == true
+		m.label, m.act, m.style, m.icon = on and W.L["We'll tell you when one's online"] or W.L["Tell me when a driver opens"], "bell", "dark", on and "check" or "bell"
+		m.tip = Booking.bellTip({ place = rv.dest })
 	elseif pay and pay.typed then
 		local left = PayMod.ClickLeft(pay.typed)
 		m.label = left or W.Lf("Type %s, click Trade", money(pay.typed))
@@ -611,6 +643,7 @@ function Mod.Data(_, out)
 	-- (before the summon the route starts where the rider stands, and follows; landed, where they were when they asked)
 	local from = S(rv.raw.from) or S(rv.raw.fromZone)
 	out.from, out.to = landed and from and not W.SamePlace(from, rv.dest) and from or nil, rv.dest
+	stallInto(out, rv) -- (4.2.1: before the words and the button, which go by it)
 	wordsInto(out, rv)
 	out.tries, out.late = nil, nil
 	local bs = rv.state == "requesting" and booking()
@@ -727,6 +760,46 @@ Mod.Acts = {
 	leave = function(arg)
 		if not still(arg, elsewhere) then return false, "changed" end
 		Booking.leaveGroup()
+		UI.Refresh(true)
+		return true
+	end,
+	-- (4.2.1) "Try another driver", out of a wait that leads nowhere: one click cancels this ride, leaves the driver's group and opens the page of the
+	-- next driver to the same place (or the place itself, while no driver there is known yet). Nobody is asked before the player's click on that page.
+	-- The wait is looked at once more: when the invite or the summon has just come, the click does nothing.
+	another = function(arg)
+		local rv, s = rideView(), {}
+		if rv then stallInto(s, rv) end
+		local stall = s.stall
+		if not (stall and (stall.key or stall.soon) and (arg == nil or rv.id == arg.id)) then
+			UI.Refresh(true)
+			return false, "changed"
+		end
+		if inCombat() then
+			UI.Toast(W.L["Leave combat first"], "warn")
+			return false, "fight"
+		end
+		if call(W.CancelRide) ~= true then
+			UI.Refresh(true)
+			return false, "changed"
+		end
+		if stall.grouped then Booking.leaveGroup() end
+		local dest = rv.dest
+		UI.Dismiss(true) -- (the ride that is over: no page says goodbye to it)
+		if not stall.key then
+			UI.Show("place", dest)
+			return true
+		end
+		local Cards, d = W.Mod("UI.Rider.Cards"), UI.Driver(stall.key)
+		local ok, why = Cards.Acts.open(d and Cards.Shown(nil, d) or { key = stall.key })
+		if ok and UI.state.screen == "confirm" then Cards.ReadFirst("moved") end -- (Request lies where this button was: the second press of a double-click asks nobody)
+		return ok, why
+	end,
+	-- (4.2.1) nobody else goes there: a note when a driver opens, on and off. The ride goes on
+	bell = function(arg)
+		if not still(arg, function(rv) return rv.rank < RIDE_RANK.arrived end) then return false, "changed" end
+		local rv = rideView()
+		if not rv then return false, "changed" end
+		UI.ToggleWatch(rv.dest)
 		UI.Refresh(true)
 		return true
 	end,
@@ -956,7 +1029,7 @@ end
 -- Who drives and what it costs: the driver's disc, two lines beside it and two at the right edge. Words wrap, a sum never does.
 local function buildDriver(parent)
 	local r = CreateFrame("Frame", nil, parent)
-	-- (a VIG's row lies on a gold card, as wide as the page's other cards, its words inside)
+	-- (the row of Wuber's maker lies on a gold card, as wide as the page's other cards, its words inside)
 	r.ground = CreateFrame("Frame", nil, r)
 	r.ground:SetAllPoints(r)
 	r.ground:Hide()
@@ -1024,17 +1097,17 @@ local function paintDriver(r, d)
 	r.big:SetTextColor(T.RGB(d.tone))
 	r.price:SetTextColor(T.RGB(d.tone))
 	r.note:SetText(d.note or "")
-	-- the crown of Wuber's maker, or of a VIG, on the disc
+	-- the crown of Wuber's maker, on the disc
 	r.crowns = r.crowns or {}
 	if d.crown and not r.crowns[d.crown] then
-		r.crowns[d.crown] = T.Crown(r.face, SIZE.crown, d.key, d.crown == "vig" and "gold" or nil)
+		r.crowns[d.crown] = T.Crown(r.face, SIZE.crown, d.key)
 		r.crowns[d.crown]:SetPoint("CENTER", r.disc, "TOP", 0, -3)
 	end
 	for which, crown in pairs(r.crowns) do crown:SetShown(which == d.crown) end
 	r.ground:SetShown(d.crown ~= nil)
-	if d.crown then T.Surface(r.ground, d.crown == "vig" and "vig" or "founder") end
-	r.name:SetTextColor(T.RGB(d.crown == "vig" and "vig" or "white"))
-	r.service:SetTextColor(T.RGB(d.crown == "vig" and "vig" or "quiet"))
+	if d.crown then T.Surface(r.ground, "founder") end
+	r.name:SetTextColor(T.RGB("white"))
+	r.service:SetTextColor(T.RGB("quiet"))
 	r.disc:SetVertexColor(T.RGB(d.crown and "goldDeep" or "accent"))
 end
 
@@ -1230,7 +1303,8 @@ function Mod.sentence(s, main, colour)
 	if not main.act then s.action.label:SetTextColor(T.RGB(colour or "white")) end
 	s.spin = s.action.sign
 	if s.spin then
-		if main.icon and T.MayMove(s.action) ~= "off" then T.Animate.Spin(s.spin, 1.2, true) elseif s.spin.wuberSpin then s.spin.wuberSpin:Stop() end
+		-- (4.2.1) only the wheel of a sentence turns, not the bell of a button
+		if main.icon and not main.act and T.MayMove(s.action) ~= "off" then T.Animate.Spin(s.spin, 1.2, true) elseif s.spin.wuberSpin then s.spin.wuberSpin:Stop() end
 	end
 end
 

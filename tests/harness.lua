@@ -4805,7 +4805,7 @@ function H.replyRule(w, client, kind, target, src)
 			local info = debug.getinfo(level, "S")
 			if not info then break end
 			local s = (info.source or ""):gsub("\\", "/")
-			for _, dir in pairs(H.ADDONS) do
+			for _, dir in pairs(client.addonDirs or H.ADDONS) do -- (4.2.1: a released version's files lie in a folder of their own)
 				if s:find((dir:gsub("\\", "/")), 1, true) then src = s break end
 			end
 			if src then break end

@@ -8896,7 +8896,7 @@
 0.055	mutation b5 ui kit: Kit.inCombat falls back to InCombatLockdown when W.InCombat is absent
 0.225	mutation b5 ui kit: FillSaved hides on non-positive seconds and formats worth/non-worth strips
 0.049	mutation b5 ui kit: Prominence handles non-open, single open, and multi-open price ranking
-0.352	mutation b5 ui kit: UI.Drivers sorts same-name same-price drivers by key ascending
+0.352	mutation b5 ui kit: UI.Drivers sorts same-name same-price drivers by the number each has for this player (4.2.1)
 0.616	mutation b5 ui driver rows: Due and RowAction handle next, paid, block, and unknown actions
 0.384	mutation b5 ui driver rows: RowClick invites queued rider when ClickInvites is true
 0.632	mutation b5 ui driver rows: GiveRaincheck, ToggleGetApp, and RaidAction return expected booleans and toasts

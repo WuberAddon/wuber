@@ -412,8 +412,8 @@ test("How Wuber finds drivers: opens from Settings, the empty state and the sign
 	w:advance(1)
 	ok(not UI.HelpShown(), "Back closes it")
 	eq(UI.state.settingsOpen, false, "back on Home")
-	-- the signal bars: tip and click (with Helper ok/mac, clicking opens Help)
-	r.env.IsMacClient = function() return true end
+	-- the signal bars: tip and click (4.2.1: a click opens Help for every player, here one on Windows without the Helper)
+	eq(r.W.HelperStatus(), "none", "control: no Mac, no Helper")
 	UI.UpdateStatusBar()
 	local sig = UI.state.phone.signal
 	local tip = sig.wuberTip.text

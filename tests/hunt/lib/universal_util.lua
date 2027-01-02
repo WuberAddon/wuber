@@ -149,9 +149,10 @@ function U.sides(h)
 	return nil
 end
 
--- the card in UI/InFlight.lua that stands over the game for a while, by its frame: the Helper's address to copy.
+-- the cards in UI/InFlight.lua that stand over the game for a while, by their frames (4.2.1: the Helper's address to copy was the last
+-- one, and it is gone: none).
 -- obj: a piece of a card, never the card's own frame
-local SELF_CARDS = { WuberHelperCopyBox = true }
+local SELF_CARDS = {}
 function U.onSelfCard(obj)
 	local p = S[obj].parent
 	while p do

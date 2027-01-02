@@ -73,10 +73,13 @@ TOUR[#TOUR + 1] = { at = 250, install = function(L, W, X, added)
 	end
 end }
 
+-- (3.0.4) "Clicker" on the row of somebody who never asked for a ride
+TOUR[#TOUR + 1] = { at = 252, file = "clicker_row_screens.lua" }
+
 -- (design round 4, group D) Wuber's own tooltip at the screen's edge and with many words: the scenes' own file
 TOUR[#TOUR + 1] = { at = 440, file = "d4_d_screens.lua" }
 
--- Can riders see you? row and check sheet over sixteen states
+-- Can riders see you? row and check sheet, state by state
 TOUR[#TOUR + 1] = { at = 520, file = "reach_screens.lua" }
 
 return TOUR

@@ -854,10 +854,10 @@ local function heardHello(key, name, p)
 	elseif not known and olderCopyHere(NAMES_VER) and W.PlaceBefore(olderCopyHere()) ~= (W.DestHere()) then
 		W.After(2, DR.Hello) -- (2.9.9: my HI crossed an older window's and named the new place)
 	end
-	-- (a test install's "-dev" after the number is the same version)
+	-- (a test install's "-dev" after the number is the same version. 4.2.1: said of an older window only)
 	local theirs = p[3] and (tostring(p[3]):gsub("%-%a[%w%.]*$", ""))
 	local mine = tostring(W.VERSION or ""):gsub("%-%a[%w%.]*$", "")
-	if not known and p[3] and theirs ~= mine and not DR.versionHint then
+	if not known and p[3] and W.VerAtLeast(mine, theirs) and not W.VerAtLeast(theirs, mine) and not DR.versionHint then
 		DR.versionHint = true
 		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.ShowName(name, "driver", "full"), theirs, W.VERSION))
 	end
@@ -1963,8 +1963,6 @@ local function onAddon(prefix, text, ch, sender)
 	DR.comm.heard = DR.comm.heard + 1
 	local name = W.UnitName(DR.units[key]) or sender
 	if kind == "HI" then
-		-- round 11: "a newer Wuber is out" (Net.Update), under the game's own sender key (not ResolveKey's match)
-		if W.HeardVersion then W.Safe("version", W.HeardVersion, W.Key(sender), p[3]) end
 		heardHello(key, name, p)
 		return
 	end

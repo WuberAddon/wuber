@@ -528,6 +528,9 @@ local function wantsChannel()
 end
 
 local NOBODY = ", so as far as Wuber can tell nobody there hears this window"
+-- (4.2.1) What to do when the game refuses the player Wuber's channel names: nothing. The report used to send them to the character screen; a log out
+-- mends nothing for sure, and costs a driver every other channel held.
+local KEEPS_ON = "nothing. Wuber keeps trying by itself, and riders and drivers still find each other by whisper."
 local DOUBT = "noecho" -- (Net.Channels: her own message did not come back)
 -- What is wrong with the channel now: a sentence, what to do, and its rank; nil: nothing the code can prove.
 local function channelTrouble(near)
@@ -551,11 +554,12 @@ local function channelTrouble(near)
 	end
 	if not here then
 		if not wantsChannel() then return nil end -- (the window is closed and nobody drives: it left on purpose)
-		if shut then return shut .. ", and Wuber is in no other one now", "log out to the character screen and in again.", 32 end
+		if shut then return shut .. ", and Wuber is in no other one now", KEEPS_ON, 32 end -- (4.2.1: no advice to log out)
 		local C = W.Mod("Net.Channels")
 		local full = type(C.mayJoin) == "function" and call(C.mayJoin) == false
+		-- (4.2.1: where a name refused the player lately, KEEPS_ON as well; the advice to log out stays for a channel that does not come for another reason)
 		return full and "Wuber is not in its chat channel: the player's chat channels are all taken" or "Wuber is not in its chat channel now",
-			full and "leave a chat channel you don't need: type /leave and its number." or "wait a minute; if it stays like this, log out to the character screen and in again.", 32
+			full and "leave a chat channel you don't need: type /leave and its number." or call(W.Mod("Net.Slots").refused) and KEEPS_ON or "wait a minute; if it stays like this, log out to the character screen and in again.", 32
 	end
 	-- a name that went silent, with nothing back from it since
 	local s = newest(near, "channel.suspect", function(r) return r.why:find(" " .. DOUBT, 1, true) ~= nil end)
@@ -584,7 +588,7 @@ local function channelTrouble(near)
 			"log out to the character screen and in again.", 34
 	end
 	if shut then
-		return shut .. ". Wuber is in " .. W.CHANNEL .. " instead", "nothing for now. Wuber went on to another channel by itself. If no driver shows within two minutes, log out to the character screen and in again.", 70
+		return shut .. ". Wuber is in " .. W.CHANNEL .. " instead", "nothing. Wuber went on to another channel by itself.", 70 -- (4.2.1: as KEEPS_ON)
 	end
 end
 
@@ -605,7 +609,7 @@ local function netVerdicts(say, near)
 	if why then
 		say(33, "this Mage delivers for Wuber Eats, but as far as Wuber can tell no buyer hears it on the channel: "
 			.. (text and text:gsub(NOBODY, "", 1) or "the Mage's last sign has not come back from " .. plainWord(W.CHANNEL)),
-			todo or "log out to the character screen and in again.")
+			todo or why == "refused" and KEEPS_ON or "log out to the character screen and in again.") -- (4.2.1: a Mage whom the game refuses is told the same)
 	elseif text then
 		say(rank, text .. ".", todo)
 	end
@@ -692,7 +696,7 @@ local function crewVerdicts(say, L, near)
 					say(62, ("%s of the crew has not been heard for %s"):format(who, span(clock() - (tonumber(peer.at) or 0))), ("ask %s to type /reload."):format(who))
 				end
 				local theirs = peer and tostring(peer.version or "?"):gsub("%-%a[%w%.]*$", "")
-				if theirs and theirs ~= mineOld then say(80, ("%s runs Wuber %s, this window %s"):format(who, plainWord(theirs), plainWord(mineOld)), "update Wuber in every window of the crew.") end
+				if theirs and W.VerAtLeast(mineOld, theirs) and not W.VerAtLeast(theirs, mineOld) then say(80, ("%s runs Wuber %s, this window %s"):format(who, plainWord(theirs), plainWord(mineOld)), "update Wuber in every window of the crew.") end
 			end
 		end
 	end

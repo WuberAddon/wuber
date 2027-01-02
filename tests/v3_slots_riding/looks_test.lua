@@ -1,5 +1,5 @@
 -- Version 3, the riding screen: everything stands where it belongs. The way back is as large as the window's x, long words break where
--- they read well, the gold card of a VIG keeps to the page's column, small lines side by side stand on one line, gaps are the same.
+-- they read well, the founder's gold card keeps to the page's column, small lines side by side stand on one line, gaps are the same.
 -- Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -80,8 +80,8 @@ test("v3 riding looks: no word of a title or of the line under it stands alone o
 	ok(broke >= 2, "control: some of them needed two lines (" .. broke .. ")")
 end)
 
-test("v3 riding looks: a VIG's gold card is as wide as the page's cards and lies over nothing; its words stand inside", function()
-	for _, id in ipairs({ "vig", "vig_line", "pay_vig", "creator" }) do
+test("v3 riding looks: a gold card is as wide as the page's cards and lies over nothing; its words stand inside", function()
+	for _, id in ipairs({ "creator_portal", "creator_line", "pay_creator", "creator" }) do
 		local w, c = S.scene(id)
 		local s = pageOf(c)
 		local gold, body, face = rectOf(c, s.card.ground), rectOf(c, s.column.body), rectOf(c, s.card.face)
@@ -109,7 +109,7 @@ test("v3 riding looks: a VIG's gold card is as wide as the page's cards and lies
 end)
 
 test("v3 riding looks: a driver's service and the note under the sum stand on one line", function()
-	for _, id in ipairs({ "accepted", "ingroup", "arrived", "tip20", "baller", "guild", "vig" }) do
+	for _, id in ipairs({ "accepted", "ingroup", "arrived", "tip20", "baller", "guild", "creator_portal" }) do
 		local w, c = S.scene(id)
 		local card = pageOf(c).card
 		if H.visible(card.service) and H.visible(card.note) and (card.service:GetText() or "") ~= "" and (card.note:GetText() or "") ~= "" then

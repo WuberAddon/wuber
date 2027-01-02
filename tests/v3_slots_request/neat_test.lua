@@ -43,7 +43,7 @@ local function lineOf(s)
 end
 
 test("v3 the driver's page: the signs and Block driver stand on one line, as far from each other", function()
-	for _, id in ipairs({ "open", "again", "vig", "rank", "all" }) do
+	for _, id in ipairs({ "open", "again", "founder_rank", "rank", "all" }) do
 		page(id, function(s)
 			local parts = lineOf(s)
 			ok(#parts >= 2, id .. ": there are signs")
@@ -65,8 +65,8 @@ test("v3 the driver's page: beside a rank the rides together are said under Abou
 	page("again", function(s) ok(s.again:IsShown(), "without a rank it has its sign") end)
 end)
 
-test("v3 the driver's page: nothing touches the gold under the founder's or a VIG's row", function()
-	for _, id in ipairs({ "founder", "vig" }) do
+test("v3 the driver's page: nothing touches the gold under the founder's row", function()
+	for _, id in ipairs({ "founder", "founder_rank" }) do
 		page(id, function(s)
 			ok(s.card.ground:IsShown(), id .. ": the row lies on gold")
 			local top = -math.huge

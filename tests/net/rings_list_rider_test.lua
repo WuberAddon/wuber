@@ -181,8 +181,9 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 		end
 	end
 	table.sort(lacks)
-	-- what a told row truly lacks (a map pin, a flight, a version, a realm): nothing else
-	eq(table.concat(lacks, ","), "mapID,realm,seats,team,ver,x,y", "the fields a told row lacks next to a full, current driver (seats and crew: unknown, never 0 or 1)")
+	-- what a told row truly lacks (a map pin, a flight, a version, a realm; 4.2.1, says: the number of the server, which only the driver's own message
+	-- names): nothing else
+	eq(table.concat(lacks, ","), "mapID,realm,says,seats,team,ver,x,y", "the fields a told row lacks next to a full, current driver (seats and crew: unknown, never 0 or 1)")
 	for k in pairs(told) do
 		if not internal[k] then ok(first[k] ~= nil, "no field only a told row has: " .. k) end
 	end

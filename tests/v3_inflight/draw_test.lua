@@ -1,5 +1,6 @@
--- Version 3, UI.InFlight: the two things it draws, as a player uses them: the Helper's address to copy (a card, from a click) and the realm
--- question (a row on Ride home). (3.0.0: the offer in the air, the Helper cards and the Mage tip came by themselves and are gone.)
+-- Version 3, UI.InFlight: what it draws, as a player uses it: the realm question (a row on Ride home).
+-- (3.0.0: the offer in the air, the Helper cards and the Mage tip came by themselves and are gone. 4.2.1: so is the Helper's address to
+-- copy, a card from a click on the signal bars: the first four cases prove that nothing of it is left where it used to come.)
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T)
@@ -29,37 +30,52 @@ local function tidy(c, parts, what)
 	end
 end
 
-test("v3 inflight: the address to copy: typing does not change it, Escape closes it, and it never comes by itself", function()
+-- the card's frame, and what showed, handed out and hid it
+local function noCopyBox(r, W, what)
+	eq(r.env.WuberHelperCopyBox, nil, what .. ": no card with the address")
+	eq(W.UI.ShowHelperCopy, nil, what .. ": nothing shows one") eq(W.UI.HelperCopyBox, nil, what .. ": nothing hands one out") eq(W.UI.HideHelperCopy, nil, what .. ": nothing hides one")
+	eq(#r:findText("wuber.io/helper", true, true), 0, what .. ": the address stands in nothing Wuber made")
+end
+-- the click that used to open it, for a player without the Helper
+local function clickBars(w, r, W, what)
+	r:clickOn(W.UI.state.phone.signal)
+	w:advance(1)
+	ok(W.UI.HelpShown(), what .. ": the click on the signal bars opens Help")
+	noCopyBox(r, W, what)
+end
+
+test("v3 inflight: the address to copy is gone: it never comes by itself, and the click that opened it opens Help", function()
 	local w, r, W = rider()
 	W.HelperStatus = function() return "none" end
 	W.Char().helperSummons = 3
 	W.UI.Toggle(true)
 	w:advance(70)
-	ok(W.UI.HelperCopyBox() == nil, "not by itself, also for a player without the Helper")
-	W.UI.ShowHelperCopy()
-	local box = W.UI.HelperCopyBox()
-	ok(H.visible(box) and box.edit:HasFocus(), "the address is there to copy")
-	w:advance(0.5)
-	tidy(box, { box.pic, box.text, box.line, box.box }, "the copy box")
-	eq(box.edit:GetText(), "wuber.io/helper")
-	box.edit:SetText("x")
-	box.edit:GetScript("OnTextChanged")(box.edit, true)
-	eq(box.edit:GetText(), "wuber.io/helper", "typed over: the whole address is back")
-	box.edit:GetScript("OnEscapePressed")(box.edit)
-	ok(not H.visible(box), "Escape closes it")
+	noCopyBox(r, W, "by itself, also for a player without the Helper")
+	clickBars(w, r, W, "no Helper")
+	W.HelperStatus = function() return "stale" end
+	W.UI.CloseHelp(true)
+	w:advance(1)
+	clickBars(w, r, W, "a Helper that stopped")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
 
-test("v3 inflight: the address to copy fits its words in every language: parts apart and inside", function()
+test("v3 inflight: the address to copy is gone in every language: no card from the click, and none of the nine files holds its words", function()
 	for _, loc in ipairs({ "deDE", "ruRU", "frFR", "koKR" }) do
-		local w, _, W = rider({ locale = loc, screenW = 1024 })
-		W.UI.ShowHelperCopy()
-		w:advance(0.5)
-		local box = W.UI.HelperCopyBox()
-		ok(H.visible(box), loc .. ": up")
-		tidy(box, { box.pic, box.text, box.line, box.box }, loc)
+		local w, r, W = rider({ locale = loc, screenW = 1024 })
+		W.HelperStatus = function() return "none" end
+		W.UI.Toggle(true)
+		w:advance(3)
+		clickBars(w, r, W, loc)
 		T.clean(w)
+	end
+	for _, loc in ipairs({ "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local f = assert(io.open(H.root .. "/Wuber/Locales/" .. loc .. ".lua", "rb"))
+		local s = f:read("*a")
+		f:close()
+		for _, gone in ipairs({ "Get Wuber Helper", "Press Ctrl+C to copy, then paste in your browser." }) do
+			ok(not s:find('L["' .. gone .. '"]', 1, true), loc .. ": no line for '" .. gone .. "'")
+		end
 	end
 end)
 
@@ -72,36 +88,33 @@ local function cinematic(w, r)
 	w:advance(1)
 end
 
-test("v3 inflight: the address to copy comes when it is asked for again after a cinematic", function()
+test("v3 inflight: no address to copy after a cinematic either: the click still opens Help", function()
 	local w, r, W = rider()
-	W.UI.ShowHelperCopy()
-	w:advance(0.5)
-	ok(H.visible(W.UI.HelperCopyBox()), "up")
+	W.HelperStatus = function() return "none" end
+	W.UI.Toggle(true)
+	w:advance(3)
 	cinematic(w, r)
-	ok(not H.visible(W.UI.HelperCopyBox()), "the cinematic put it away")
-	W.UI.ShowHelperCopy()
-	w:advance(0.5)
-	ok(H.visible(W.UI.HelperCopyBox()), "asked for again: there") ok(W.UI.HelperCopyBox().edit:HasFocus(), "ready to copy")
+	if not W.UI.IsShown() then W.UI.Toggle(true) w:advance(1) end
+	clickBars(w, r, W, "after a cinematic")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
 
-test("v3 inflight: a fight and another page put the address away too", function()
+test("v3 inflight: a fight and another page find no address to put away, and the click opens Help there too", function()
 	local w, r, W = rider()
+	W.HelperStatus = function() return "none" end
 	W.UI.Toggle(true)
 	w:advance(3)
-	W.UI.ShowHelperCopy()
-	w:advance(0.5)
 	w:enterCombat(r)
 	w:advance(0.5)
-	ok(not H.visible(W.UI.HelperCopyBox()), "a fight")
+	noCopyBox(r, W, "a fight")
 	w:leaveCombat(r)
 	w:advance(1)
-	W.UI.ShowHelperCopy()
-	w:advance(0.5)
-	ok(H.visible(W.UI.HelperCopyBox()), "asked for again")
 	W.UI.SelectTab("Trips")
 	w:advance(0.5)
-	ok(not H.visible(W.UI.HelperCopyBox()), "another page")
+	noCopyBox(r, W, "another page")
+	clickBars(w, r, W, "on Trips")
+	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
 

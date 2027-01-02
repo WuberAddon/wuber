@@ -394,6 +394,11 @@ G.driver1 = {
 	{ id = "E <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed", why = "a click on the row of a player who asked puts them on the list, and a line says so" },
 	{ id = "Options <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Reply <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed", why = "both riders were answered already: Reply is grey and sends nothing, and the click says why (tests/v24/lead_reply_button_test presses the live one)" },
+	{ id = "Clicker <Button> @Rows.lua", action = "click", on = "console_clicker_row", expect = "changed", why = "the note \"added as a clicker\" with Undo (the crew itself is stubbed on this screen: tests/v304/clicker_button_test.lua makes the real click)" },
+	{ id = "Add rider <Button> @Rows.lua", action = "click", on = "console_clicker_row", expect = "same", why = "the friend of this screen is made up and not in the group: nobody is added (tests/addrider/add_rider_test.lua makes the real click)" },
+	{ id = "Dan added as a clicker <Button> @Toasts.lua", action = "click", on = "wizard_canclick_first", expect = "changed", why = "the note of the click on Clicker, still up: a click puts it away" },
+	{ id = "Undo <Button> @Toasts.lua", skip = "it goes with the note of the click on Clicker, which the walk puts away; clicked in tests/v304/clicker_button_test.lua" },
+	{ id = "Skip <Button> @State.lua", action = "click", on = "console_clicker_row", expect = "changed" },
 	-- (2.8.0 fix) the setup over the open Drive tab (console_yd_first, tests/layout/you_decide_screens.lua)
 	{ id = "[circle] <Button> @Kit.lua", action = "click", on = "console_yd_first", expect = "changed", why = "the cross of the setup card (UI.Float): it ends the setup" },
 	{ id = "Whisper them <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "same", why = "this answer is the lit one already (the default): a click on it changes nothing" },
@@ -972,6 +977,7 @@ E.settings = {
 		skip = "action button: opens confirm step and zeroes earnings totals on Reset (clicked in b20_settings_probes_test.lua and tests/drive/reset_earnings_test.lua)" },
 	{ key = "drive.key", label = "Key for the big button", sec = "driving", adv = false, probe = "b2" },
 	{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false, probe = "b2" },
+	{ key = "drive.thanksAlerts", label = "Thank-you alerts", sec = "driving", adv = false, probe = "b2" },
 	{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = true, probe = "b2" },
 
 	-- Driving (Advanced)

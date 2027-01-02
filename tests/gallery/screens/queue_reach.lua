@@ -28,7 +28,9 @@ row("busy", "busy: clickers needed", with({ bstate = "busy", parked = true }))
 row("pause24", "the channel's 24 h pause", with({ paused24 = true, pauseHours = 9 }, AWAY))
 row("rest", "the channel is resting", with({ resting = true, restLeft = 40 }, AWAY))
 row("limit", "too many channels", with({ limit = true }, AWAY))
-row("refused", "every channel name refused the driver", with({ shutOut = true }, AWAY))
+local REFUSED = { refused = true, echoOn = NONE, othersLive = NONE }
+row("refused", "the game refuses the driver every channel name, and nobody was heard yet", with(REFUSED, AWAY))
+row("refused_asked", "the same, and a rider asked a moment ago", with(REFUSED, { joinedLive = false, echoLive = false, rider = 40 }))
 row("fight", "joins after the fight", with({ combat = true }, AWAY))
 row("pending", "rejoining", with({ pending = true, age = 20 }, AWAY))
 row("elsewhere", "more voices name another channel name: nothing is said of it (2.9.16)", with({ most = { name = "WuberRideA", place = 2 } }), "Riders can see you")
@@ -41,11 +43,14 @@ local TAB = { { "Drive", anywhere = true } }
 add("mark_ok", "riders wait: the mark, all is well", "mark", with({}), TAB)
 add("mark_full", "riders wait: the mark, a warning", "mark", with(FULL), TAB)
 add("mark_check", "riders wait: the mark, checking", "mark", with({ othersLive = NONE }), TAB)
+add("mark_refused", "riders wait: the mark, refused by every channel name", "mark", with(REFUSED, { joinedLive = false, echoLive = false, rider = 40 }), TAB)
 local SHEET = { "Can riders see you?", "Check again", "Close" }
 add("sheet_ok", "the check sheet, all is well", "sheet", with({ rider = 120 }), SHEET)
 add("sheet_full", "the check sheet, two things to fix", "sheet", with(FULL), SHEET)
 add("sheet_away", "the check sheet, paused", "sheet", with({ bstate = "paused", auto = "away" }), SHEET)
 add("sheet_type", "the check sheet, others here say another server type", "sheet", with({ types = { "RP-PvP", "Hardcore" } }), SHEET)
+add("sheet_refused", "the check sheet, refused by every channel name, nobody heard yet", "sheet", with(REFUSED, AWAY), SHEET)
+add("sheet_refused_asked", "the check sheet, refused by every channel name, and a rider asked a moment ago", "sheet", with(REFUSED, { joinedLive = false, echoLive = false, rider = 40 }), SHEET)
 add("sheet_joining", "the check sheet, just opened", "sheet", with({ echoLive = false, echoOn = NONE, age = 20 }), SHEET)
 
 return {

@@ -584,43 +584,6 @@ langShownBtn = item("Wuber shows: enUS", "Which language Wuber shows now, and th
 	local shown, client = langShown()
 	say(("Wuber shows %s; the game client is %s; language test %s"):format(shown, client, langTestOn() and "ON" or "off"))
 end)
--- (2.6.3 17h) Lab-only VIG test buttons. (2.9.6) They change what this screen shows and nothing else: a mark needs a proof
--- made for the character, and a false claim on the wire would leave the tester out of other riders' lists.
-local vigReal
-item("VIG test look", "Shows your own character with the VIG look on this screen only (second press: off). Nothing is saved and nothing is sent.", function()
-	local W = wuberW()
-	if not (W and type(W.IsVig) == "function") then say("Wuber VIG look isn't loaded") return end
-	if vigReal then
-		W.IsVig, vigReal = vigReal, nil
-	else
-		local real = W.IsVig
-		vigReal = real
-		W.IsVig = function(who) return real(who) or (who ~= nil and W.Key(who) == W.myKey) end
-	end
-	if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
-	if vigReal and type(W.FX) == "table" and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig, true) end
-	say(vigReal and "VIG look on, on this screen only." or "VIG look off.")
-end)
-item("VIG party", "Replays the VIG celebration once without changing any saved data.", function()
-	local W = wuberW()
-	if not (W and type(W.FX) == "table" and type(W.FX.OnVig) == "function") then say("Wuber VIG celebration isn't loaded") return end
-	pcall(W.FX.OnVig, true)
-end)
-local goldWas
-item("VIG pop", "Opens Wuber and shows one milestone's line in the VIG gold look.", function()
-	local W = wuberW()
-	if not (W and type(W.UI) == "table" and type(W.UI.Celebrate) == "function") then
-		say("Wuber milestone pop isn't loaded")
-		return
-	end
-	if not goldWas then
-		goldWas = W.VigGold
-		W.VigGold = function() return true end
-		C_Timer.After(4, function() W.VigGold, goldWas = goldWas, nil end) -- (the line comes a moment after the window)
-	end
-	if type(W.UI.Toggle) == "function" then pcall(W.UI.Toggle, true) end
-	pcall(W.UI.Celebrate, "first_ride")
-end)
 -- Reload: a secure button (type "macro", macrotext "/reload"), created at PLAYER_LOGIN only (below); this is its place in the menu
 local reloadY = menuY
 menuY = menuY + ITEM_H + 4

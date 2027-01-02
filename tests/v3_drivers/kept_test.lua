@@ -61,9 +61,9 @@ local function measured(scale, fn)
 end
 
 local PLAIN = { name = "Mia Runner", service = "Mia's Rides", badge = "bolt" }
-local SPECIAL = { name = "Vig Gold", service = "Gold Express", badge = "star", rank = 35, vig = true }
-local HOUR = { name = "Vig Rush", service = "Golden Hour", dest = "Booty Bay", price = 6700, badge = "flame", vig = true, wuberHour = true }
-local LONG = { name = "Vig Gold", service = "A Very Long Service Name That Wraps Onto Multiple Lines", rank = 35, vig = true, creator = true }
+local SPECIAL = { name = "Nia Walker", service = "Gold Express", badge = "star", rank = 35, creator = true }
+local HOUR = { name = "Bob Stone", service = "Golden Hour", dest = "Booty Bay", price = 6700, badge = "flame", creator = true, wuberHour = true } -- (the one with a card)
+local LONG = { name = "Nia Walker", service = "A Very Long Service Name That Wraps Onto Multiple Lines", rank = 35, creator = true }
 local PARTS = { "avatar", "title", "medal", "glow", "shield", "tag", "price", "ride", "sub" }
 
 local function inside(row, where)
@@ -123,7 +123,7 @@ for _, one in ipairs({ { "zhCN", 0.6 }, { "zhCN", 1 }, { "enUS", 0.6 } }) do
 						same(used, fresh, where)
 						fresh:Hide()
 						ok(used.tag and used.tag:IsShown(), where .. "the sign is there")
-						eq(used.tag:GetText(), W.L["VIG"], where .. "and says the word")
+						eq(used.tag:GetText(), W.L["Founder"], where .. "and says the word")
 						ok(inside(used, where) >= 5, where .. "the parts were measured")
 						local c = { used.tag:GetTextColor() }
 						colours[theme] = ("%.2f %.2f %.2f"):format(c[1], c[2], c[3])

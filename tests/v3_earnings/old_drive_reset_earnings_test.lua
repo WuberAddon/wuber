@@ -91,7 +91,6 @@ local function seedDriver(savedExtras)
 				wizard = true, welcomed = true, price = 5000, goal = 500000, badge = "heart",
 				rank = { n = 15, seen = { [2] = true } },
 				glow = { top = 3, score = 40, untilAt = nowT + 3600 },
-				vig = true,
 			},
 		},
 		drive = {

@@ -104,24 +104,30 @@ end
 -- 1. The quiet listen
 ---------------------------------------------------------------------------
 
-test("eats listen ask: low on health with no food, window never opened: Wuber listens, hears the Mage, the mark shows, and the buyer sends nothing", function()
+test("eats listen ask: low on health with no food, or sitting down to eat, window never opened: no channel name is joined and nothing is sent (3.0.4)", function()
 	local w, m, b = scene(4)
 	ok(not b.W.OnNetwork(), "before: not low, window never opened: no channel name of ours")
 	eq(#b.W.Eats.Couriers(), 0, "before: no Mage known")
 	local from = #w.addonLog
 	b.player.health, b.player.healthMax = 30, 100
-	local t = until_(w, 30, function() return b.W.OnNetwork() end)
-	ok(t ~= nil, "low: the channel name is joined within 30 s, window shut (" .. tostring(t) .. ")")
-	ok(listening(b), "Eats.Listening says so")
-	local heard = until_(w, 90, function() return #b.W.Eats.Couriers() >= 1 end)
-	ok(heard ~= nil, "the Mage's next beacon is heard within 90 s (" .. tostring(heard) .. ")")
-	if T.HAVE_UI then ok(markUp(b), "the Wuber Eats mark by the minimap shows") end
+	eq(until_(w, 120, function() return b.W.OnNetwork() end), nil, "low for two minutes: no channel name of ours")
+	ok(listening(b), "control: the player is low")
+	b.player.health = 100
+	b.W.Eats.Sitting = function() return true end
+	b.W.Eats.Low = b.W.Eats.Sitting
+	eq(until_(w, 60, function() return b.W.OnNetwork() end), nil, "eating: no channel name of ours")
 	ok(not b.W.UI.IsShown(), "the window stayed shut")
-	w:advance(120)
 	local sent = sentSince(w, BUYER, from)
 	local kinds = {}
 	for _, e in ipairs(sent) do kinds[#kinds + 1] = e.chatType .. ":" .. tostring(e.text:match("^([^~]*)")) end
-	eq(#sent, 0, "the quiet listen sends nothing: " .. table.concat(kinds, " "))
+	eq(#sent, 0, "nothing is sent for it: " .. table.concat(kinds, " "))
+	-- the window opened: the Mage is found as ever, and the mark shows
+	b.W.UI.Show("Eats")
+	ok(until_(w, 60, function() return #b.W.Eats.Couriers() >= 1 end) ~= nil, "with Wuber open the Mage is found")
+	b.W.UI.Toggle(false)
+	w:advance(2)
+	b.player.health = 30
+	if T.HAVE_UI then ok(until_(w, 15, function() return markUp(b) end) ~= nil, "low again, window shut: the mark by the minimap shows her") end
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
@@ -136,15 +142,14 @@ test("eats listen ask: not low: no channel name, no Mage heard, window shut for 
 	T.clean(w)
 end)
 
-test("eats listen ask: listening stops when the player is no longer low (after a short tail), and the name is left", function()
+test("eats listen ask: the player counts as low until a short tail after it, and no name is held for it", function()
 	local w, m, b = scene(6)
 	b.player.health, b.player.healthMax = 30, 100
-	ok(until_(w, 30, function() return b.W.OnNetwork() end) ~= nil, "low: joined")
+	ok(until_(w, 30, function() return listening(b) end) ~= nil, "low")
 	b.player.health = 100
 	local off = until_(w, 60, function() return not listening(b) end)
 	ok(off ~= nil and off <= 32, "listening ends about 30 s after health is back (" .. tostring(off) .. ")")
-	local left = until_(w, 30, function() return not b.W.OnNetwork() end)
-	ok(left ~= nil, "and the channel name is left soon after (" .. tostring(left) .. ")")
+	ok(not b.W.OnNetwork(), "and no channel name was held")
 	T.clean(w)
 end)
 
@@ -152,7 +157,7 @@ test("eats listen ask: low on mana for a Priest with nothing to drink listens; a
 	do
 		local w, m, b = scene(7, { class = "PRIEST" })
 		b.player.mana, b.player.manaMax = 20, 100
-		ok(until_(w, 30, function() return b.W.OnNetwork() end) ~= nil, "low mana, no drink: listening")
+		ok(until_(w, 30, function() return listening(b) end) ~= nil, "low mana, no drink: low")
 		T.clean(w)
 	end
 	do
@@ -160,12 +165,13 @@ test("eats listen ask: low on mana for a Priest with nothing to drink listens; a
 		b:setBag(159, 5) -- water from a vendor
 		b.player.mana, b.player.manaMax = 20, 100
 		w:advance(60)
-		ok(not b.W.OnNetwork(), "drink in the bags: not low, no channel name")
+		ok(not listening(b), "drink in the bags: not low")
+		ok(not b.W.OnNetwork(), "no channel name")
 		T.clean(w)
 	end
 end)
 
-test("eats listen ask: never starts in a fight (joined after it) and never in an instance; never for a Mage", function()
+test("eats listen ask: never starts in a fight (after it) and never in an instance; never for a Mage", function()
 	do
 		local w, m, b = scene(8)
 		b.env.InCombatLockdown = function() return true end
@@ -173,11 +179,12 @@ test("eats listen ask: never starts in a fight (joined after it) and never in an
 		b:fire("PLAYER_REGEN_DISABLED")
 		b.player.health, b.player.healthMax = 30, 100
 		w:advance(40)
-		ok(not b.W.OnNetwork(), "in a fight: not joined")
+		ok(not listening(b), "in a fight: not looked at")
 		b.env.InCombatLockdown = function() return false end
 		b.env.UnitAffectingCombat = function() return false end
 		b:fire("PLAYER_REGEN_ENABLED")
-		ok(until_(w, 30, function() return b.W.OnNetwork() end) ~= nil, "after the fight: joined")
+		ok(until_(w, 30, function() return listening(b) end) ~= nil, "after the fight: low")
+		ok(not b.W.OnNetwork(), "and no channel name")
 		T.clean(w)
 	end
 	do

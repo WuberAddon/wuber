@@ -13,16 +13,21 @@
 --   asked within 15 min). 2.9.11: a second name where the driver's own copies come back (Net.ChannelScale heardThere) counts as
 --   that channel for the others heard. WuberNet's echoes and voices never count, the
 --   driver's own echo alone never counts; unsure is "check".
---   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
+--   (4.2.1) A driver whom the game refuses Wuber's names (Net.Slots refused) is told nothing red, and nothing to do. The old warning told them to log
+--   out. That was wrong: they still hold other channels, and are found by whispers and passed-on lists, and logging out cost them every place they held.
+--   Now it says "Riders can still find you" with proof (a rider asked within 15 min, an own message came back on one of the driver's other channels,
+--   Net.ChannelSpread, or another driver whispered within 5 min), else the line of a driver nobody has heard yet. The bug report has the whole truth.
+--   The Net modules are only read (type-checked, under pcall).
 -- API: UI.Block drive/reach (the row), D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach,
 --   Mod.Data (views "row" "mark" "sheet"), Mod.FIELDS, Mod.Acts, Mod.NewRow, Mod.PaintRow, Mod.SignRGB
 -- Internals: decide (the pure rule), readFacts, span, paintLine, paintMark, sign, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
---   Net.Channels, Net.ChannelSlots, Net.ChannelScale, Net.Base (read at run time)
+--   Net.Channels, Net.ChannelSlots, Net.ChannelScale, Net.ChannelSpread, Net.Slots, Net.Base (read at run time)
 -- Events: listens -; fires - (a W.Every(5) ticker runs only while Open)
 -- Standalone: no
--- Test: tests/v300/crew_seen_test.lua, tests/drive/reach_test.lua, tests/ui/driver/reach_row_test.lua, tests/net/rider_ask_test.lua
+-- Test: tests/v300/crew_seen_test.lua, tests/drive/reach_test.lua, tests/ui/driver/reach_row_test.lua, tests/net/rider_ask_test.lua,
+--   tests/v304/no_red_box_test.lua
 -- From: new (the 17 Dec 2026 case: Open, but riders could not see the driver)
 --
 local _, W = ...
@@ -35,7 +40,7 @@ local A = T.Animate
 local DR = W.Drive
 local D = W.Driver
 
-local PROOF = { echo = 600, others = 300, rider = 900, joining = 90, pendingFor = 120 } -- s
+local PROOF = { echo = 600, others = 300, rider = 900, joining = 90, pendingFor = 120, stop = 720 } -- s (4.2.1, stop: an own message came back on one of the driver's other channels; there they are asked again every 10 to 11 min)
 
 local open0, ticker -- when Open was first seen; the 5 s ticker
 
@@ -87,20 +92,24 @@ local function rowsOf(f, s)
 	if not f.listed or f.seats == nil then row("seats", L["Seats riders see"], "-", "check")
 	elseif f.seats <= 0 then row("seats", L["Seats riders see"], W.Lf("%d (%s)", 0, L["Group full"]), "bad")
 	else row("seats", L["Seats riders see"], tostring(f.seats), "ok") end
-	-- 3 the riders' channel
+	-- 3 the riders' channel (4.2.1: where the game refuses it, a plain mark and nothing red: the driver can't mend that)
 	if not f.live then row("channel", L["Riders' channel"], "-", "check")
-	elseif f.joinedLive then row("channel", L["Riders' channel"], f.live, (f.resting or f.paused24) and "warn" or "ok")
+	elseif f.joinedLive then row("channel", L["Riders' channel"], f.live, (f.resting or f.paused24) and (f.refused and "check" or "warn") or "ok")
+	elseif f.refused and not f.limit then row("channel", L["Riders' channel"], "-", "check")
 	elseif f.paused24 or f.resting then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "warn")
-	elseif f.limit or f.shutOut then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "bad")
+	elseif f.limit then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "bad")
 	elseif f.pending or f.combat then row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "check")
 	else row("channel", L["Riders' channel"], W.Lf("not on %s", f.live), "bad") end
-	-- 4 the driver's messages come back
+	-- 4 the driver's messages come back (4.2.1: where the game refuses that channel, those on the driver's other channels count)
 	if f.echoLive and f.live then row("echo", L["Your messages come back"], W.Lf("on %s", f.live), "ok")
 	elseif f.echoOn then row("echo", L["Your messages come back"], W.Lf("on %s only", f.echoOn), "ok")
-	else row("echo", L["Your messages come back"], L["no answer"], f.doubt and "bad" or "check") end
-	-- 5 another Wuber heard
+	elseif f.refused and f.stop and f.stop <= PROOF.stop then row("echo", L["Your messages come back"], ago(f.stop), "ok")
+	else row("echo", L["Your messages come back"], L["no answer"], f.doubt and not f.refused and "bad" or "check") end
+	-- 5 another Wuber heard (4.2.1: where the game refuses the channel, a whisper of another driver counts)
 	if f.othersLive then
 		row("others", L["Other Wuber heard"], W.Lf("%s ago, on %s", span(f.othersLive), f.othersOn or f.live or "?"), f.othersLive <= PROOF.others and "ok" or "check")
+	elseif f.refused and f.whisper then
+		row("others", L["Other Wuber heard"], ago(f.whisper), f.whisper <= PROOF.others and "ok" or "check")
 	elseif f.others then
 		row("others", L["Other Wuber heard"], W.Lf("%s ago, on %s", span(f.others.age), f.others.name or "?"), "check")
 	else row("others", L["Other Wuber heard"], L["not yet this shift"], "check") end
@@ -140,9 +149,12 @@ local function decide(f)
 			add("busy", "warn", L["Riders see you as busy"], f.parked and L["Log in your clickers to take new riders."] or nil)
 		end
 	end
-	-- 10 rest and the 24 h pause: channels are off on purpose, so no channel problem is added on top
-	local off = false
-	if f.paused24 then
+	-- 10 rest and the 24 h pause: channels are off on purpose, so no channel problem is added on top. (4.2.1) Nor is one for a driver whom the
+	-- game refuses Wuber's names: the driver can mend nothing there, holds other channels, and is found by whispers and passed-on lists
+	local off = f.refused and not (f.limit and not f.joinedLive) and not (live and f.joinedLive and (f.echoLive or not f.doubt)) or false
+	local refused = off
+	if refused then -- (said below, when nothing else is wrong)
+	elseif f.paused24 then
 		off = true
 		add("pause", "warn", W.Lf("Wuber's channel is resting here for %d h", math.max(1, f.pauseHours or 1)), L["Riders who already know you can still book you by whisper."])
 	elseif f.resting then
@@ -156,8 +168,6 @@ local function decide(f)
 		elseif not f.joinedLive then
 			if f.limit then
 				add("limit", "bad", L["You're not on the riders' channel"], W.Lf("Your chat has too many channels. Leave one, and Wuber joins %s by itself.", live))
-			elseif f.shutOut then -- (3.0.0: /join would not help: the game refused every name)
-				add("refused", "bad", L["You're not on the riders' channel"], L["The game won't let you into Wuber's channels. Log out to the character screen and back in."])
 			elseif f.combat then
 				add("fight", "check", L["You're not on the riders' channel yet"], W.Lf("Wuber joins %s when this fight ends.", live))
 			elseif f.pending then
@@ -181,7 +191,12 @@ local function decide(f)
 		local age = f.age or 0
 		local proof = f.echoLive and live and f.joinedLive
 			and ((f.othersLive and f.othersLive <= PROOF.others) or (f.rider and f.rider <= PROOF.rider))
-		if age < PROOF.joining then
+		-- (4.2.1) refused by the game: "Riders can still find you" only with proof, else the same words as for a driver nobody has heard yet
+		if refused and (f.rider and f.rider <= PROOF.rider or f.stop and f.stop <= PROOF.stop or f.whisper and f.whisper <= PROOF.others) then
+			add("found", "ok", L["Riders can still find you"], W.Lf("Riders see: %s · %d seats · %s", L["Open"], f.seats or 0, W.Money(f.price or 0)))
+		elseif refused then
+			add("refused", "check", L["Checking if riders can see you…"], L["Riders who already know you can still book you by whisper."])
+		elseif age < PROOF.joining then
 			add("joining", "check", L["Checking if riders can see you…"], joining)
 		elseif proof then
 			add("ok", "ok", L["Riders can see you"], W.Lf("Riders see: %s · %d seats · %s", L["Open"], f.seats or 0, W.Money(f.price or 0)))
@@ -253,6 +268,16 @@ function D.ReachReset(openedAt)
 	open0 = openedAt
 end
 
+-- (4.2.1) s since an own message last came back on one of the other channels a driver holds (nil: none that works now). It proves that riders can hear
+-- a driver whom the game refuses Wuber's first names.
+local function stopHeard(t)
+	local st, last = try(mod("Net.ChannelSpread").status), nil
+	for _, e in pairs(type(st) == "table" and type(st.held) == "table" and st.held or {}) do
+		if e.good and not e.leaveAt and N(e.echoAt) and (not last or e.echoAt > last) then last = e.echoAt end
+	end
+	return last and math.max(0, t - last) or nil
+end
+
 local function readFacts(t)
 	local f = { open = false }
 	if dr("IsOpen") ~= true or dr("Mode") == "raid" then
@@ -288,13 +313,16 @@ local function readFacts(t)
 	local live = (W.CHANNEL_CYCLE_ON and S(st.live)) or nil
 	if live and (lower(live) == "wubernet" or try(C.isName, live) ~= true) then live = nil end
 	f.live, f.speaking = live, S(W.CHANNEL)
-	f.joinedLive = live ~= nil and joined(live)
+	f.joinedLive = live ~= nil and joined(live) and try(B.turnedAway, live) ~= true -- (4.2.1: a name that refused the driver stays in the game's list, and is not joined)
 	f.joinedAny = joined(f.speaking) or joined("WuberNet")
 	f.echoLive = live ~= nil and try(C.aliveFor, live) == true
 	-- (WuberNet: only while Wuber still speaks there. What came back there before the update is no answer of today's)
 	if f.echoLive then f.echoOn = live elseif W.CHANNEL_OLD_ON and try(C.aliveFor, "WuberNet") == true then f.echoOn = "WuberNet" end
 	f.limit = try(C.atLimit) == true
-	f.shutOut = try(Sl.shutOut) == true
+	-- (4.2.1) refused: the game does not let the driver into Wuber's names. stop is only looked for then, as nothing else on the page goes by it: this
+	-- runs every five seconds, and a look for nothing is memory thrown away
+	f.refused = try(mod("Net.Slots").refused) == true
+	f.stop = f.refused and stopHeard(t) or nil
 	f.combat = try(W.InCombat) == true
 	f.doubt = (N(st.inDoubt) or 0) > 0
 	f.resting, f.paused24 = st.resting == true, st.paused == true
@@ -312,6 +340,10 @@ local function readFacts(t)
 	local also = live and try(mod("Net.ChannelScale").heardThere) or nil
 	local function hear(rows)
 		for key, d in pairs(type(rows) == "table" and rows or {}) do
+			-- (4.2.1) another driver whispered with this window: whispers get through, also where the channel does not
+			if type(d) == "table" and key ~= W.myKey and not d.told and N(d.whisperAt) and t >= d.whisperAt then
+				f.whisper = math.min(f.whisper or 1e9, t - d.whisperAt)
+			end
 			if type(d) == "table" and key ~= W.myKey and not d.told and N(d.chanAt) and d.chanName then -- (a told row is hearsay, not a voice)
 				local age = t - d.chanAt
 				if age >= 0 then
@@ -357,7 +389,7 @@ Mod.FIELDS = { "level", "key", "title", "sub", "icon", "sign", "tone", "more", "
 
 -- [data]
 local LEVEL_ICON, LEVEL_SIGN = { ok = "check", check = "arc" }, { warn = "!", bad = "!" }
-local LEVEL_TONE = { ok = "good", check = "quiet", warn = "vig", bad = "warn" }
+local LEVEL_TONE = { ok = "good", check = "quiet", warn = "caution", bad = "warn" }
 
 local function checksInto(out, s)
 	local rows = out.rows or {}
@@ -433,13 +465,13 @@ Mod.Acts = {
 -- A level's picture is the same everywhere: a tick, an arc that turns while Wuber checks, or "!".
 local KIND = { ok = "plain", check = "plain", warn = "gold", bad = "warn" }
 
--- The "!" and what is wrong, in a red and an amber that are seen: as word colours "warn" and "vig" are nearly white on dark glass.
+-- The "!" and what is wrong, in a red and an amber that are seen: as word colours "warn" and "caution" are nearly white on dark glass.
 local function signRGB(tone, alpha)
 	if tone == "warn" then return T.RGB(T.Look("danger.text"), alpha) end
-	return T.RGB(tone == "vig" and "amber" or tone, alpha)
+	return T.RGB(tone == "caution" and "amber" or tone, alpha)
 end
 Mod.SignRGB = signRGB
-local DISC = { warn = "red", vig = "amber" } -- (a disc of T.ItemRow takes a colour by its name)
+local DISC = { warn = "red", caution = "amber" } -- (a disc of T.ItemRow takes a colour by its name)
 
 local function turning(level) return level == "check" and not (W.FX and type(W.FX.Mode) == "function" and W.FX.Mode() == "off") end
 local function turn(tex, on)

@@ -7,9 +7,10 @@
 --   Rides.of(page), Rides.get(id)   -> the states of one page; one state
 --   Rides.gallery(page, decl)       -> decl, a declared screen of the gallery, with these states
 -- A state's fields: ride (over the standard ride), group ("driver" by default, "none", "other"), simple, tip (percent), db, driver (over the
--- driver's row in the list), invite (the game's invite box is up), map (what W.SummonerMapOK answers), crown ("creator" | "vig"), gold,
+-- driver's row in the list), invite (the game's invite box is up), map (what W.SummonerMapOK answers), crown ("creator"), gold,
 -- dead (the rider is dead), hour (WUBER HOUR is on), far (the driver stands too far away for a trade), endAsked, ballerAsked (End ride, BALLER MODE was clicked once),
--- over (the words the mouse is on, in the gallery), booking (W.Booking.State's answer), fight, trade (who opened it), typed (copper), custom (the tip choice is open).
+-- over (the words the mouse is on, in the gallery), booking (W.Booking.State's answer), fight, trade (who opened it), typed (copper), custom (the tip choice is open),
+-- stall ((4.2.1) a wait that leads nowhere: "next", "line" or "summon", W.RideStalled), other (another driver goes to the same place), bell (the note for a driver there is on).
 -- shows: the words that stand on it (English keys), for the gallery. says: what the page must say, whatever it looks like (setup.lua, look()).
 local Rides = {}
 
@@ -116,7 +117,7 @@ st("crew_ride", "a crew ride: no fare", { ride = { state = "ingroup", crewRide =
 st("guild_ride", "a guild ride on the house", { ride = { state = "ingroup", guildRide = true, price = 0 }, shows = { "Undercity", "Cancel ride" }, says = WAITS })
 st("gift", "the driver gives the ride as a gift", { ride = { state = "ingroup", gifted = true, price = 0 }, shows = { "Undercity", "Gift", "Cancel ride" }, says = WAITS })
 st("creator", "a summon of Wuber's maker", { ride = { state = "ingroup" }, crown = "creator", gold = true, shows = { "Undercity", "Cancel ride" }, says = WAITS })
-st("vig", "a summon of a VIG", { ride = { state = "portal", summonUp = true }, crown = "vig", gold = true,
+st("creator_portal", "the same, with the summon box up", { ride = { state = "portal", summonUp = true }, crown = "creator", gold = true,
 	shows = { "Undercity", "Accept summon" }, says = { act = "summon", cancel = false, finish = false } })
 local function row(words) return { act = false, cancel = true, finish = false, row = words } end
 st("paid_before", "the fare was traded before the summon", { ride = { state = "ingroup", paidSoFar = 5000, paid = 5000 },
@@ -132,12 +133,30 @@ st("riding_fight", "the summon can be accepted, in a fight", { ride = { state = 
 st("riding_long", "the longest names, a line, a warning", { ride = { state = "summoning", driver = LONG, dest = "Light's Hope Chapel", summoner = "Maximiliana Longfellow",
 	service = "Bartholomewx's Very Fine Rides", ritual = rit("h", 1, { danger = 2, caster = "Maximiliana Longfellow" }) },
 	shows = { "Light's Hope Chapel", "Summon on its way", "Cancel ride" }, says = { act = false, cancel = true, finish = false, note = true } })
-st("vig_line", "a VIG, long names, while the clickers click", { ride = { state = "summoning", driver = LONG, summoner = "Maximiliana Longfellow", ritual = rit("h", 1) }, crown = "vig", gold = true,
+st("creator_line", "a summon of Wuber's maker, long names, while the clickers click", { ride = { state = "summoning", driver = LONG, summoner = "Maximiliana Longfellow", ritual = rit("h", 1) }, crown = "creator", gold = true,
 	shows = { "Clickers", "Cancel ride" }, says = WAITS })
 st("dead", "the rider is dead: no summon reaches them", { ride = { state = "ingroup" }, dead = true,
 	shows = { "Undercity", "Come back to life first.", "Waiting for the portal", "Cancel ride" }, says = WAITS })
 st("dead_portal", "dead with the summon box up", { ride = { state = "portal", summonUp = true }, dead = true,
 	shows = { "Undercity", "Come back to life first.", "Accept summon" }, says = { act = "summon", cancel = false, finish = false } })
+
+-- (4.2.1) A wait that leads nowhere. The page says what has not come and offers another driver, or the note when nobody else goes there.
+local ANOTHER, BELL = { act = "another", cancel = true, finish = false }, { act = "bell", cancel = true, finish = false }
+local NOBODY = "Nobody else goes to %s right now. You can keep waiting or cancel."
+st("stall_next", "next in line for minutes, the driver is open, and no invite: another driver goes there", { ride = { state = "accepted", position = 1, eta = 20 }, group = "none",
+	stall = "next", other = true, shows = { "Undercity", "No invite has come yet", "You can keep waiting or try another driver.", "Try another driver", "Cancel ride" }, says = ANOTHER })
+st("stall_line", "fourth in a line that does not move: another driver goes there", { ride = { state = "accepted", position = 4, eta = 240 }, group = "none", driver = { state = "busy" },
+	stall = "line", other = true, shows = { "Undercity", "This line isn't moving", "You can keep waiting or try another driver.", "Try another driver", "Cancel ride" }, says = ANOTHER })
+st("stall_summon", "in the group for a long time, and nobody summons: another driver goes there", { ride = { state = "ingroup" },
+	stall = "summon", other = true, shows = { "Undercity", "No summon has come yet", "You can keep waiting or try another driver.", "Try another driver", "Cancel ride" }, says = ANOTHER })
+st("stall_over", "the mouse is on Try another driver: its note", { ride = { state = "ingroup" }, stall = "summon", other = true, over = "Try another driver",
+	shows = { "Undercity", "No summon has come yet", "Try another driver", "Cancel ride" }, says = ANOTHER })
+st("stall_nobody", "a line that does not move, and nobody else goes there: the bell", { ride = { state = "accepted", position = 4, eta = 240 }, group = "none", driver = { state = "busy" },
+	stall = "line", shows = { "Undercity", "This line isn't moving", NOBODY, "Tell me when a driver opens", "Cancel ride" }, says = BELL })
+st("stall_bell", "the same, and the bell is on", { ride = { state = "accepted", position = 4, eta = 240 }, group = "none", driver = { state = "busy" },
+	stall = "line", bell = true, shows = { "Undercity", "This line isn't moving", NOBODY, "We'll tell you when one's online", "Cancel ride" }, says = BELL })
+st("stall_long", "the longest names, nobody else goes there", { ride = { state = "ingroup", driver = LONG, dest = "Light's Hope Chapel", service = "Bartholomewx's Very Fine Rides" },
+	stall = "summon", shows = { "Light's Hope Chapel", "No summon has come yet", NOBODY, "Tell me when a driver opens", "Cancel ride" }, says = BELL })
 
 ---------------------------------------------------------------------------
 -- Pay: landed
@@ -203,7 +222,7 @@ st("pay_fight", "landed in a fight", { ride = LANDED, fight = true, shows = { "5
 st("pay_max", "the most there is to say: long names, a big sum, a rest, flying, a tip of 50 percent, BALLER MODE", { ride = landed({ driver = LONG, dest = "Light's Hope Chapel",
 	price = 1230000, paidSoFar = 200000, baller = true, flightCost = 8730, flightExact = 1, summoner = "Maximiliana Longfellow", payee = "Maximiliana Longfellow", payto = "Maximiliana" }),
 	tip = 50, driver = { ver = "2.9.0", glow = "4" }, shows = { "169g 50s", "End ride" }, says = pays(1695000, "Maximiliana", { baller = "on" }) })
-st("pay_vig", "a VIG: the gold card and what stands under it", { ride = landed({ flightCost = 2300, flightExact = 1 }), tip = 10, crown = "vig",
+st("pay_creator", "Wuber's maker: the gold card and what stands under it", { ride = landed({ flightCost = 2300, flightExact = 1 }), tip = 10, crown = "creator",
 	shows = { "55s", "BALLER MODE", "End ride" }, says = pays(5500) })
 
 ---------------------------------------------------------------------------
@@ -256,6 +275,20 @@ function Rides.tradeWindow(c)
 	f:SetScript("OnEvent", function(_, event) if event == "TRADE_SHOW" then tf:Show() else tf:Hide() end end)
 end
 
+-- (4.2.1) What a wait that leads nowhere has brought so far (r.way of Net.Rides), fifteen minutes old, and who else goes there.
+function Rides.stall(c, r, s)
+	local W, t = c.W, c.env.time()
+	local from, place = t - 900, r.position or 1
+	r.way = { at = from, backs = 0, sat = 0, most = 1 }
+	if s.stall ~= "summon" then r.way.last, r.way.low, r.way.whole, r.way.least = place, place, place, place end
+	if s.stall == "next" then r.way.at, r.way.open, r.way.word = t - 200, t - 200, t - 5 end
+	if s.other then
+		W.drivers["bea jones"] = { name = "Bea Jones", key = "bea jones", dest = r.dest, price = 12000, state = "open", team = 3, service = "Bea's Rides", heard = c.env.GetTime() }
+	end
+	W.Mod("UI.Rider.Confirm").Listening = function() return false end -- (long after the login: who has not been heard is not there)
+	if s.bell and not c.W.UI.IsWatching(r.dest) then c.W.UI.ToggleWatch(r.dest) end
+end
+
 function Rides.before(w, c, s)
 	Rides.tradeWindow(c)
 	local W, env, t = c.W, c.env, c.env.GetTime()
@@ -281,12 +314,12 @@ function Rides.before(w, c, s)
 	for k, v in pairs(s.driver or {}) do row[k] = v end
 	if row.glow and W.GlowTier then row.glowTier = W.GlowTier(row.glow) end
 	W.drivers[r.driverKey] = row
+	if s.stall then Rides.stall(c, r, s) end
 	if s.map then W.SummonerMapOK = function() return s.map[1], s.map[2] end
 	elseif r.state == "portal" then W.SummonerMapOK = function() return true, "Undercity" end end
 	if s.crown then
 		W.db.fxNoNative = true -- (the crown turned by Wuber itself: the gallery cannot draw the game's own turning of a sheet)
 		W.IsCreator = function(k) return s.crown == "creator" and W.Key(k) == r.driverKey end
-		W.IsVig = function(k) return s.crown == "vig" and W.Key(k) == r.driverKey end
 	end
 	if s.gold then W.GoldSummon = function() return true end end
 	if s.hour then W.WuberHourWindow = function() return "active" end end
