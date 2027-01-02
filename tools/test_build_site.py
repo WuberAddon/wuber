@@ -489,7 +489,7 @@ class GrowingCounts(unittest.TestCase):
         main = page[page.index('<main id="main">'):page.index("</main>")]
         self.assertIn('content="noindex"', page)
         for words in ("The Wuber Helper is retired", "You don't need it any more", "Wuber finds drivers by itself in the game",
-                      "Uninstall it like any other Windows app", 'href="../privacy/helper/"'):
+                      "Uninstall it like any other Windows app", "we deleted every character name", "nothing it sends is kept"):
             self.assertIn(words, main)
         self.assertNotRegex(main, r"(?i)apps\.microsoft|releases|\.zip|download|<(?:form|script|iframe)\b")
 
@@ -509,8 +509,10 @@ class GrowingCounts(unittest.TestCase):
         # Existing privacy promises stay 100% intact.
         self.assertIn("Wuber has no server and sends nothing outside the game.", pages["privacy"])
         self.assertIn("sets no cookies, runs no analytics or tracking", pages["privacy"])
-        self.assertIn("rides, prices, chat", pages["helper_privacy"])
-        self.assertIn("never leave your PC", pages["helper_privacy"])
+        # The Helper's own privacy page is gone with its data: the old address leads to the note.
+        self.assertIn("stored on our server is deleted", pages["privacy"])
+        self.assertIn('http-equiv="refresh"', pages["helper_privacy"])
+        self.assertIn("helper/", pages["helper_privacy"])
 
         # Inspect only the #growing card text on the home page.
         m = re.search(r'<section[^>]*id="growing".*?</section>', pages["home"], re.S)
@@ -536,7 +538,7 @@ class GrowingCounts(unittest.TestCase):
 
 
 class SiteTemplateAndAssets(unittest.TestCase):
-    """Template escaping, WowUp hub lookup checks, policy meta tags, takeoff form state and video id checks."""
+    """Template escaping, WowUp hub lookup checks, policy meta tags and video id checks."""
 
     def _run_wowup_lookup(self, addons):
         default_url = "https://wowup.io/addons/search?q=wuber"
@@ -632,34 +634,6 @@ class SiteTemplateAndAssets(unittest.TestCase):
                 if 'type="application/' in tag:
                     continue
                 self.assertIn("src=", tag, rel + " has an inline script tag: " + tag)
-
-    def test_takeoff_button_starts_disabled_and_script_enables_it(self):
-        page = bs.read(os.path.join(bs.SITE, "pages", "helper-privacy.html"))
-        m = re.search(r'<form\s+id="takeoff-form"[^>]*>.*?</form>', page, re.S)
-        self.assertIsNotNone(m)
-        btn = re.search(r'<button\b[^>]*type="submit"[^>]*>', m.group(0))
-        self.assertIsNotNone(btn)
-        self.assertRegex(btn.group(0), r"\bdisabled\b")
-        js = bs.read(os.path.join(bs.SITE, "assets", "helper", "takeoff.js"))
-        self.assertIn("submitBtn.disabled = false", js)
-        # Ensure takeoff.js enables the button on load (outside the submit handler's finally/then block)
-        before_submit = js[:js.index('form.addEventListener("submit"')]
-        after_handler = js[js.rindex("});"):]
-        self.assertTrue(
-            "submitBtn.disabled = false" in before_submit or "submitBtn.disabled = false" in after_handler,
-            "takeoff.js must enable the submit button when the script loads",
-        )
-
-    def test_takeoff_form_and_privacy_page_say_what_the_service_does(self):
-        js = bs.read(os.path.join(bs.SITE, "assets", "helper", "takeoff.js"))
-        self.assertRegex(js, r"data\.removed === false \? MSG_NOT_LISTED : MSG_DONE")
-        page = bs.read(os.path.join(bs.SITE, "pages", "helper-privacy.html"))
-        self.assertNotIn("in-memory", page)
-        self.assertIn("never your network address itself", page)
-        self.assertIn("At most 5 tries an hour and 10 a day.", page)
-        self.assertIn("or tomorrow after 10 tries in one day.", js)
-        self.assertIn("it puts the name back at its next upload", page)
-        self.assertIn("no other Helper can list the name for 7 days", page)
 
     def test_bug_page_asks_for_nothing_personal_and_works_with_labels(self):
         page = bs.read(os.path.join(bs.SITE, "pages", "bug.html"))
