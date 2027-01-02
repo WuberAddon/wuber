@@ -10,7 +10,7 @@
 return function(T)
 local Eyes = {}
 local H = T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 -- id = { name, parent, continent, x from, y from, x to, y to } (yards, x north, y west)
 local ZONES = {
 	[1411] = { "Durotar", 1414, 1, -1716.7, -7250, 1808.3, -1962.5 }, [1412] = { "Mulgore", 1414, 1, -3835.4, -3675, 266.7, 2479.2 },
@@ -109,7 +109,7 @@ function Eyes.say(e, name, spot, o)
 	o = o or {}
 	local r = e.r
 	if type(spot) == "string" then spot = Eyes.spot(e, spot) end
-	if not e.w:player(name) then V.online(e.w, name) end
+	if not e.w:player(name) then S.online(e.w, name) end
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
 	f[1] = o.text or spot.text

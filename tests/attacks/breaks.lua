@@ -60,7 +60,7 @@ local LESS_UNREAD = '\n		or (old.house and not new.house)'
 
 -- what a place's page showed is kept as it is drawn
 local SHOWN = {
-	after(CONFIRM, PAGE_PLACE, "		W.shownOffer = { place = place, max = hi, first = drivers[1].key }"),
+	after(CONFIRM, PAGE_PLACE, "		W.shownOffer = { place = place, max = hi, first = plan.drivers[1].key }"),
 	after(CONFIRM, HOME_PRICE, "	W.shownOffer = hi and { place = place, max = hi, first = plan and plan.drivers[1] and plan.drivers[1].key } or nil"),
 }
 local function shown(...)
@@ -243,7 +243,7 @@ return {
 	{ name = "Where to? moves Summon me in a fight too", proves = list(each("words-home-de words-home-ru", "stuck drawn")),
 		edits = { swap(HOME, "	out.fight = KitMod.inCombat() == true", "	out.fight = false") } },
 	{ name = "the signal bars push Cancel", proves = { "status-tried" },
-		edits = { after("UI/Phone.lua", "	if ph.signal.bars ~= bars or ph.signal.helperStatus ~= hs then",
+		edits = { after("UI/Phone.lua", "	if ph.signal.bars ~= bars then",
 			"		if rawget(ui.screens, \"found\") then ui.screens.found.cancel:SetHeight(40 + 34 - 8 * bars) end") } },
 	{ name = "the status line inside the window pushes Cancel", proves = { "status-look" },
 		edits = { after("UI/Phone.lua", "	setShown(ph.island, when == \"always\" or when == \"ride\" and ph.island.grown == true)",

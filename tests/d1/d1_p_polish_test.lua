@@ -84,7 +84,7 @@ test("d1 p: Help's text starts at the card margin, takes the room to the right m
 	c.W.UI.OpenHelp("settings")
 	w:advance(1)
 	local help = c.W.UI.settings.help
-	local n, cards = 0, { help.urlCard } -- (3.0.0: the address stands on a card of its own, with a heading over it and a note under it)
+	local n, cards = 0, { help.urlCard } -- (3.0.0: the address stands on a card of its own, with a heading over it; 4.2.1: no note under it)
 	for _, card in ipairs(help.cards) do cards[#cards + 1] = card end
 	for _, t in ipairs(help.texts) do
 		local par = t.fs:GetParent()
@@ -98,8 +98,8 @@ test("d1 p: Help's text starts at the card margin, takes the room to the right m
 			end
 		end
 	end
-	eq(n, #c.W.UI.HELP + 2, "every sentence of Help and the two of the address were checked")
-	ok(n >= 8, "the cards' paragraphs were checked: " .. n)
+	eq(n, #c.W.UI.HELP + 1, "every sentence of Help and the heading of the address were checked")
+	ok(n >= 7, "the cards' paragraphs were checked: " .. n)
 	local last = help.cards[#help.cards]
 	local _, _, _, _, ly = last:GetPoint(1)
 	ok(help.height >= -ly + last:GetHeight(), "the page's height follows")

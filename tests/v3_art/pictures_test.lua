@@ -7,7 +7,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local S = H.state
 
 local FOLDER = H.ADDONS.Wuber .. "/Media/v3/"
-local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
 
 -- the file list of an older version: that of 2.9.0 (tests/attacks/files_290.txt), or today's without the mark (2.9.5's)
 local function list290()

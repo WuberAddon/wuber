@@ -103,13 +103,9 @@ local function names(low)
 		walk(db.favs, 0, true)
 		walk(db.hidden, 0, true)
 		walk(db.directory, 1, true)
-		-- (3.0.0) the Mages heard delivering, the player's private notes, the kept VIG proofs
+		-- (3.0.0) the Mages heard delivering, the player's private notes
 		walk(db.eatsMages, 1, true)
 		walk(type(db.notes) == "table" and db.notes.list or nil, 1, true)
-		for _, of in pairs(type(db.vigKept) == "table" and db.vigKept or {}) do
-			walk(of, 0, true)
-			for _, e in pairs(type(of) == "table" and of or {}) do add(type(e) == "table" and e.by or nil) end
-		end
 		if type(db.chars) == "table" then
 			for k in pairs(db.chars) do if type(k) == "string" then add(k:match("^(.-)%s+%-%s+") or k) end end
 		end

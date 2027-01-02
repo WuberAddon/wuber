@@ -4,7 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local DAY = 86400
 
 local function world()
@@ -20,7 +20,7 @@ test("296 count: one heard over the community's channel, which crosses worlds, i
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	local W = r.W
-	V.online(w, "Bob Stone")
+	S.online(w, "Bob Stone")
 	-- (as Net.Inbox hands on a D of that channel)
 	local function far(count)
 		local f = {}
@@ -34,12 +34,12 @@ test("296 count: one heard over the community's channel, which crosses worlds, i
 	ok(W.drivers["bob stone"], "listed")
 	eq(rank(), nil, "no count from there")
 	eq(next(W.db.countsHeard or {}), nil, "none remembered")
-	V.hear(w, r, "Bob Stone", { count = 5000 })
+	S.hear(w, r, "Bob Stone", { count = 5000 })
 	eq(rank(), 5000, "the count from my own world is a first one: shown as heard")
 	far(1)
 	eq(rank(), 5000, "and stays beside another one from there")
 	far(99999)
-	V.hear(w, r, "Bob Stone", { count = 5010 })
+	S.hear(w, r, "Bob Stone", { count = 5010 })
 	eq(rank(), 5010, "which is judged by what was heard here")
 	T.clean(w)
 end)

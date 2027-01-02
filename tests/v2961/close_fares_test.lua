@@ -3,14 +3,14 @@
 --   close         at most 1 gold above the cheapest, and at most half as much again; dearer ones after them, the cheapest first.
 --                 The cheapest counts as the next full step (10 silver below 1 gold, 25 silver from there on)
 --   one rider     has the same driver first at every click (W.TieRank), and who is asked is who was shown
---   before that   as it was: heard first-hand, open, who let this player down last, a proven VIG, WUBER HOUR
---   never         through a claim, a mark nobody has proven, a queue, a full group, a price lowered for a moment, over the limit
+--   before that   as it was: heard first-hand, open, who let this player down last, WUBER HOUR
+--   never         through a claim, the gold mark of an older release, a queue, a full group, a price lowered for a moment, over the limit
 --   the lists     stay cheapest first
 -- WUBER_CLOSE_SAY=1 prints the shares. Loaded by tests/run.lua with its helper table T; lua tests/run.lua "298 close fares"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local ME, SPOT, LIMIT = T.TESTCHAR, "Ratchet", 100000
 local HOUR = { [33] = "1" }
 -- ten drivers at one place: two at 2g, two at 2g 50s, six at 3g
@@ -19,20 +19,16 @@ local TEN = { { "Two Aa", 20000 }, { "Two Bb", 20000 }, { "Half Aa", 25000 }, { 
 
 local function say(w, r, name, price, o)
 	o = o or {}
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
 	f[1], f[2], f[3], f[4] = o.dest or SPOT, "1413", "500", "500"
 	f[5], f[7], f[8], f[9], f[11] = tostring(price), o.state or "open", "1", tostring(o.seats or 4), r.W.VERSION
 	f[13], f[14], f[16] = tostring(o.queue or 0), "1", "1"
 	if o.ahead then f[28] = tostring(o.ahead) end
-	if o.vig or o.claim then f[25] = "1" end
+	if o.claim then f[25], f[34] = "1", "1" end -- (2.6.3 to 4.2.0: "I have the gold mark, and a proof of it")
 	for i, v in pairs(o.f or {}) do f[i] = tostring(v) end
 	w:inject(name, "D~1~" .. table.concat(f, "~"), "WHISPER", r)
-	if o.vig then
-		V.mark(r.W, name)
-		ok(r.W.IsVig(r.W.Key(name)), "setup: " .. name .. " is a proven VIG")
-	end
 end
 local function sayAll(w, r, list) for _, d in ipairs(list) do say(w, r, d[1], d[2], d[3]) end end
 local function rider(seed, name)
@@ -157,8 +153,9 @@ test("298 close fares: one rider has the same driver at every click, whatever th
 	T.clean(w)
 end)
 
-test("298 close fares: riders ahead, riders waiting or a full group: never in with the free ones, and behind them", function()
-	for i, o in ipairs({ { ahead = 1 }, { queue = 1 }, { seats = 0 } }) do
+-- (4.2.1) Protects: a rider is not sent to the end of a long line. (One or two riders ahead do not count since 4.2.1: the next test.)
+test("298 close fares: riders waiting and nobody ahead, three waiting or a full group: never in with the free ones, and behind them", function()
+	for i, o in ipairs({ { queue = 3 }, { queue = 1 }, { seats = 0 }, { seats = 0, ahead = 1 } }) do
 		local w, r = rider(40 + i)
 		sayAll(w, r, { { "Free Aa", 20000 }, { "Free Bb", 30000 }, { "Taken Aa", 25000, o }, { "Far Aa", 40000 } })
 		riders(r, 200, function(list)
@@ -166,29 +163,42 @@ test("298 close fares: riders ahead, riders waiting or a full group: never in wi
 		end)
 		T.clean(w)
 	end
-	-- the cheapest has a rider ahead: the free ones close to them go first now, evenly, then the cheapest with their queue
+	-- the cheapest has a line: the free ones close to them go first now, evenly, then the cheapest with their queue
 	local w, r = rider(44)
-	sayAll(w, r, { { "Taken Aa", 20000, { ahead = 1 } }, { "Free Aa", 25000 }, { "Free Bb", 30000 } })
+	sayAll(w, r, { { "Taken Aa", 20000, { queue = 3 } }, { "Free Aa", 25000 }, { "Free Bb", 30000 } })
 	local share = riders(r, 300, function(list) eq(list[3].name, "Taken Aa", "behind the free ones") end)
 	ok((share["Free Aa"] or 0) > 0.38 and (share["Free Bb"] or 0) > 0.38, "the free ones share evenly")
 	T.clean(w)
 end)
 
-test("298 close fares: a VIG mark, proven or only claimed, changes nothing: a dearer one is last, a close one only shares", function()
+-- (4.2.1) A driver with a rider or two ahead keeps their share.
+test("298 close fares: with one or two riders ahead a driver shares evenly with the free ones", function()
+	for i, o in ipairs({ { ahead = 1 }, { ahead = 2 }, { ahead = 1, queue = 1 }, { ahead = 2, queue = 2 } }) do
+		local w, r = rider(144 + i)
+		sayAll(w, r, { { "Taken Aa", 20000, o }, { "Free Aa", 25000 }, { "Taken Bb", 30000, o }, { "Far Aa", 40000 } })
+		local share = riders(r, 300, function(list) eq(list[4].name, "Far Aa", "the far dearer one last") end)
+		for _, n in ipairs({ "Taken Aa", "Free Aa", "Taken Bb" }) do
+			ok((share[n] or 0) > 0.24 and (share[n] or 0) < 0.43, ("case %d: %s is first for %.2f, a third is fair"):format(i, n, share[n] or 0))
+		end
+		T.clean(w)
+	end
+end)
+
+test("298 close fares: a gold mark that an older release claims changes nothing: a dearer one is last, a close one only shares", function()
 	local w, r = rider(50)
-	sayAll(w, r, { { "Two Aa", 20000 }, { "Claim Aa", 30000, { claim = true } }, { "Vig Lock", 45000, { vig = true } } })
-	local share = riders(r, 300, function(list) eq(list[3].name, "Vig Lock", "the dearer VIG last, for every rider") end)
+	sayAll(w, r, { { "Two Aa", 20000 }, { "Claim Aa", 30000, { claim = true } }, { "Gold Lock", 45000, { claim = true } } })
+	local share = riders(r, 300, function(list) eq(list[3].name, "Gold Lock", "the dearer one last, for every rider") end)
 	ok((share["Claim Aa"] or 0) > 0.38 and (share["Claim Aa"] or 0) < 0.62, "the claim neither helps nor harms: " .. tostring(share["Claim Aa"]))
 	T.clean(w)
 	w, r = rider(51)
-	sayAll(w, r, { { "Two Aa", 20000 }, { "Vig Lock", 25000, { vig = true } } })
+	sayAll(w, r, { { "Two Aa", 20000 }, { "Gold Lock", 25000, { claim = true } } })
 	share = riders(r, 300)
-	ok((share["Vig Lock"] or 0) > 0.38 and (share["Vig Lock"] or 0) < 0.62, "a proven one close to the cheapest has an even share: " .. tostring(share["Vig Lock"]))
+	ok((share["Gold Lock"] or 0) > 0.38 and (share["Gold Lock"] or 0) < 0.62, "one close to the cheapest has an even share: " .. tostring(share["Gold Lock"]))
 	T.clean(w)
 end)
 
-test("298 close fares: a WUBER HOUR driver goes first and never sets the fare for the others, nor does a VIG under the lowest fare, who is last", function()
-	for i, o in ipairs({ { vig = true }, { f = HOUR } }) do
+test("298 close fares: a WUBER HOUR driver goes first and never sets the fare for the others, nor does a driver under the lowest fare, who is last", function()
+	for i, o in ipairs({ { claim = true }, { f = HOUR } }) do
 		local w, r = rider(55 + i)
 		if o.f then r.env.GetGameTime = function() return 16, 30 end end -- (WUBER HOUR runs)
 		sayAll(w, r, { { "First Aa", 6700, o }, { "Two Aa", 20000 }, { "Three Aa", 30000 } })

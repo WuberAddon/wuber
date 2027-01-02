@@ -29,9 +29,9 @@ return {
 	{ name = "the fee on the Mage's name is not looked at when it is pressed", file = "../v3_slots_eats/order", tests = { "v3 slots eats order: a Mage's fee that rose" }, says = "nothing is ordered",
 		edits = { swap("UI/Eats/Shop.lua", "sh.fees.order.Pick(sh.said[c.key] and sh.said[c.key].Read(c.key))", "sh.fees.order.Pick()") } },
 
-	-- who is asked first (Net/DriverList.lua, Net/Beacons.lua W.VigStanding)
-	{ name = "a proven VIG is first", file = "order", tests = { "slots-request order: a place's button asks a proven VIG" }, says = "the VIG asks 25000",
-		edits = { swap("Net/DriverList.lua", " + W.VigStanding(d, shown) end", " + (W.IsVig(d.key) and 1 or W.VigStanding(d, shown)) end") } },
+	-- who is asked first (Net/DriverList.lua, Net/Beacons.lua W.LeadStanding)
+	{ name = "the dearer driver is first", file = "order", tests = { "slots-request order: a place's button asks by the price" }, says = "the other asks 25000",
+		edits = { swap("Net/DriverList.lua", " + W.LeadStanding(d, shown) end", " + ((d.price or 0) > 24000 and 1 or W.LeadStanding(d, shown)) end") } },
 	-- a ride on the house before any that costs something (tests/v3_guild_rides/rider_test.lua)
 	{ name = "a ride on the house goes by its driver's fare like the others", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: a ride on the house is asked for before" }, says = "Ana is first",
 		edits = { swap("Net/Beacons.lua", "	if not shown and DL and W.GuildRideWith(d) and DL.FreeOnly(type(d.raw) == \"table\" and d.raw or d) then return 0 end\n", "") } },
@@ -40,7 +40,7 @@ return {
 	{ name = "the button names the others' price alone, not who is asked first", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: with another driver there" }, says = "up to Bea's fare",
 		edits = { swap(CONFIRM, "return first ~= nil and W.GuildRideWith(first.driver) == true", "return false") } },
 	{ name = "the number on the button is the usual fare of the driver who takes nothing", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: with another driver there" }, says = "up to Bea's fare",
-		edits = { swap(CONFIRM, "if not W.GuildRideWith(e.driver) then most", "if true then most") } },
+		edits = { swap(CONFIRM, "if free or not W.GuildRideWith(e.driver) then", "if true then") } },
 	{ name = "who gives the ride on the house is left out when their usual fare is over the button's number", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: a ride on the house is asked for before" }, says = "place: asked",
 		edits = { swap("Net/DriverList.lua", " and not (houseMax and fare <= houseMax and W.GuildRideWith(d)) then return false end", " then return false end") } },
 	{ name = "a yes over the button's number counts", file = "../v3_guild_rides/rider", tests = { "v3 guild rides: the button said" }, says = "never read",
@@ -72,8 +72,8 @@ return {
 		edits = { swap("UI/Rider/Done.lua", 'UI.Drivers(nil, "best")', "UI.Drivers()") } },
 	{ name = "a close fare takes no turn", file = "order", tests = { "slots-request order: of two close fares" }, says = "the dearer one's turn",
 		edits = { swap("Net/DriverList.lua", "	if order == \"offer\" then shareCloseFares(list) end\n", "") } },
-	{ name = "a mark that is only claimed counts for the order", file = "order", tests = { "slots-request order: a mark nobody has proven" }, says = "control: and not proven",
-		edits = { swap("Net/Vig.lua", "	if not (m and m.serial and claims(m)) then return false end\n	local d = ", "	if m and claims(m) and not m.serial then return true end\n	if not (m and m.serial and claims(m)) then return false end\n	local d = ") } },
+	{ name = "a count that is only claimed counts for the order", file = "order", tests = { "slots-request order: a claimed mark and claimed numbers" }, says = "the other claims it all",
+		edits = { swap("Net/DriverList.lua", " + W.LeadStanding(d, shown) end", " + ((d.rank or 0) > 9000 and 1 or W.LeadStanding(d, shown)) end") } },
 	{ name = "a tile names the lowest fare, not the fare of who is asked first", file = "order", tests = { "slots-request order: of two close fares" }, says = "where: the fare of who is asked stood",
 		edits = { swap(CONFIRM, "	local first, house = N((plan and plan.drivers and plan.drivers[1] or open).price) or 0, houseFirst(plan)\n", "	local first, house = N(open.price) or 0, houseFirst(plan)\n	for _, e in ipairs(plan and plan.drivers or {}) do first = math.min(first, N(e.price) or 0) end\n") } },
 
@@ -88,7 +88,7 @@ return {
 	{ name = "Where to? forgets to say that its button asks nobody", file = "pages", tests = { "slots-request pages: where, calm: the last driver leaves" },
 		says = "a button still asks for a summon", edits = { swap(CONFIRM, '		UI.ArmPlaceRequest(nil)\n		UI.Slot("request", go, nil, not d.ask.act and d.why or nil)', "") } },
 	{ name = "Where to? says the lowest price for the button's limit", file = "pages", tests = { "slots-request pages: where, calm: the driver leaves" },
-		says = "the place's click", edits = { swap(CONFIRM, "needTip()\n		end\n	else\n		out.slot = free and houseSlot(free, place) or { place = place, max = hi }", "needTip()\n		end\n	else\n		out.slot = { place = place, max = lo }") } },
+		says = "the place's click", edits = { swap(CONFIRM, "needTip()\n		end\n	else\n		out.slot = free and houseSlot(free, place) or { place = place, max = hi, lands = lands }", "needTip()\n		end\n	else\n		out.slot = { place = place, max = lo, lands = lands }") } },
 
 	-- Ask for a summon, the raid and the pin after a ride (UI/Rider/Confirm.lua)
 	{ name = "the wish goes out at the first price whatever the button says", file = "ask", tests = { "slots-request ask: each price" }, says = "at the price shown",

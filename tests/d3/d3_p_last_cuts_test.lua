@@ -60,7 +60,7 @@ test("d3 p: a Help paragraph is as tall as its lines: n x drawn size + (n - 1) x
 	r.W.UI.OpenHelp()
 	w:advance(1)
 	local texts = r.W.UI.settings.help.texts
-	ok(#texts >= 9, "paragraphs: " .. #texts)
+	ok(#texts >= 8, "paragraphs: " .. #texts) -- (4.2.1: the note under the address is gone)
 	local Th = r.W.Theme
 	local multi = 0
 	for _, e in ipairs(texts) do

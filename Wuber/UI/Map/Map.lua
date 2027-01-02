@@ -308,19 +308,25 @@ end
 
 -- drivers to a place (open or busy, not paused, not hidden, not me): count, and the fare to name (W.LowerFare: heard first-hand
 -- before told, then the cheapest; nil: none that a headline may show)
+-- (4.2.1) The map names the fare of the driver whom the place's button asks first: who is in the place itself, then who stands at an entrance in or near it.
 local function DriversTo(place)
-	local n, cheapest, cheapestOpen = 0, nil, nil
+	local n, cheapest, cheapestOpen, entrance = 0, nil, nil, nil
 	for _, d in ipairs(Drivers()) do
 		if d.state ~= "paused" and not (W.myKey and d.key == W.myKey) and (Same(d.dest, place.name) or W.GoesTo(d.dest, place.name)) then
 			n = n + 1
 			local price = not Quiet(d) and W.Num(d.price) or nil
 			if price then
 				if W.LowerFare(d, cheapest) then cheapest = d end
-				if d.state == "open" and W.LowerFare(d, cheapestOpen) then cheapestOpen = d end
+				if d.state == "open" and W.AtEntrance(d.dest, place.name) and not W.GuildRideWith(d) then -- (4.2.1) at an entrance: asked after who is in the place itself
+					if W.LowerFare(d, entrance) then entrance = d end
+				elseif d.state == "open" and W.LowerFare(d, cheapestOpen) then cheapestOpen = d end
 			end
 		end
 	end
-	local named = cheapestOpen or cheapest
+	-- (4.2.1) as W.DriverList.PlaceFirst has it: not after one who let this player down, or who asks over 10g while the one at the entrance is cheaper
+	local behind = entrance and cheapestOpen and (W.LetDown(cheapestOpen.key)
+		or (W.Num(cheapestOpen.price) or 0) > math.max(W.USUAL_MOST, W.Num(entrance.price) or 0))
+	local named = not behind and cheapestOpen or entrance or cheapestOpen or cheapest
 	return n, named and W.Num(named.price)
 end
 

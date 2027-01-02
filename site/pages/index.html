@@ -1,8 +1,8 @@
-<!--meta {"path":"","title":"Wuber: Uber for WoW, the Warlock summon addon for WoW Forever","description":"Uber for WoW: book a Warlock summon like a ride in WoW Forever. See which Warlocks are open, where they summon to and their price, then request with a click.","schema":["software"],"priority":"1.0","body_class":"home","video":{"key":"baller_video","image":"baller-video","title":"Wuber BALLER MODE","length":"2:59","alt":"BALLER MODE in Wuber: the +5g extra tip and the shades over your head","description":"What BALLER MODE does in Wuber 2.8.1: a flat +5g tip from the pay card, the Silver Badge on your rider medal and Gold Aviator Shades over your head."}}-->
+<!--meta {"path":"","title":"Wuber: Uber for WoW, the Warlock summon addon for WoW Forever","description":"Uber for WoW: book a Warlock summon like a ride in WoW Forever. See which Warlocks are open, where they summon to and their price, then request with a click.","schema":["software"],"priority":"1.0","body_class":"home"}-->
 <section class="hero">
   <div class="wrap hero-copy">
     <div class="hero-text">
-    <a class="news" href="{{root}}#roadmap"><b>New in 3.0.0: far fewer pop-ups</b><span>And Wuber is redrawn, with four looks</span><i aria-hidden="true">&rarr;</i></a>
+    <a class="news" href="{{root}}#new"><b>New in 4.2.1: the last of VIG is gone</b><span>Fairer turns, and the Wuber Helper is retired</span><i aria-hidden="true">&rarr;</i></a>
     <a class="news news-bug" href="{{root}}bug/"><b>Found a bug?</b><span>Send us a bug report. No account needed.</span><i aria-hidden="true">&rarr;</i></a>
     <h1>Warlock summons, <em>booked like a ride</em></h1>
     <p class="lede">Wuber is an addon for World of Warcraft: Forever. Riders see which Warlocks are open, where they summon to and what they charge, and request one with a click. Warlocks get a queue and one big button that does the next step.</p>
@@ -10,11 +10,9 @@
       <div class="cta-row">
         <a class="btn btn-gold" href="{{curseforge}}" rel="noopener">Download on CurseForge</a>
         <a class="btn btn-ghost" href="#how">How it works</a>
-        <a class="btn btn-ghost" href="{{root}}helper/">Get Wuber Helper</a>
       </div>
       {{download_portal}}
     </div>
-    <p class="hero-helper"><a href="{{root}}helper/">New: the Wuber Helper for Windows, on the Microsoft Store</a></p>
     <p class="stores-bar"><span>Also on:</span> <a class="ext" href="{{wago}}" rel="noopener">Wago Addons</a> <a class="ext" href="{{wowup}}" rel="noopener">WowUp</a> <a class="ext" href="{{github_releases}}" rel="noopener">GitHub Releases</a> <a href="{{root}}download/">All install options</a></p>
     <ul class="facts">
       <li>Version {{version}}</li>
@@ -30,54 +28,62 @@
     </div>
   </div>
   <figure class="wrap phones">
-    <div class="phone-row">
-      <img class="shot" src="{{root}}assets/img/v3-drivers-360.webp" srcset="{{root}}assets/img/v3-drivers-360.webp 360w, {{root}}assets/img/v3-drivers-720.webp 720w" sizes="(max-width: 640px) 70vw, (max-width: 1100px) 30vw, 320px" width="360" height="635" alt="Wuber's Ride tab: ten open drivers, each with a place, a price and a Ride button" fetchpriority="high">
-      <img class="shot wide-only" src="{{root}}assets/img/v3-drive-360.webp" srcset="{{root}}assets/img/v3-drive-360.webp 360w, {{root}}assets/img/v3-drive-720.webp 720w" sizes="(max-width: 640px) 70vw, (max-width: 1100px) 30vw, 320px" width="360" height="635" alt="Wuber's Drive tab: the big Summon Dan button, the rider and the crew" loading="lazy" decoding="async">
-      <img class="shot wide-only" src="{{root}}assets/img/v3-portal-360.webp" srcset="{{root}}assets/img/v3-portal-360.webp 360w, {{root}}assets/img/v3-portal-720.webp 720w" sizes="(max-width: 640px) 70vw, (max-width: 1100px) 30vw, 320px" width="360" height="635" alt="Wuber during a ride: a large purple portal, the driver, the price and an Accept summon button" loading="lazy" decoding="async">
-    </div>
-    <figcaption class="caption">Wuber's own window, with demo drivers.</figcaption>
+    <picture><source media="(max-width: 640px)" srcset="{{root}}assets/img/v3-drivers-720.webp 720w, {{root}}assets/img/v3-drivers-1440.webp 1440w" sizes="calc(100vw - 44px)" width="720" height="960"><img class="pic" src="{{root}}assets/img/home-hero-1280.webp" srcset="{{root}}assets/img/home-hero-1280.webp 1280w, {{root}}assets/img/home-hero-2560.webp 2560w" sizes="(max-width: 1160px) 94vw, 1116px" width="1280" height="720" alt="Three Wuber screens: a driver's big Summon Dan button, the list of ten open drivers with their places and prices, and a rider's ride with the portal up and Accept summon" fetchpriority="high"></picture>
+    <figcaption class="caption"><span class="wide-only">A driver's page, the list of open drivers, and a rider's portal. </span>Wuber's own window, with demo players.</figcaption>
   </figure>
+</section>
+
+<section class="band band-alt" id="new">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Out now · Version 4.2.1</p>
+      <h2>What's new in 4.2.1</h2>
+      <p>The <a href="{{root}}changelog/">changelog</a> has the full list.</p>
+    </div>
+    <ul class="plan reveal">
+      <li><h3>The last of VIG is gone</h3><p>VIG drivers stopped getting any priority back in version 3.0.0. Since then, VIG was only a gold look. Now that's gone too: no gold names, no badges and no gold portals, for anyone. VIG is not coming back.</p></li>
+      <li><h3>Fairer turns</h3><p>When prices are close, drivers share the riders more evenly. Being inhumanly fast now wins you far fewer extra riders, and nobody gets punished for being fast. It gets fairer with every rider who has 4.2.1, so please update.</p></li>
+      <li><h3>The Wuber Helper is retired</h3><p>You don't need the Windows app any more. Wuber finds drivers by itself in the game, so you can <a href="{{root}}helper/">uninstall it</a>.</p></li>
+      <li><h3>A message about a newer Wuber?</h3><p>Seen one in the game? It can be faked, so ignore it. Check the <a href="{{root}}download/">download page</a> instead.</p></li>
+      <li><h3>For riders</h3><p>Drivers show up sooner when you open Wuber. If no invite or summon comes, your ride offers you another driver. Ask for a city or zone, and drivers there are asked first. Your destination is now the biggest line on the summon button.</p></li>
+      <li><h3>For drivers</h3><p>Riders who keep booking and never join now wait behind the others. A new Clicker button puts a friend who clicks your portal straight into your crew. Give a free ride to someone who whispered you, and they're told there's nothing to pay.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="looks">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Themes and looks</p>
+      <h2>Make it yours</h2>
+    </div>
+    <figure class="pic-fig looks reveal"><picture><source media="(max-width: 640px)" srcset="{{root}}assets/img/home-themes-tall-540.webp 540w, {{root}}assets/img/home-themes-tall-1080.webp 1080w" sizes="calc(100vw - 44px)" width="540" height="650"><img class="pic" src="{{root}}assets/img/home-themes-1320.webp" srcset="{{root}}assets/img/home-themes-1320.webp 1320w, {{root}}assets/img/home-themes-2640.webp 2640w" sizes="(max-width: 1160px) 94vw, 1116px" width="1320" height="430" alt="Six Wuber screens in six themes: Daylight, Fel, Ember, Rose, Frost and Ocean" loading="lazy" decoding="async"></picture><figcaption class="caption">Six of the themes: Daylight, Fel, Ember, Rose, Frost and Ocean.</figcaption></figure>
+    <figure class="pic-fig looks reveal"><picture><source media="(max-width: 640px)" srcset="{{root}}assets/img/home-looks-tall-540.webp 540w, {{root}}assets/img/home-looks-tall-1080.webp 1080w" sizes="calc(100vw - 44px)" width="540" height="920"><img class="pic" src="{{root}}assets/img/home-looks-1200.webp" srcset="{{root}}assets/img/home-looks-1200.webp 1200w, {{root}}assets/img/home-looks-2400.webp 2400w" sizes="(max-width: 1160px) 94vw, 1116px" width="1200" height="550" alt="Wuber's Trips tab in its four looks: The Mix, Phone, Glass and One Piece" loading="lazy" decoding="async"></picture><figcaption class="caption">Four looks: The Mix, Phone, Glass and One Piece.</figcaption></figure>
+    <ul class="plan reveal">
+      <li><h3>Four looks</h3><p>The Mix, Phone, Glass and One Piece. Choose yours in Settings, under Look and size. One click puts it on.</p></li>
+      <li><h3>Make a look your own</h3><p>Change the frame, the corners, the portal and more. Save up to 20 looks under names of your own, and each character remembers which one it uses.</p></li>
+    </ul>
+  </div>
 </section>
 
 <section class="band growing-band" id="growing" aria-labelledby="growing-h">
   <div class="wrap">
-    <div class="growing-card reveal" data-growing="home">
+    <div class="growing-card reveal">
       <div class="growing-head">
         <div>
-          <p class="eyebrow">Public counts · no tracking</p>
+          <p class="eyebrow">Public count · no tracking</p>
           <h2 id="growing-h">Wuber is growing</h2>
-          <p class="growing-lede">Public numbers only, from places Wuber already publishes: addon downloads and characters opted in to the shared Wuber Helper lists.</p>
-        </div>
-        <div class="growing-actions">
-          <a class="btn btn-ghost btn-sm" href="{{root}}helper/#growing">See list by realm</a>
+          <p class="growing-lede">Every download of the addon, added up from the public totals of the places that offer it.</p>
         </div>
       </div>
       <dl class="growing-grid">
         <div class="growing-stat growing-stat-primary">
           <dt>Addon downloads</dt>
-          <dd class="growing-num">{{downloads_count}}</dd>
+          <dd class="growing-num" data-downloads>{{downloads_count}}</dd>
           <dd class="growing-sub">CurseForge, Wago Addons, WowUp and GitHub Releases</dd>
         </div>
-        <div class="growing-stat" data-growing-live hidden>
-          <dt>Warlock drivers listed</dt>
-          <dd class="growing-num" data-growing-count="drivers">&mdash;</dd>
-          <dd class="growing-sub">On the shared Helper list now</dd>
-        </div>
-        <div class="growing-stat" data-growing-live hidden>
-          <dt>Clickers listed</dt>
-          <dd class="growing-num" data-growing-count="clickers">&mdash;</dd>
-          <dd class="growing-sub">Ready to help click portals</dd>
-        </div>
-        <div class="growing-stat" data-growing-live hidden>
-          <dt>Riders listed</dt>
-          <dd class="growing-num" data-growing-count="riders">&mdash;</dd>
-          <dd class="growing-sub">Using the shared Helper list</dd>
-        </div>
       </dl>
-      <p class="growing-status" data-growing-status aria-live="polite" hidden></p>
-      <p class="growing-fallback" data-growing-fallback role="status" hidden>Live Helper list counts could not be reached right now. The download total above comes from the latest site build.</p>
-      <noscript><p class="growing-fallback">Turn on scripts to load live counts from the 20 public Wuber Helper lists.</p></noscript>
-      <p class="growing-note">Rides stay on your PC and are never sent anywhere, so Wuber does not publish a summon total or guess a "before Wuber" baseline. These counts come only from public download totals and opt-in Helper lists, with no player names and no cookies. <a href="{{root}}privacy/">Privacy</a></p>
+      <p class="growing-note">Rides stay on your PC and are never sent anywhere, so Wuber does not publish a summon total or guess a "before Wuber" baseline. This count has no player names and no cookies. <a href="{{root}}privacy/">Privacy</a></p>
     </div>
   </div>
 </section>
@@ -101,7 +107,7 @@
       </div>
     </div>
     <div class="reveal">
-{{video}}
+      <figure class="pic-fig"><img class="pic" src="{{root}}assets/img/home-baller-960.webp" srcset="{{root}}assets/img/home-baller-960.webp 960w, {{root}}assets/img/home-baller-1920.webp 1920w" sizes="(max-width: 960px) 92vw, 545px" width="960" height="720" alt="BALLER MODE on the screen: gold shades, coins and +5g, beside the pay card with 6g to pay" loading="lazy" decoding="async"></figure>
     </div>
   </div>
 </section>
@@ -111,32 +117,33 @@
     <div class="eats-feature reveal">
       <a class="eats-banner" href="{{root}}guides/wuber-eats/" aria-label="Wuber Eats: read the guide"><img src="{{root}}assets/img/eats-banner-640.webp" srcset="{{root}}assets/img/eats-banner-640.webp 640w, {{root}}assets/img/eats-banner-1280.webp 1280w" sizes="(max-width: 860px) calc(100vw - 44px), 560px" width="640" height="320" alt="Wuber Eats: a gnome courier with a flask of water, bread and cheese beside the Wuber Eats crest" loading="lazy" decoding="async"></a>
       <div class="eats-copy">
-        <p class="eyebrow">New in Wuber 2.8 · Food and water, delivered</p>
+        <p class="eyebrow">Food and water, delivered</p>
         <h2>Wuber Eats</h2>
         <p class="eats-line">A Mage brings food and water to you, wherever you are.</p>
-        <p>Order conjured water or food from the Eats tab, and a Mage comes to you with it. You pay in a normal trade and type the fee yourself.</p>
+        <p>Open the Eats tab, pick a Mage and press Order (up to 6 stacks). The Mage comes to you. You pay in a normal trade and type the fee yourself.</p>
         <div class="cta-row">
           <a class="btn btn-gold" href="{{root}}guides/wuber-eats/">Read the Wuber Eats guide</a>
           <a class="btn btn-ghost" href="{{curseforge}}" rel="noopener">Get Wuber</a>
         </div>
       </div>
     </div>
+    <div class="duo-shots reveal"><img class="shot" src="{{root}}assets/img/v3-eats-card-720.webp" srcset="{{root}}assets/img/v3-eats-card-720.webp 720w, {{root}}assets/img/v3-eats-card-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 360px" width="720" height="960" alt="Wuber Eats: three Mages are delivering, each with their zone, their fee and an Order button" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/v3-eats-order-720.webp" srcset="{{root}}assets/img/v3-eats-order-720.webp 720w, {{root}}assets/img/v3-eats-order-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 360px" width="720" height="960" alt="The order page: one Mage, one stack of water chosen and a gold Order button" loading="lazy" decoding="async"></div>
   </div>
 </section>
 
 <section class="band band-alt" id="leylines">
-  <div class="wrap">
+  <div class="wrap grid-2">
     <div class="reveal">
       <p class="eyebrow">Explore</p>
       <h2>More to do between rides</h2>
       <p>The Explore page lists the flight paths your character is missing, with an open driver and a price where there is one. Stowaways turn up around the world to collect, 27 more towns are places you can be summoned to, and drivers get gift rides and crew rides.</p>
-      <p><strong>Exit the game completely and start it again once</strong> after an update that adds new addon files, such as 3.0.0. A <code>/reload</code> is not enough.</p>
+      <p>Coming from a version older than 3.0.0? <strong>Exit the game completely and start it again once</strong> after updating. A <code>/reload</code> is not enough.</p>
       <div class="cta-row" style="margin-top:16px">
         <a class="btn btn-gold" href="{{curseforge}}" rel="noopener">Download Wuber on CurseForge</a>
         <a class="btn btn-ghost" href="{{root}}download/">All install options</a>
-        <a class="btn btn-ghost" href="{{root}}helper/">Get Wuber Helper for Windows</a>
       </div>
     </div>
+    <figure class="pic-fig reveal"><div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-stowaways-720.webp" srcset="{{root}}assets/img/v3-stowaways-720.webp 720w, {{root}}assets/img/v3-stowaways-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="The Stowaways page: Hitch stands in the portal with Pick it up, and two more spots show signal bars and a driver's price" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/home-gift-720.webp" srcset="{{root}}assets/img/home-gift-720.webp 720w, {{root}}assets/img/home-gift-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="A gift ride: an open present and the words Mia gave you this ride, 3g crossed out, FREE, You saved 3g" loading="lazy" decoding="async"></div><figcaption class="caption">A Stowaway to pick up, and a gift ride.</figcaption></figure>
   </div>
 </section>
 
@@ -152,8 +159,8 @@
     <div class="card reveal">
       <span class="tag">Fair play</span>
       <h3>It never clicks for you</h3>
-      <p>The game doesn't let addons cast, chat or trade on their own, so every cast, invite and trade is your own click. Wuber lines up the next step. It never puts gold in a trade and never accepts one for you.</p>
-      <p style="margin-top:12px">The one line it sends by itself is an optional whisper to someone in public chat who clearly asks for a summon to a driver's place. Drivers can turn it off.</p>
+      <p>The game doesn't let addons cast on their own, so every cast is your own click, and so is every line in public chat. Wuber lines up the next step. It never puts gold in a trade and never accepts one for you.</p>
+      <p style="margin-top:12px">A few things go by themselves. Auto mode invites riders who book or clearly ask for a ride. Three short whispers go out too: an answer to someone who clearly asks in public chat for a summon to a driver's place, a thank-you to your driver, and a note that a ride is a gift. <a href="{{root}}privacy/#chat">Which ones you can turn off</a></p>
     </div>
   </div>
 </section>
@@ -192,7 +199,7 @@
         <p class="note-sim">Simulated. In the game every step waits for real players.</p>
       </div>
     </div>
-    <figure class="dispatch-phone"><img class="shot" src="{{root}}assets/img/v3-drive-360.webp" srcset="{{root}}assets/img/v3-drive-360.webp 360w, {{root}}assets/img/v3-drive-720.webp 720w" sizes="(max-width: 640px) 70vw, 240px" width="360" height="635" alt="Wuber's Drive tab: the big Summon Dan button, the rider and the crew" loading="lazy" decoding="async"></figure>
+    <figure class="dispatch-phone"><img class="shot" src="{{root}}assets/img/v3-tracker-720.webp" srcset="{{root}}assets/img/v3-tracker-720.webp 720w, {{root}}assets/img/v3-tracker-1440.webp 1440w" sizes="(max-width: 640px) 80vw, 300px" width="720" height="960" alt="Wuber during a ride: the portal opens, one of two clickers has clicked" loading="lazy" decoding="async"></figure>
     </div>
     <script type="application/json" id="dispatch-data">{"rider":{"head":"Rider view · simulated","go":"Summon me","idle":"Ready to request","fare":"1g","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"Request sent","d":"Your request goes to Mia's Rides only.","c":"0:00","m":"Finding a driver","k":0},{"t":"Accepted","d":"Wuber accepts Mia's group invite for you.","c":"0:04","m":"Accepted","k":0},{"t":"Invited","d":"You are in Mia's group. Stay put.","c":"0:07","m":"Invited","k":0},{"t":"Summoning","d":"Mia casts. Her two clickers click the portal.","c":"0:12","m":"Summoning","k":1},{"t":"Portal open","d":"Click Accept when the summon comes.","c":"0:20","m":"Portal open","k":2},{"t":"Arrived","d":"Pay 1g in the trade window. You type the gold, not Wuber.","c":"0:24","m":"Arrived","k":2}]},"driver":{"head":"Driver view · simulated","go":"Open my shift","idle":"Closed","fare":"1g","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"Open","d":"Two clickers are in your group, so you can open.","c":"0:00","m":"Open","k":0},{"t":"Whisper: \"summon to orgrimmar pls\"","d":"Auto mode invites: the whisper clearly asks for a ride to your place.","c":"0:31","m":"Invited","k":0},{"t":"Big button: Summon Dan","d":"One click targets Dan and casts. Every cast is your click.","c":"0:40","m":"Summoning","k":0},{"t":"Clickers click","d":"Vex and Nyla click the portal: 2 of 2.","c":"0:46","m":"Portal open","k":2},{"t":"Dan lands","d":"The trade opens for the fare. You accept it yourself.","c":"0:52","m":"Waiting for the fare","k":2},{"t":"Paid 1g","d":"Dan's Wuber reports the arrival, so the summon counts.","c":"0:58","m":"Paid","k":2}]},"clicker":{"head":"Clicker view · simulated","go":"Join Mia's group","idle":"Invited by Mia","fare":"1g","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"In Mia's group","d":"Mia invites you, and you stand beside her.","c":"0:00","m":"In Mia's group","k":0},{"t":"Mia's crew","d":"Wuber asks whether you will click for Mia. You press Yes once.","c":"0:05","m":"In Mia's crew","k":0},{"t":"Click the portal","d":"Right-click Mia's portal each time she casts.","c":"1:05","m":"Portal open","k":2},{"t":"Your share","d":"Mia's Wuber suggests a share of the shift's gold for each of you.","c":"1:12","m":"Shift running","k":2}]}}</script>
   </div>
@@ -212,7 +219,7 @@
           <li><h4>Request and stay put</h4><p>Wuber accepts the driver's group invite for you and follows the ride at the top of the window: Accepted, Invited, Summoning, Portal open.</p></li>
           <li><h4>Land, then pay</h4><p>Accept the portal. The pay card shows what you owe; you type the gold into the trade window and accept it yourself.</p></li>
         </ol>
-        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-request-360.webp" srcset="{{root}}assets/img/v3-request-360.webp 360w, {{root}}assets/img/v3-request-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="636" alt="Wuber's Confirm screen: the driver, the price and the button that asks for the summon" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/v3-pay-360.webp" srcset="{{root}}assets/img/v3-pay-360.webp 360w, {{root}}assets/img/v3-pay-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="635" alt="Wuber after landing: the portal, the driver, the sum to trade and the tip buttons" loading="lazy" decoding="async"></div>
+        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-request-720.webp" srcset="{{root}}assets/img/v3-request-720.webp 720w, {{root}}assets/img/v3-request-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="Wuber's page for one driver: the place, the price, flying compared with the summon, and the Summon me button" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/v3-pay-720.webp" srcset="{{root}}assets/img/v3-pay-720.webp 720w, {{root}}assets/img/v3-pay-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="Wuber after landing: the portal, the driver, the sum to trade and the tip buttons" loading="lazy" decoding="async"></div>
       </div>
       <div class="reveal">
         <h3>For drivers</h3>
@@ -221,7 +228,7 @@
           <li><h4>Bring two clickers, then open</h4><p>The summoning portal needs two other players to click it, so Open waits until two clickers are in your group.</p></li>
           <li><h4>Press the big button</h4><p>Each click does the next step: invite, greet, summon, thank, remove from the group. Auto mode only invites whispers that clearly ask for a ride.</p></li>
         </ol>
-        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-drive-360.webp" srcset="{{root}}assets/img/v3-drive-360.webp 360w, {{root}}assets/img/v3-drive-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="635" alt="Wuber's Drive tab: the big Summon Dan button, the rider and the crew" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/v3-earnings-360.webp" srcset="{{root}}assets/img/v3-earnings-360.webp 360w, {{root}}assets/img/v3-earnings-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="635" alt="Wuber's Earnings page: gold for each open hour, the rides and the best hour" loading="lazy" decoding="async"></div>
+        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-crew-720.webp" srcset="{{root}}assets/img/v3-crew-720.webp 720w, {{root}}assets/img/v3-crew-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="Wuber's Your crew page: the crew is ready, each member with the switch This is my own character" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/home-mini-720.webp" srcset="{{root}}assets/img/home-mini-720.webp 720w, {{root}}assets/img/home-mini-1440.webp 1440w" sizes="(max-width: 640px) 76vw, 270px" width="720" height="960" alt="The small driving window: what to do next, three riders, the goal for tonight, Pause, Skip and Gift ride" loading="lazy" decoding="async"></div>
       </div>
     </div>
   </div>
@@ -234,7 +241,7 @@
       <h2>What Wuber does for each seat</h2>
     </div>
     <div class="grid-3">
-      <a class="card reveal" href="{{root}}helper/"><span class="tag">Since 2.6.2</span><h3>Wuber Helper</h3><p>A small Windows app that keeps the driver list fresh, so you see open drivers in about a second.</p><span class="go">Get the Wuber Helper</span></a>
+      <a class="card reveal" href="{{root}}guides/finding-drivers/"><span class="tag">Riders</span><h3>Finds drivers by itself</h3><p>Open Wuber and it asks around for you. Nobody there yet? It can tell you when a driver opens.</p><span class="go">How drivers reach your list</span></a>
       <a class="card reveal" href="{{root}}guides/wuber-eats/"><span class="tag">Mages</span><h3>Wuber Eats</h3><p>Mages deliver up to 6 stacks of conjured water and food to your spot for a small fee.</p><span class="go">How Wuber Eats works</span></a>
       <a class="card reveal" href="{{root}}guides/clickers/"><span class="tag">Crews</span><h3>Two clickers</h3><p>Every summon needs two players to click the portal. Wuber invites your crew when you click, and counts who clicked the portal.</p><span class="go">Clicking the portal</span></a>
       <a class="card reveal" href="{{root}}guides/clickers/#raid-summons"><span class="tag">Groups</span><h3>Raid summons</h3><p>Summon your own raid at no charge, with the Warlocks you pick. Raiders ask from the same Ride screen.</p><span class="go">Summon a raid</span></a>
@@ -243,6 +250,7 @@
       <a class="card reveal" href="{{root}}guides/summon-scams/"><span class="tag">Trust</span><h3>Pay after you land</h3><p>The pay card names the fare, and if a stranger opens a trade with you, Wuber warns you in red.</p><span class="go">Avoid summon scams</span></a>
       <a class="card reveal" href="{{root}}guides/multibox-summoning/"><span class="tag">Crews</span><h3>Your own crew</h3><p>Run a crew with Warlock friends, or with several game windows of your own, inside Blizzard's rules.</p><span class="go">Multibox summoning</span></a>
     </div>
+    <figure class="pic-fig wide-fig reveal"><img class="pic" src="{{root}}assets/img/home-wide-960.webp" srcset="{{root}}assets/img/home-wide-960.webp 960w, {{root}}assets/img/home-wide-1920.webp 1920w" sizes="(max-width: 960px) 92vw, 900px" width="960" height="800" alt="Wuber opened out: the Earnings page with gold for each open hour on the left, and the best hours of the week and tonight's goal on the right" loading="lazy" decoding="async"><figcaption class="caption">Click Wide and Wuber opens out. Here, a driver's week.</figcaption></figure>
   </div>
 </section>
 
@@ -257,7 +265,7 @@
     </div>
     <div>
       <div class="medals pop"><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Learner medal"><defs><linearGradient id="m1r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9d6"/><stop offset=".5" stop-color="#ff6b63"/><stop offset="1" stop-color="#a8231c"/></linearGradient><linearGradient id="m1f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ff5a52"/><stop offset="1" stop-color="#c0161c"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m1r)"/><circle cx="52" cy="52" r="41" fill="url(#m1f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M4.5 4.5h15v15h-15z M9.3 7.5v9h6.2v-2.3h-3.7V7.5z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Learner</b><span>0 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Cabbie medal"><defs><linearGradient id="m2r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f9c53e"/><stop offset="1" stop-color="#c98a0b"/></linearGradient><linearGradient id="m2f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ffd25a"/><stop offset="1" stop-color="#e39a12"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m2r)"/><circle cx="52" cy="52" r="41" fill="url(#m2f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M7.5 4.5h9a1 1 0 0 1 1 .8l1.6 8.2H4.9l1.6-8.2a1 1 0 0 1 1-.8z M9.6 7.2v4h1.6v-4z M12.8 7.2v4h1.6v-4z M4 15h4v2.2H4z M12 15h4v2.2h-4z M8 17.2h4v2.3H8z M16 17.2h4v2.3h-4z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Cabbie</b><span>10 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Black Cab medal"><defs><linearGradient id="m3r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3e1ea"/><stop offset=".5" stop-color="#9a97a8"/><stop offset="1" stop-color="#4e4b5c"/></linearGradient><linearGradient id="m3f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#3a3747"/><stop offset="1" stop-color="#14121c"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m3r)"/><circle cx="52" cy="52" r="41" fill="url(#m3f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M5 11l1.6-4.1A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.4L19 11a2 2 0 0 1 1 1.7V17a1 1 0 0 1-1 1h-1.3v1.4a1.1 1.1 0 0 1-2.2 0V18h-7v1.4a1.1 1.1 0 0 1-2.2 0V18H5a1 1 0 0 1-1-1v-4.3A2 2 0 0 1 5 11z M7.2 11h9.6l-1.1-3.1a.9.9 0 0 0-.8-.6H9.1a.9.9 0 0 0-.8.6z M7.6 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z M16.4 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Black Cab</b><span>50 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Chauffeur medal"><defs><linearGradient id="m4r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecdcff"/><stop offset=".5" stop-color="#b48cff"/><stop offset="1" stop-color="#6c3cc9"/></linearGradient><linearGradient id="m4f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#8a55e6"/><stop offset="1" stop-color="#4a1fa3"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m4r)"/><circle cx="52" cy="52" r="41" fill="url(#m4f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M3.5 9.2C3.5 6.6 8 4.8 13 4.8s8.5 1.6 8.5 3.6L19.2 12H5.8z M5.8 12.8h13.4v3H5.8z M11.2 13.1a1.2 1.2 0 1 0 2.4 0v2.4a1.2 1.2 0 1 0-2.4 0z M5.8 16.4h7.6l-3.2 3c-2.6.4-5.6-.6-6.6-2.2z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Chauffeur</b><span>250 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Has The Knowledge medal"><defs><linearGradient id="m5r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#f9c53e"/><stop offset="1" stop-color="#a86d00"/></linearGradient><linearGradient id="m5f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#e9b73a"/><stop offset="1" stop-color="#9a6200"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m5r)"/><circle cx="52" cy="52" r="41" fill="url(#m5f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z M9 4v13.5 M15 6.5V20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg><b>Has The Knowledge</b><span>1,000 summons</span></div></div>
-      <p class="caption">The flat medals from 2.6.0. The Trophy shelf in Trips shows every one and how to earn it.</p>
+      <p class="caption">The Trophy shelf in Trips shows every medal and how to earn it.</p>
     </div>
   </div>
 </section>
@@ -265,15 +273,18 @@
 <section class="band band-alt" id="roadmap">
   <div class="wrap">
     <div class="section-head reveal">
-      <p class="eyebrow">Out now in 3.0.0, 2.9.33, 2.9.31, 2.9.30, 2.9.29, 2.9.28, 2.9.27, 2.9.26, 2.9.25, 2.9.24, 2.9.23, 2.9.22, 2.9.21, 2.9.20, 2.9.19, 2.9.18, 2.9.17, 2.9.16, 2.9.15, 2.9.14, 2.9.13, 2.9.12, 2.9.11, 2.9.10, 2.9.9, 2.9.8, 2.9.7, 2.9.6, 2.9.5, 2.9.4 and 2.9.3</p>
-      <h2>What's new</h2>
-      <p>The <a href="{{root}}changelog/">changelog</a> has the full list.</p>
+      <p class="eyebrow">Versions 3.0.0 to 3.0.3</p>
+      <h2>More from earlier versions</h2>
+      <p>Short notes on what came before 4.2.1.</p>
     </div>
-    <figure class="looks reveal"><picture><source media="(max-width: 640px)" srcset="{{root}}assets/img/v3-four-looks-tall-482.webp 482w, {{root}}assets/img/v3-four-looks-tall-964.webp 964w" sizes="86vw" width="964" height="1692"><img src="{{root}}assets/img/v3-four-looks-980.webp" srcset="{{root}}assets/img/v3-four-looks-980.webp 980w, {{root}}assets/img/v3-four-looks-1960.webp 1960w" sizes="(max-width: 1100px) 92vw, 1116px" width="980" height="409" alt="Wuber's driver list in its four looks: The Mix, Phone, Glass and One Piece, two of them in the Daylight theme" loading="lazy" decoding="async"></picture><figcaption class="caption">The Mix, Phone, Glass and One Piece, with demo drivers.</figcaption></figure>
     <ul class="plan reveal">
+      <li><h3>Lighter on busy evenings <span class="chip">New in 3.0.3</span></h3><p>Wuber does a lot less work when many drivers are open, and the list for the place you are looking at fills up faster.</p></li>
+      <li><h3>Closed means closed <span class="chip">New in 3.0.3</span></h3><p>When a driver closes, pauses or runs out of Soul Shards, riders see it much sooner. Drivers are closed at the click on Stop, and riders in their group still get their summon.</p></li>
+      <li><h3>Ready to go <span class="chip">New in 3.0.2</span></h3><p>Wuber opens on the place you usually go, so Summon me is ready at once. Clicking a spot with several drivers on the map lists them, cheapest first.</p></li>
+      <li><h3>Discounts for regulars <span class="chip">New in 3.0.2</span></h3><p>Drivers can give a lower price to riders who come back often. It is off until you set it, and it never goes under 1g.</p></li>
+      <li><h3>Danger warnings are your choice <span class="chip">New in 3.0.2</span></h3><p>They are off unless you turn them on in Settings, under Riding.</p></li>
+      <li><h3>Quiet buttons <span class="chip">New in 3.0.1</span></h3><p>Turn off the pop you hear when you click, in Settings, under Sound and effects. Every other sound still plays.</p></li>
       <li><h3>Far fewer pop-ups <span class="chip">New in 3.0.0</span></h3><p>Tips, offers and recaps no longer open by themselves, and nobody asks you for stars after a ride. Your rides, payments, invites, warnings and the alerts you asked for still show, and one card beside the flight map when a summon beats flying. Want even less? Switch on No pop-ups, first in Settings, Riding.</p></li>
-      <li><h3>Four looks <span class="chip">New in 3.0.0</span></h3><p>The Mix, Phone, Glass and One Piece. Choose yours in Settings, under Look and size. One click puts it on.</p></li>
-      <li><h3>Make a look your own <span class="chip">New in 3.0.0</span></h3><p>Change the frame, the corners, the portal and more. Save up to 20 looks under names of your own, and each character remembers which one it uses.</p></li>
       <li><h3>More drivers at a glance <span class="chip">New in 3.0.0</span></h3><p>The list shows about ten drivers at once. Click Wide to see the map beside it.</p></li>
       <li><h3>Watch your summon <span class="chip">New in 3.0.0</span></h3><p>A large portal opens further with each step, with your driver and the price under it.</p></li>
       <li><h3>Paying is clear <span class="chip">New in 3.0.0</span></h3><p>When you land, the sum stands large beside your driver's name. You still type the gold yourself.</p></li>
@@ -286,83 +297,9 @@
       <li><h3>Skip and Gift ride, always there <span class="chip">New in 3.0.0</span></h3><p>The small driving window shows both, in Simple mode too. When you can't use one, it says why.</p></li>
       <li><h3>Wuber Eats fills the trade <span class="chip">New in 3.0.0</span></h3><p>Wuber Eats has a tab of its own. When the trade opens, the Mage's Wuber puts your order in by itself; you still type the fee. <a href="{{root}}guides/wuber-eats/">Wuber Eats</a></p></li>
       <li><h3>Places by their right names <span class="chip">New in 3.0.0</span></h3><p>Every place now has its right name in every language, and Wuber knows the second doors of Stratholme, Dire Maul and Uldaman, plus The Barrow Deeps and Hyjal Summit.</p></li>
-      <li><h3>Restart the game once <span class="chip">New in 3.0.0</span></h3><p>After updating to 3.0.0, close the game completely and start it again. Typing <code>/reload</code> is not enough, because the update adds new files.</p></li>
+      <li><h3>Restart the game once <span class="chip">New in 3.0.0</span></h3><p>Coming from a version older than 3.0.0? Close the game completely after updating and start it again. Typing <code>/reload</code> is not enough, because 3.0.0 added new files.</p></li>
     </ul>
-    <figure class="looks reveal"><div class="duo-shots"><img class="shot" src="{{root}}assets/img/v3-looks-360.webp" srcset="{{root}}assets/img/v3-looks-360.webp 360w, {{root}}assets/img/v3-looks-720.webp 720w" sizes="(max-width: 640px) 44vw, 260px" width="360" height="635" alt="Settings: four pictures to choose a look from" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/v3-stowaways-360.webp" srcset="{{root}}assets/img/v3-stowaways-360.webp 360w, {{root}}assets/img/v3-stowaways-720.webp 720w" sizes="(max-width: 640px) 44vw, 260px" width="360" height="635" alt="The Stowaways page: today's Stowaway stands in the portal" loading="lazy" decoding="async"></div><figcaption class="caption">Choose your look, and today's Stowaway.</figcaption></figure>
-    <ul class="plan reveal">
-      <li><h3>Book a driver across the zone <span class="chip">New in 2.9.31</span></h3><p>Is the driver far away, but in the same zone as you? Now you can book them. A ride no longer jumps to "arrived" before your summon, and when you cancel, Wuber takes you out of the driver's group. Drivers no longer hear the ready check or the raid warning when a fare is paid.</p></li>
-      <li><h3>The right zone in every language <span class="chip">New in 2.9.30</span></h3><p>Drivers away from a town are listed under the right zone, whatever language their game is in. Riders who leave the group by mistake can ask again and get a new invite right away. Messages you typed yourself stay when you join someone's crew.</p></li>
-      <li><h3>Long waits don't end your ride <span class="chip">New in 2.9.29</span></h3><p>Waiting more than ten minutes in your driver's group? Your ride now goes on as long as the driver is there. Drivers whose chat channels don't answer try again after two or three minutes, and Wuber pauses while the driver is dead.</p></li>
-      <li><h3>Turned away from a channel? Wuber tries more <span class="chip">New in 2.9.28</span></h3><p>Sometimes the game wouldn't let a driver or rider into Wuber's chat channels, most likely because they were full. Wuber now moves on, tries more of them and stays in one that works. If none lets you in, it tells you what to do.</p></li>
-      <li><h3>Faster trades, and drivers on the map <span class="chip">New in 2.9.27</span></h3><p>The trade opens about a second after your rider lands, and Wuber tries again by itself if their screen is still loading. Drivers in quieter places get their pin on the map, and drivers see their own pin while they are open.</p></li>
-      <li><h3>Out of Soul Shards? Wuber waits <span class="chip">New in 2.9.26</span></h3><p>With no Soul Shards left, Wuber pauses by itself and goes on when you have more. Riders already in your group keep their summon. Opening Wuber in a battleground no longer shows an error, and more Chinese and Korean names can join your crew.</p></li>
-      <li><h3>Your own place names, and riders who come back <span class="chip">New in 2.9.25</span></h3><p>Give your spot a name of your own and booked rides are taken as they should be. A rider who paid, left and came back for another summon is a new ride straight away. "Take turns" reaches your crew's other Warlocks too.</p></li>
-      <li><h3>Only players you can reach <span class="chip">New in 2.9.24</span></h3><p>Drivers and Mages from other realm types no longer stay in your lists. On most realms Wuber now knows your realm type by itself.</p></li>
-      <li><h3>Drivers stay on the list <span class="chip">New in 2.9.23</span></h3><p>Drivers stay on the list more reliably.</p></li>
-      <li><h3>Trade warning stays up <span class="chip">New in 2.9.23</span></h3><p>If somebody outside your group opens a trade during your ride, the warning stays up until it closes.</p></li>
-      <li><h3>A simpler Drive page <span class="chip">New in 2.9.22</span></h3><p>One tip less for drivers. Riders find you without doing anything extra.</p></li>
-      <li><h3>Find a driver faster on busy evenings <span class="chip">New in 2.9.21</span></h3><p>On busy evenings riders find drivers faster and do not get stuck waiting for one busy driver.</p></li>
-      <li><h3>Fresh drivers first <span class="chip">New in 2.9.21</span></h3><p>Drivers Wuber has just heard of are asked before those of other days.</p></li>
-      <li><h3>More drivers with a full chat list <span class="chip">New in 2.9.21</span></h3><p>Riders who have room for only one more chat channel find more drivers.</p></li>
-      <li><h3>The list keeps filling after an update <span class="chip">New in 2.9.21</span></h3><p>After an update without restarting the game, the driver list keeps filling.</p></li>
-      <li><h3>Drivers show up more reliably <span class="chip">New in 2.9.20</span></h3><p>For some players, a few drivers were in the list without their details, or did not show up at all. That is mended for everybody who updates, so please do.</p></li>
-      <li><h3>Faster on busy evenings <span class="chip">New in 2.9.20</span></h3><p>Drivers show up faster in the evening, when it is busy.</p></li>
-      <li><h3>The buttons stay where they are <span class="chip">New in 2.9.20</span></h3><p>Settings, Wide and the close button no longer disappear after you close a report.</p></li>
-      <li><h3>Better on busy evenings <span class="chip">New in 2.9.19</span></h3><p>Driver details now get through more reliably when lots of people have Wuber open at once.</p></li>
-      <li><h3>No more pop-ups about updates <span class="chip">New in 2.9.19</span></h3><p>When a new version is out, Wuber just says so once in your chat.</p></li>
-      <li><h3>The window goes back to its place <span class="chip">New in 2.9.19</span></h3><p>Near the right edge of your screen the window moves left when it opens out, for example for Settings. When you close them, it now goes back to exactly where you had put it.</p></li>
-      <li><h3>Wuber's own tip with Leatrix Plus <span class="chip">New in 2.9.19</span></h3><p>When its button takes the place of Wuber's at the minimap, pointing at it now shows Wuber's own tip, with how many drivers are open.</p></li>
-      <li><h3>"Today" really is today <span class="chip">New in 2.9.19</span></h3><p>For drivers: your rides and earnings of today count from midnight, also on the days when the clocks change.</p></li>
-      <li><h3>Lots of people opening Wuber at once? <span class="chip">New in 2.9.18</span></h3><p>Drivers now show up within seconds then too.</p></li>
-      <li><h3>Quieter in the background <span class="chip">New in 2.9.18</span></h3><p>Wuber sends fewer hidden messages in the background.</p></li>
-      <li><h3>Drivers show up faster <span class="chip">New in 2.9.17</span></h3><p>When you open Wuber, the first driver should be there within seconds, also on busy evenings when lots of people open it at once.</p></li>
-      <li><h3>Can't get into the main channel? <span class="chip">New in 2.9.17</span></h3><p>Wuber now moves you to the next one straight away and goes back by itself once there's room.</p></li>
-      <li><h3>Riders find you sooner <span class="chip">New in 2.9.17</span></h3><p>For drivers: right after you open, and after a rush.</p></li>
-      <li><h3>Clickers are called clickers everywhere <span class="chip">New in 2.9.16</span></h3><p>The crew page no longer calls some of them helpers, so nobody mixes them up with the Wuber Helper app.</p></li>
-      <li><h3>Crews link up again <span class="chip">New in 2.9.15</span></h3><p>Sometimes the crew invitation never showed on the other Warlock. That's mended: send it again and press Yes there.</p></li>
-      <li><h3>A more reliable driver list <span class="chip">New in 2.9.15</span></h3><p>Wuber now also checks drivers it only knows about from other drivers. Someone your request can't get to normally isn't shown any more.</p></li>
-      <li><h3>No more false "They've just closed" <span class="chip">New in 2.9.14</span></h3><p>Some drivers are on another type of server, where your request can't reach them. Wuber now checks for this and remembers who you can't reach.</p></li>
-      <li><h3>Just whisper "inv" <span class="chip">New in 2.9.13</span></h3><p>A whisper that only says "inv", "invite" or "summon" now counts as asking for a ride.</p></li>
-      <li><h3>Your clickers count again <span class="chip">New in 2.9.13</span></h3><p>Whoever helps at the portal is counted after each summon, also when they do not use Wuber's crew.</p></li>
-      <li><h3>Drivers who come back <span class="chip">New in 2.9.13</span></h3><p>A driver who lost the connection and opens again shows in the list as soon as they open.</p></li>
-      <li><h3>Your place stays picked <span class="chip">New in 2.9.12</span></h3><p>Tap a place on the Ride page and it stays picked, also when the last driver there closes or gets busy. And if a driver moves while you have their card open, Wuber tells you the new place first.</p></li>
-      <li><h3>Find each other sooner <span class="chip">New in 2.9.11</span></h3><p>When riders and drivers end up on different Wuber channels, drivers now pass each other's news on, so you see new drivers, new prices and closed drivers sooner.</p></li>
-      <li><h3>Wuber Helper on RP-PvP <span class="chip">New in 2.9.11</span></h3><p>The driver list from <a href="{{root}}helper/">Wuber Helper</a> now works on RP-PvP servers too. Update Wuber Helper to 1.1.7 or newer first.</p></li>
-      <li><h3>Fewer pop-ups <span class="chip">New in 2.9.10</span></h3><p>Some of the pop-ups that Wuber opened by itself are gone. Your rides, payments and invites still show as before.</p></li>
-      <li><h3>Find a driver sooner <span class="chip">New in 2.9.9</span></h3><p>When nobody is on your list yet, Wuber has more ways to look for drivers, and it copes better when its channel is crowded.</p></li>
-      <li><h3>Search shows who goes there <span class="chip">New in 2.9.9</span></h3><p>Search for a place and you see only the drivers who go there.</p></li>
-      <li><h3>Missing places added <span class="chip">New in 2.9.9</span></h3><p>WoW Forever places that were missing are in the list now, Dalaran among them.</p></li>
-      <li><h3>Your clickers find you riders <span class="chip">New in 2.9.8</span></h3><p>When one of your clickers hears somebody ask for a summon in chat, Wuber invites or whispers that rider automatically again, following your own settings.</p></li>
-      <li><h3>Tapped the wrong server type? <span class="chip">New in 2.9.8</span></h3><p>Riders can still find you.</p></li>
-      <li><h3>Santa hats <span class="chip">New in 2.9.7</span></h3><p>Other Wuber players wear a Santa hat on 24 and 25 December. Your own, which could get stuck in the middle of your screen, is gone. Want no hats at all? Switch off Christmas hat in Settings, under Sound and effects.</p></li>
-      <li><h3>No surprise prices <span class="chip">New in 2.9.6</span></h3><p>When you book a place, Wuber never asks a driver who costs more than the button said.</p></li>
-      <li><h3>Back on the channel sooner <span class="chip">New in 2.9.6</span></h3><p>If a driver's messages stop coming back on Wuber's channel, Wuber looks for the other drivers again first and finds its way back much sooner.</p></li>
-      <li><h3>Mages near you <span class="chip">New in 2.9.6</span></h3><p>Where to? now shows how many Mages deliver, without the Advanced setting too.</p></li>
-      <li><h3>Your own windows <span class="chip">New in 2.9.6</span></h3><p>Driving with more than one window? Switch on My own window for each of your other characters on the Crew page. You only do it once.</p></li>
-      <li><h3>Smaller big button <span class="chip">New in 2.9.5</span></h3><p>The big button in the Drive tab is about a third less tall, so your riders get more room.</p></li>
-      <li><h3>Summon the next rider first <span class="chip">New in 2.9.5</span></h3><p>When the next summon is ready to go, the big button offers it before the trade with the rider who just landed.</p></li>
-      <li><h3>Call out your summons <span class="chip">New in 2.9.5</span></h3><p>Two switches under Settings, Driving: a short line in group chat that says who you are summoning, and a raid marker on that rider. Both are off until you turn them on.</p></li>
-      <li><h3>Better beside other addons <span class="chip">New in 2.9.5</span></h3><p>Plater, Threat Plates, OpenMap, Baganator, Dialogue UI, Leatrix Plus and Naowh Forever all sit better next to Wuber.</p></li>
-      <li><h3>WUBER HOUR switch fixed <span class="chip">New in 2.9.4</span></h3><p>Turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price. Riders who already booked during the hour still pay the WUBER HOUR fare.</p></li>
-      <li><h3>Faster updates <span class="chip">New in 2.9.3</span></h3><p>A behind-the-scenes update so new versions of Wuber reach you sooner, each one checked in game by a quicker automatic test. Nothing changes in how you ride or drive.</p></li>
-      <li><h3>11 new driver ranks <span class="chip">New in 2.9.2</span></h3><p>Top Driver Ranks now climb past Has The Knowledge, with gold badges from 5,000 summons (Knows a Shortcut) all the way to 99,999 (Literally Uber).</p></li>
-      <li><h3>Wuber Eats finds your buyer <span class="chip">New in 2.9.2</span></h3><p>When a Mage takes your order, Wuber invites you both to a group and shows the Mage your zone, direction and distance, then leaves the group after the hand-over.</p></li>
-      <li><h3>Skip, Gift and Places right now <span class="chip">New in 2.9.2</span></h3><p>The floating driving bar gets Skip and Gift buttons, the console shows where riders are waiting right now, and Reset my earnings sits under Settings, Driving.</p></li>
-      <li><h3>WUBER HOUR <span class="chip">New in 2.9.1</span></h3><p>Every day from 4:20 to 5:20pm realm time, drivers who join cap their summons at 67 silver and wear a gold badge, and BALLER MODE costs half: +2g 50s. Two new badges to earn. <a href="{{root}}guides/wuber-hour/">Read the guide</a>.</p></li>
-      <li><h3>Take turns <span class="chip">New in 2.9.1</span></h3><p>Crews with more than one Warlock can switch on Take turns under Settings, Driving, so the next summon goes to the Warlock with the most Soul Shards.</p></li>
-      <li><h3>Glass and smoother themes <span class="chip">New in 2.9.1</span></h3><p>Living Themes now fade smoothly between frames, and a Glass slider in Settings lets the backdrop show through the cards.</p></li>
-      <li><h3>Wuber Eats in Simple mode <span class="chip">New in 2.8.2</span></h3><p>Wuber Eats works in Simple mode too, the mode everyone starts in. Away Mages are paused, and if your Mage logs out mid-order you are told within about a minute. <a href="{{root}}guides/wuber-eats/">Wuber Eats</a></p></li>
-      <li><h3>Shades for 3 days <span class="chip">New in 2.8.2</span></h3><p>BALLER MODE's Gold Aviator Shades now last 3 days and every Wuber player near you sees them. <a href="#baller">BALLER MODE</a></p></li>
-      <li><h3>More choices for drivers <span class="chip">New in 2.8.2</span></h3><p>Alerts in battlegrounds, guild rides on the house, a choice of who gets two of the whispers, and "Oops, false lead" for chat lines that were no ride request. <a href="{{root}}guides/sell-summons/#choices">Drivers' guide</a></p></li>
-      <li><h3>BALLER MODE <span class="chip">New in 2.8.1</span></h3><p>A flat +5g tip from the pay card. A paid BALLER ride earns the Silver Badge on your rider medal and Gold Aviator Shades over your head, and your driver sees it right away. <a href="#baller">BALLER MODE</a></p></li>
-      <li><h3>Lighter and smoother <span class="chip">New in 2.8.1</span></h3><p>Busy screens with many riders or drivers take less work, and Wuber uses less memory. Type <code>/wuber mem</code> to see how much memory Wuber uses.</p></li>
-      <li><h3>Wuber Eats <span class="chip">Out now</span></h3><p>Order conjured water or food from the Eats tab and a Mage brings it to you. Mages deliver with one button. <a href="{{root}}guides/wuber-eats/">Wuber Eats</a></p></li>
-      <li><h3>You Drive, You Decide <span class="chip">Out now</span></h3><p>A short setup for drivers that asks what Wuber should do for you: whispers, invites, low offers, riders who leave without paying and your clickers. Every answer can be changed at any time.</p></li>
-      <li><h3>Explore <span class="chip">Out now</span></h3><p>Today's Stowaways and the flight paths you are missing on one page. Horde and Alliance each see their own. <a href="{{root}}guides/explore/">Explore</a></p></li>
-      <li><h3>Stowaways <span class="chip">Out now</span></h3><p>Little portal creatures that fell out of summons. Find them in new spots every day, play a short game to give one a lift, and collect all eight. <a href="{{root}}guides/stowaways/">Stowaways</a></p></li>
-      <li><h3>More places <span class="chip">Out now</span></h3><p>27 more towns with a flight master are places you can be summoned to. Type <code>/wuber tanaris</code> to jump straight to one; booking still takes your own click. <a href="{{root}}guides/places-and-commands/">Places and /wuber</a></p></li>
-      <li><h3>Gift rides and crew rides <span class="chip">Out now</span></h3><p>Drivers can gift a ride, and summon their own crew with no trade. <a href="{{root}}guides/rides-and-drivers/">Changes to rides and driving</a></p></li>
-    </ul>
+    <p class="plan-more">Everything from every version is in the <a href="{{root}}changelog/">changelog</a>.</p>
   </div>
 </section>
 
@@ -397,4 +334,4 @@
   </div>
 </section>
 <div style="height:40px"></div>
-<script src="{{root}}assets/helper/counts.js" defer></script>
+<script src="{{root}}assets/downloads.js" defer></script>

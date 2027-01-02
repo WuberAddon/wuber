@@ -567,7 +567,7 @@ end
 -- What a tone looks like: the colour of its words, and the card it lies on (none: straight on the glass)
 local TONE = { good = "coupon", waiting = "danger1", bad = "bad" }
 local KIND = { waiting = "gold", bad = "alert" }
--- the open header beside a red or amber "!": the word colours "warn" and "vig" are nearly white on the dark glass
+-- the open header beside a red or amber "!": the word colours "warn" and "caution" are nearly white on the dark glass
 local function marked(level)
 	if level == "bad" then return T.RGB(T.Look("danger.text")) end
 	return T.RGB("amber")

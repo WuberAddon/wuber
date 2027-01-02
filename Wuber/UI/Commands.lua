@@ -19,7 +19,6 @@
 --
 -- "/wuber tips" shows a short tip: none comes by itself.
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
--- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
 -- "/wuber fx [off|light|on]" sets the effects level (WuberDB.fx: "off", "light", or "full"); alone, says which it is.
 -- "/wuber theme [id|list|test|setup|cb on|off|particles off|low|medium|high]" switches Living Themes and effects.
 -- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
@@ -219,17 +218,6 @@ local function tips()
 	if ok and shown == false then say(m.NoTip(why)) end
 end
 
--- /wuber updates [on|off]: WuberDB.updateNotes (false = off; anything else = on).
-local function updates(rest)
-	local db = W.db or W.InitDB()
-	local v = (rest or ""):lower()
-	if v == "on" or v == "off" then
-		db.updateNotes = v == "on"
-		W.Fire("SETTINGS", "updateNotes")
-	end
-	say(db.updateNotes ~= false and W.L["Update notes: on."] or W.L["Update notes: off."])
-end
-
 -- /wuber fx [off|light|on|full]: WuberDB.fx ("full" | "light" | "off"). Alone, says which it is.
 local function fxCommand(rest)
 	local db = W.db or W.InitDB()
@@ -347,7 +335,7 @@ end
 local WHY = {
 	{ "UI.Bird", "Why" }, { "UI.FlightPins", "Why" },
 	{ "UI.Driver.Customers", "WhyInvite" }, { "UI.Rider.Home", "WhyUsual" },
-	{ "UI.Rider.Home", "WhyBounty" }, { "Net.Update", "Why" },
+	{ "UI.Rider.Home", "WhyBounty" },
 }
 local function why()
 	local lines = {}
@@ -443,7 +431,7 @@ end
 ---------------------------------------------------------------------------
 
 local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "crest", "fade", "glow", "gradient",
-	"header", "minimap", "pill", "pin", "portal", "portal_gold", "pulse", "radar", "ride", "ring", "rounded",
+	"header", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
 	"search", "shadow", "star", "star_outline", "summon", "wordmark" }
 
 -- The fonts to try: the game's two, and the ones W.Theme uses (if it is loaded).
@@ -799,8 +787,6 @@ local function run(msg)
 	elseif cmd == "advanced" then
 		W.SetAdvanced(not W.Advanced())
 		say(W.Advanced() and W.L["Advanced mode: on."] or W.L["Advanced mode: off."])
-	elseif cmd == "updates" then
-		updates(rest)
 	elseif cmd == "fx" then
 		fxCommand(rest)
 	elseif cmd == "theme" then
@@ -829,13 +815,6 @@ local function run(msg)
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	elseif cmd == "feature" and type(W.FeatureCommand) == "function" and W.FeatureCommand(rest) then
 		return -- (a word that names no feature goes on as a place, below)
-	elseif cmd == "vig" then
-		local _, taken = W.Safe("vig", W.UnlockVig, rest)
-		-- (3.0.0) while the game and the player have not said what kind of server this is, no code can be checked
-		if not taken and (rest or ""):find("%S") and W.RulesetKnown() == nil then
-			local function open() return W.UI.OpenSettings("realm") end
-			W.UI.Toast(W.L["Pick your server type first"], "info", open, true, { label = W.L["Settings"], tip = W.L["Server type"], fn = open })
-		end
 	elseif cmd == "xmas" then
 		xmasCommand(rest)
 	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
@@ -859,7 +838,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "Net.Vig", "tick" }, { "Net.ChannelSpread", "tick" }, { "UI.Driver.FindClickers", "Offer" }, { "UI.Driver.ICanClick", "Offer" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "Net.ChannelSpread", "tick" }, { "UI.Driver.FindClickers", "Offer" }, { "UI.Driver.ICanClick", "Offer" } } -- modules without a UI.* table: a function on the module
 -- (3.0.0) An update that brings only new pictures: after a /reload the game does not know them, and says so: a texture that was given
 -- such a file has no file number, one with a file the game knows has (seen in game 27 Dec 2026, docs/RELOAD-PROOF.md; SetTexture answers
 -- true for both). NEWEST_PICTURE: the picture that came last, one name is enough. A release with a new picture names it here. Only a clear
@@ -890,7 +869,6 @@ function W.MissingParts()
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
 	if type(W.CountBelieved) ~= "function" then out[#out + 1] = "Net_Counts" end
-	if type(W.ProofCheck) ~= "function" then out[#out + 1] = "Core_Proof" end -- (2.9.6: without it nobody has a mark and nobody is left out)
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	if not W.modules["Core.Log"] then out[#out + 1] = "Core_Log" end
 	if not W.modules["UI.BugText"] then out[#out + 1] = "UI_BugText" end

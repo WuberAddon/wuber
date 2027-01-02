@@ -183,29 +183,6 @@ return function(Hunt)
 	}
 
 	Hunt.promise{
-		id = "b7commands.updates_on_and_off",
-		area = "Commands",
-		text = "Typing /wuber updates off and /wuber updates on sets updateNotes and prints the new state.",
-		source = "Wuber/UI/Commands.lua:208-216,606-607",
-		kind = "scenario",
-		check = function(ctx)
-			local db = ctx.W.db or ctx.W.InitDB()
-			local n = #(ctx.me.chatLines or {})
-			ctx.me:slash("/wuber updates off")
-			ctx:advance(0.2)
-			if db.updateNotes ~= false or not chatHas(ctx, n, "Update notes: off.") then
-				ctx:fail("Typing /wuber updates off did not turn update notes off.", lastChat(ctx))
-			end
-			n = #(ctx.me.chatLines or {})
-			ctx.me:slash("/wuber updates on")
-			ctx:advance(0.2)
-			if db.updateNotes ~= true or not chatHas(ctx, n, "Update notes: on.") then
-				ctx:fail("Typing /wuber updates on did not turn update notes on.", lastChat(ctx))
-			end
-		end,
-	}
-
-	Hunt.promise{
 		id = "b7commands.test_prints_summary",
 		area = "Commands",
 		text = "Typing /wuber test prints how many self-test checks passed or failed.",

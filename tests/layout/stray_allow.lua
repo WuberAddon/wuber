@@ -31,7 +31,6 @@ local LIST = {
 	{ kind = "edge", key = "^Pay%.lua:", reason = "Wuber's strip hangs under the game's trade window, which it belongs to" },
 	{ kind = "layer", key = "^Pay%.lua:%d+ Frame$", reason = "the same strip, in a layer over the trade window's" },
 	{ kind = "layer", key = "^WuberFlightPins$", reason = "the prices on the game's flight map lie on that map" },
-	{ kind = "layer", key = "^WuberHelperCopyBox$", reason = "asked for with a click, over the window it was asked from" },
 	{ kind = "layer", key = "^WuberWeeklyCard$", reason = "asked for with a click, over the window it was asked from" },
 	{ kind = "across", key = "^WorldMap%.lua:", on = "WorldMap%.lua:", reason = "the map's art and the signs that lie on it" },
 	{ kind = "across", key = "^HomeMap%.lua:%d+ Texture", reason = "the map's art under the buttons that lie on it" },

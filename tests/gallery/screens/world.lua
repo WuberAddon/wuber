@@ -29,7 +29,6 @@ local function usual(g)
 	driver(g, "Fay Fern", "Booty Bay", "busy", 15000)
 	driver(g, "Gil Gray", "Light's Hope Chapel", "paused", 10000)
 	g.W.IsCreator = function(key) return key == "dee dark" end
-	g.W.IsVig = function(key) return key == "nia walker" end
 end
 local function crowded(g)
 	for i, at in ipairs({ "Orgrimmar", "Ratchet", "The Crossroads", "Thunder Bluff", "Gadgetzan", "Everlook", "Splintertree Post", "Camp Taurajo",

@@ -1,5 +1,6 @@
 # <event> <reason>  <the test file that reaches it>: made by tests/v3_shell/log_words.lua (its head says how), held to the source by log_words_test.lua
 advert.posted by-my-click  drive/apply_binding_test
+ask.ended before-they-joined  v3_shell/log_reasons_test
 ask.held for-0g-and-no-booking-yet  v3_guild_rides/driver_test
 ask.held for-0g-and-no-guild-list-yet  v3_shell/log_reasons_test
 ask.kept invited-before-i-closed  v3_shell/log_reasons_test
@@ -17,6 +18,7 @@ ask.only-listed offers-less-than-my-price  v3_shell/log_reasons_test
 ask.only-listed two-invites-unanswered  drive/missed_invites_296_test
 ask.only-listed words-not-clear-enough  v3_shell/log_faults_test
 ask.refused ?  v300/row_of_a_ride_test
+ask.refused asked-again-and-again-and-never-joined  v3_shell/log_reasons_421_test
 ask.refused asked-too-often  v3_shell/log_reasons_test
 ask.refused cancelled-or-declined-a-moment-ago  v3_shell/log_reasons_test
 ask.refused i-am-closed  v3_shell/log_reasons_test
@@ -207,6 +209,7 @@ invite.failed call-failed  v3_shell/log_reasons_test
 invite.failed game-says-already-in-a-group  v3_shell/log_reasons_test
 invite.failed game-says-group-full  v3_shell/log_reasons_test
 invite.failed in-another-group  v3_shell/log_reasons_test
+invite.failed somebody-else-has-the-seat  v3_shell/log_reasons_421_test
 invite.failed switched-off-after-a-refusal  v3_shell/log_reasons_test
 invite.held ?  v3_shell/log_faults_test
 invite.held click-but-the-request-was-not-taken  v3_shell/log_reasons_test
@@ -249,6 +252,7 @@ myride.late yes-for-a-ride-i-do-not-wait-for  leave/busy_decline_test
 myride.no other  leave/rider_why_no_test
 myride.no yes-but-dearer-than-i-asked-for  v3_shell/log_reasons_test
 myride.no yes-but-not-on-the-house-any-more  v3_shell/log_reasons_test
+myride.no-landing said-but-no-summon-seen  v3_shell/log_reasons_421_test
 myride.not-asked another-ride-is-under-way  v3_shell/log_reasons_test
 myride.not-asked driver-gone-from-the-list  driverpause/crew_window_parked_test
 myride.not-asked driver-paused  driverpause/autopause_beacon_test
@@ -265,6 +269,8 @@ myride.summon box-is-up-no-name-yet  v3_shell/log_reasons_test
 myride.summon box-went-away  v3_shell/log_reasons_test
 myride.summon driver-says-it-failed  drive/kitchen_test
 myride.summon said-to-come-but-no-box  v3_shell/log_reasons_test
+myride.wait another-driver-offered  v3_shell/log_reasons_421_test
+myride.wait goes-on  v2931/cancel_test
 offer.answer crew-full  v3_crew/rejoin_test
 offer.answer i-am-no-captain  v3_crew/rejoin_test
 offer.answer i-say-no  v3_crew/rejoin_test
@@ -355,6 +361,7 @@ refused.cleared by-the-update-of-wuber  v2915/crew_link_test
 refused.skipped ?  v3_shell/log_faults_test
 ride.* ?  v3_shell/log_faults_test
 ride.* was-*  v3_shell/log_faults_test
+ride.back out-of-time-but-there-was-no-seat  v3_shell/log_reasons_421_test
 ride.back paid-as-i-stopped  drive/stop_at_once_303_test
 ride.back took-the-invite-from-before-i-stopped  drive/stop_at_once_303_test
 ride.cancelled and-no-summon-brought-them  v2931/cancel_300_test

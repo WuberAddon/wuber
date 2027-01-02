@@ -1,7 +1,7 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.CanFalseLead, DR.MarkFalseLead, DR.FalseLead, DR.FalseLeadLog, DR.FalseLeadNames, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
---   DR.OfferedPrice, DR.AskAtFare (2.9.15), DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine, DR.WhisperAsks, DR.BareAsk, DR.PlaceIsChat, DR.OnlyTalk, DR.WantsNow (3.0.0)
+--   DR.OfferedPrice, DR.AskAtFare (2.9.15), DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine, DR.WhisperAsks, DR.BareAsk, DR.PlaceIsChat, DR.OnlyTalk, DR.WantsNow (3.0.0), DR.OnlyThanks (4.2.1)
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.AskedFor, DR.Remove, DR.Changed, DR.CountWrong at run time), Drive.Chat (DR.Keyword),
@@ -885,6 +885,60 @@ function DR.AsksAgain(text, sender)
 	local please = says(s, PLEASE)
 	if says(s, ONE_MORE) and (please or not says(s, THANKED)) or please and says(s, ONCE_MORE) then return "lead" end
 	return nil
+end
+
+-- (4.2.1) Does a whisper say thank you and nothing else ("Thank you, Ana! o/", "ty for the summon")? For the driver who has switched "Thank-you alerts"
+-- off (Drive.Bell): only such a whisper makes no sound. Every word must be one of these, a word of my own name, or stand behind "for": a question,
+-- a number, a "please" or any word that is not here makes it more than thanks, and the driver is alerted as ever.
+-- The lists are made when the first whisper is asked about, not at login: with those alerts on nobody needs them.
+local ONLY
+local function onlyWords()
+	ONLY = { thanks = {}, polite = {}, back = {}, small = {}, ride = {} }
+	for list, words in pairs({
+		thanks = "ty thx thnx tnx tks thank thanks thankyou tysm tyvm tyty cheers danke dank dankesch\195\182n dankeschoen gracias merci obrigado obrigada obg valeu vlw "
+			.. "спасибо спс пасиб пасибо благодарю сенкс", -- (matched, never drawn)
+		polite = "so much very a lot alot you u kindly really man mate bro dude sir friend buddy boss have nice good great day night evening bye cya gl hf "
+			.. "fast quick service awesome amazing perfect best appreciate appreciated xd sch\195\182n schoen sehr vielen vielmals herzlichen dir euch tag abend muchas "
+			.. "muy amable amigo buen d\195\173a beaucoup bonne journ\195\169e soir\195\169e toi muito cara mano "
+			.. "большое огромное тебе вам друг бро удачи", -- (matched, never drawn)
+		back = "for f\195\188r por pelo pela pour за", -- (matched, never drawn)
+		small = "the a that your ur my den die das el la le o un une",
+		ride = "summon summons sum ride port portal lift taxi tp trip help inv invite beschw\195\182rung fahrt hilfe invocaci\195\179n viaje ayuda invocation trajet aide "
+			.. "invoca\195\167\195\163o viagem carona ajuda призыв суммон саммон портал помощь", -- (matched, never drawn)
+	}) do
+		for w in words:gmatch("%S+") do ONLY[list][w] = true end
+	end
+end
+-- (4.2.1) The same for the languages that are written without spaces: thanks, and the words that go with them.
+local THANKS_JOINED = { "감사합니다", "감사해요", "감사", "고맙습니다", "고마워요", "고마워", "땡큐", "ㄱㅅ", "ㄳ", "谢谢", "谢啦", "谢了", "多谢", "感谢", "謝謝", "謝啦", "謝了", "多謝", "感謝" } -- (matched, never drawn)
+local POLITE_JOINED = { "수고하셨습니다", "수고하세요", "님", "老板", "老闆", "大佬", "辛苦了", "非常", "你", "您", "啦", "了" } -- (matched, never drawn)
+-- (4.2.1) The check itself: smileys and waves are taken out, then it goes word by word. The first word that is no part of a thank-you ends it with "no".
+function DR.OnlyThanks(text)
+	if type(text) ~= "string" or #text > 120 or text:find("[|?]") or text:find("\194\191", 1, true) or text:find("\239\188\159", 1, true) or DR.WuberLine(text) then return false end -- (matched, never drawn)
+	if not ONLY then onlyWords() end
+	local s = text:gsub("<3", " "):gsub("%f[%w]o/", " "):gsub("[:;=]%-?[dDpP]%f[%W]", " "):gsub("\194[\160\161]", " ")
+	s = sayWords(s)
+	local thanks, n = false, 0
+	for _, p in ipairs(THANKS_JOINED) do
+		s, n = s:gsub(p, " ")
+		thanks = thanks or n > 0
+	end
+	if thanks then for _, p in ipairs(POLITE_JOINED) do s = s:gsub(p, " ") end end
+	local mine, words = {}, {}
+	for w in W.PlaceWords(W.Me()):gmatch("%S+") do mine[w] = not ONLY.ride[w] end
+	for w in s:gmatch("%S+") do words[#words + 1] = w end
+	local i = 1
+	while words[i] do
+		local w = words[i]
+		if ONLY.thanks[w] then thanks = true
+		elseif ONLY.back[w] and thanks then -- ("ty for the summon")
+			if ONLY.small[words[i + 1] or ""] then i = i + 1 end
+			i = i + 1
+			if not ONLY.ride[words[i] or ""] then return false end
+		elseif not (ONLY.polite[w] or mine[w]) then return false end
+		i = i + 1
+	end
+	return thanks
 end
 
 -- Decides whether a chat line clearly asks for a summon for the sender.

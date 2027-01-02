@@ -170,14 +170,6 @@ L["%s %s: dropped after %d s (%s)"] = "%s %s: пропал через %d с (%s)
 L["%s %s: back by %s after %d s"] = "%s %s: вернулся через %s через %d с"
 
 -- Net/Update.lua
-L["Wuber %s is out. Get it on CurseForge."] = "Вышел Wuber %s. Скачайте его на CurseForge."
-L["Update notice: already shown this session (Wuber %s is out)."] = "Уведомление об обновлении уже показано в этом сеансе (вышел Wuber %s)."
-L["Update notice: already shown today (Wuber %s is out)."] = "Уведомление об обновлении уже показано сегодня (вышел Wuber %s)."
-L["Update notice: off (type /wuber updates on)."] = "Уведомление об обновлениях: выкл. (введите /wuber updates on)."
-L["Update notice: not in combat."] = "Уведомление об обновлении: не в бою."
-L["Update notice: waits for another message to close."] = "Уведомление об обновлении: ждет закрытия другого сообщения."
-L["Update notice: not during a ride."] = "Уведомление об обновлении: не во время поездки."
-L["Update notice: not while you are summoning."] = "Уведомление об обновлении: не во время призыва."
 
 -- Net/Community.lua (not converted yet)
 L["not available (no C_Club)"] = "недоступно (нет C_Club)"
@@ -1586,7 +1578,6 @@ L["Your badge shows on your card. Pick the crown to show it again."] = "Ваш �
 L["Back to where you were."] = "Назад, где вы были."
 L["Where to get Wuber"] = "Где взять Wuber"
 L["Click the box, then press Ctrl+C to copy the address."] = "Щелкните по полю, затем нажмите Ctrl+C, чтобы скопировать адрес."
-L["To stop the note that says a newer Wuber is out, type /wuber updates off."] = "Чтобы убрать уведомление о выходе новой версии Wuber, введите /wuber updates off."
 L["Tips"] = "Подсказки"
 L["Show a tip"] = "Показать подсказку"
 L["No tip now: try again out of combat."] = "Сейчас без подсказки: попробуйте вне боя."
@@ -3287,8 +3278,6 @@ L["Your price is now %s."] = "Теперь ваша цена: %s."
 L["Drivers have been asked to check in."] = "Водителей попросили отметиться."
 L["Wuber can't send messages right now."] = "Wuber сейчас не может отправлять сообщения."
 L["Wait %s s before asking again."] = "Подождите %s с, прежде чем спрашивать снова."
-L["Update notes: off."] = "Заметки об обновлениях: выкл."
-L["Update notes: on."] = "Заметки об обновлениях: вкл."
 L["Nothing is hidden right now."] = "Сейчас ничего не скрыто."
 L["Hidden right now, and why:"] = "Сейчас скрыто, и почему:"
 L["version %s."] = "версия %s."
@@ -3556,9 +3545,6 @@ L["plural few: %2$s from %1$d rides"] = "%2$s за %1$d поездки"
 L["Leave the driver's group after I pay"] = "Выйти из группы водителя после оплаты"
 L["A few seconds after your payment has gone through."] = "Через несколько секунд после оплаты."
 L["Leaves the driver's group for you."] = "Сам выходит из группы водителя."
-L["Your name ships in the next Wuber release so new riders can find you."] = "Ваше имя попадёт в следующую версию Wuber, чтобы новые пассажиры могли вас найти."
-L["On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after. New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."] = "Вкл.: имя вашего персонажа может попасть в следующую версию Wuber как водителя для новых пассажиров. Выкл.: исключается из следующей версии (уже вышедшая сохранит его до следующей). Новые игроки начинают с короткого списка водителей. Вкл.: вы можете быть в нём (только имя; вас видят лишь при вашем ответе). Выкл.: вас не добавляют и не учитывают в «Замечены за последние 48 часов»."
-L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."] = "Пока вы открыты как водитель, любой пользователь Wuber вашего мира и фракции видит: имя персонажа и название сервиса, что вы в сети, локацию и точку на карте, цену, статус (свободен, занят, пауза), сколько ждут и полна ли группа, кто призывает за вас (если другой персонаж), предупреждение об опасности PvP, значок, среднее время и число призывов, заметку, версию Wuber и (если включено) имя в стартовом списке следующей версии. Когда вы закрыты, Wuber ничего не отправляет. Пассажиры за последние 14 дней помнят ваше имя и место для повторного запроса. Их Wuber передаёт ваше имя другим пользователям для проверки статуса (вас видят только при ответе): 30 минут после последнего сигнала и, если не отключено «Внести меня в стартовый список Wuber», 24 часа (для основателей Wuber — 30 дней). Этот переключатель также убирает место (не имя) из «Замечены за последние 48 часов»."
 L["Thank you, {driver}! o/"] = "Спасибо, {driver}! o/"
 L["That message is too long (at most 255 bytes)."] = "Сообщение слишком длинное (максимум 255 байт)."
 L["A driver's Wuber would read this as a new request. Try other words."] = "Wuber водителя примет это за новый запрос. Попробуйте другие слова."
@@ -3569,8 +3555,6 @@ L["Puts the default thank-you message back."] = "Возвращает станд
 L["thank you thanks whisper goodbye driver paid free"] = "спасибо благодарность шепот прощание водитель платно без оплаты"
 L["thank you thanks whisper message text reset goodbye"] = "спасибо благодарность шепот сообщение текст сброс прощание"
 L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks"] = "приватность лимиты лимит скрытые сообщения шепот отправка спам частота чат аддон спасибо"
-L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."] = "Скрытые сообщения: не более 12 сразу, затем 2 в секунду. Один шепот в ответ на публичный запрос (раз в час человеку, не в бою) и один шепот благодарности водителю после оплаты (меняется или отключается в Настройках). Остальные строки ждут вашего клика, если не включены в Сообщениях."
-L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] = "Скрытые сообщения идут только в каналы Wuber, вашей группе, водителю, пассажирам, команде, персонажу оповещений и известным игрокам Wuber или написавшим «wuber» в общем чате (скрытый запрос статуса с момента входа, показывающий, что вы в сети с Wuber). Пока вы водите, другие видят ваше имя, онлайн-статус, цену, место, точку на карте, занятость, фракцию и версию: не более 12 сразу, затем 2 в секунду. Сам Wuber отправляет только один шепот на публичный запрос (раз в час на человека; не в бою, подземелье или поездке), один шепот благодарности после поездки (настраивается в Настройках; не в бою, рейде или подземелье) и строки, включённые в Сообщениях; всё остальное ждёт вашего нажатия."
 
 L["Run of %d"] = "Серия: %d"
 L["+%s from %s. Tonight: %s · %s · %s"] = "+%s от %s. Сегодня: %s · %s · %s"
@@ -3682,14 +3666,6 @@ L["Wuber picks the best open driver."] = "Wuber выберет лучшего с
 L["See all drivers"] = "Все водители"
 L["Tell me when a driver opens"] = "Сообщить, когда откроется водитель"
 L["Wuber: %s summons to %s · %s"] = "Wuber: %s призывает в %s · %s"
-L["Wuber Helper: not installed."] = "Wuber Helper: не установлен."
-L["It finds open drivers on every layer in seconds. Free for Windows."] = "Находит свободных водителей на всех слоях за секунды. Для Windows."
-L["Get it at wuber.io/helper"] = "Скачать на wuber.io/helper"
-L["Wuber Helper: installed, but not updating."] = "Wuber Helper: установлен, но не обновляется."
-L["Make sure it is running (look for its icon by your clock), then type /reload."] = "Убедитесь, что он запущен (значок у часов), затем введите /reload."
-L["Wuber Helper: working. Drivers on every layer are found in seconds."] = "Wuber Helper: работает. Водители на всех слоях находятся за секунды."
-L["Get Wuber Helper"] = "Скачать Wuber Helper"
-L["Press Ctrl+C to copy, then paste in your browser."] = "Нажмите Ctrl+C для копирования и вставьте в браузер."
 
 -- 2.6.3 03d plain driver page (TODO: 12t)
 
@@ -3698,7 +3674,6 @@ L["Already whispered them this hour"] = "Уже писали шепотом в �
 L["You were busy: mid-ride, paused or in combat"] = "Вы были заняты: в поездке, на паузе или в бою"
 L["Not a clear request for a place you serve"] = "Неясный запрос для обслуживаемого вами места"
 L["Hourly limit reached"] = "Достигнут часовой лимит"
-L["Another Wuber driver answered them"] = "Ответил другой водитель Wuber"
 
 -- [08a] TODO: translate
 L["Don't leave now: it usually gets busy in %d minute."] = "Не уходите: обычно поток начинается через %d минуту."
@@ -3764,11 +3739,6 @@ L["Wuber's sounds then follow the game's Master volume."] = "Тогда звук
 L["Zensunim ping"] = "Сигнал Zensunim"
 L["A sound for each new chat request."] = "Звук при поступлении нового запроса в чате."
 L["Plays again when that player asks again. Needs Driver sounds on All."] = "Звучит снова, если игрок спрашивает повторно. Нужны Звуки водителя: Все."
-
--- [17h] TODO: translate
-L["VIG"] = "VIG"
-L["Very Important Geezer"] = "Очень важный старина"
-L["You are now a Very Important Geezer."] = "Теперь вы — Очень важный старина."
 
 -- [10a] TODO: translate
 L["Seen earlier today"] = "Видели раньше сегодня"
@@ -3875,7 +3845,6 @@ L["Complete paid summons at 5 different places."] = "Оплаченные при
 L["Rush Hour"] = "Час пик"
 L["Complete 3 paid summons within 20 minutes."] = "3 оплаченных призыва за 20 минут."
 
-L["Your Wuber Helper is out of date: wuber.io/helper"] = "Ваш Wuber Helper устарел: wuber.io/helper"
 -- UI/Driver/Build.lua (2.6.5 step 02: Tonight's goal)
 L["Goal reached"] = "Цель достигнута"
 L["Set goal"] = "Задать цель"
@@ -4062,7 +4031,8 @@ L["Names are hidden while Streaming is on."] = "Пока включён стри
 L["Skip this rider"] = "Пропустить этого пассажира"
 L["Gift this ride"] = "Подарить эту поездку"
 L["%s pays no fare for this ride."] = "%s не платит за эту поездку."
-L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."] = "Без напоминания об оплате, никто не блокируется. Если у пассажира есть Wuber, он узнает о подарке."
+-- (4.2.1) the next line also says how a rider hears that the ride is a gift: in their Wuber, or by a whisper
+L["No pay reminder, nobody is blocked. They're told you gifted it: in Wuber if they booked there, or by whisper if they whispered you."] = "Без напоминания об оплате, никто не блокируется. Пассажир узнает о подарке: в Wuber, если бронировал там, или шепотом, если писал вам шепотом."
 L["Adds no earnings. If they use Wuber, it can still count toward your rank."] = "Не добавляет дохода. Если у пассажира есть Wuber, поездка всё же может пойти в зачёт ранга."
 L["Takes %s off your list."] = "Убирает %s из вашего списка."
 L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."] = "Без шепота и без платы. Если у пассажира есть Wuber, он увидит, что вы не можете взять поездку. Он может попросить снова."
@@ -4340,12 +4310,6 @@ L["Show shades on other players"] = "Показывать очки у други
 L["Gold Aviator Shades over other players' heads."] = "Золотые очки-авиаторы над головами других игроков."
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "Показывает золотые очки-авиаторы над другими игроками, включившими режим босса. Нужны включённые индикаторы союзников. Скрыты в бою и в подземельях."
 L["Gold Aviator Shades: %s left"] = "Золотые очки-авиаторы: осталось %s"
-L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper работает, но его список для %s; этот персонаж — %s."
-L["Change it in the Helper, then type /reload."] = "Измените это в Helper, затем введите /reload."
-L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's server type yet."] = "Wuber Helper работает, но его список для %s, а Wuber пока не знает тип сервера этого персонажа."
-L["Pick your server type in Settings, or change it in the Helper."] = "Выберите тип сервера в настройках или измените его в Helper."
-L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper установлен, но в нём не отмечен ни один персонаж."
-L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Откройте Helper через значок у часов, отметьте этого персонажа, затем введите /reload."
 L["Which server type are you on?"] = "На каком типе сервера вы играете?"
 L["Other players here say %s. If that's right, change Server type in Settings."] = "Другие игроки здесь называют %s. Если это верно, измените тип сервера в настройках."
 L["Alerts in battlegrounds"] = "Оповещения на полях боя"
@@ -4533,7 +4497,6 @@ L["%s accepts summons for you. To check the fare first, switch that off: %s"] = 
 L["open Wuber"] = "открыть Wuber"
 L["Nearest driver: %s · %s · %s"] = "Ближайший водитель: %s · %s · %s"
 
-L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
 L["Answer the open group invite first. Then %s can invite you."] = "Сначала ответьте на открытое приглашение в группу. Потом %s сможет вас пригласить."
 L["%s pressed Open, so you are open too."] = "%s: нажата кнопка «Открыться», поэтому вы тоже открыты."
 L["%s stopped driving, so you are closed too."] = "%s больше не водит, поэтому вы тоже закрыты."
@@ -4654,7 +4617,6 @@ L["Everything you can change is here."] = "Всё, что можно измен�
 L["Wuber answers riders and thanks your driver for you. Settings can turn both off."] = "Wuber отвечает пассажирам и благодарит водителя за вас. И то и другое можно выключить в настройках."
 L["Invites, flight offers and blocked drivers."] = "Приглашения, предложения полётов и заблокированные водители."
 L["Look, size and Check my game."] = "Вид, размер и «Проверить мою игру»."
-L["Wuber %s · Wuber %s is out. Get it on CurseForge.\n/wuber opens this app."] = "Wuber %s · Вышел Wuber %s. Скачайте его на CurseForge.\n/wuber открывает это приложение."
 L["text font letters"] = "текст шрифт буквы"
 L["notification notifications"] = "уведомление уведомления оповещения"
 L["pay paying payment price cost fare gold"] = "платить заплатить оплата цена стоимость тариф золото"
@@ -4813,7 +4775,6 @@ L["Your other characters in this group. Each window shows a card: click Yes ther
 L["Your whispers. Click one to change it."] = "Ваши шепоты. Нажмите на любой, чтобы изменить."
 L["click a square"] = "выберите квадрат"
 L["Free, or up to %s"] = "Бесплатно или до %s"
-L["Pick your server type first"] = "Сначала выберите тип сервера"
 L["%d ride with you since the last gift"] = "%d поездка с вами после последнего подарка"
 L["%d rides with you since the last gift"] = "%d поездок с вами после последнего подарка"
 L["%d ride with you and no gift yet"] = "%d поездка с вами и ещё ни одного подарка"
@@ -4841,7 +4802,6 @@ L["On: your Wuber can't hear theirs, so your big button asks them in raid chat t
 L[" Your Wuber can't hear theirs: nobody sees their Soul Shards."] = " Ваш Wuber не слышит его Wuber: никто не видит его осколки души."
 L["Claim"] = "Получить"
 L["Press this once you have pasted it there. The Claim button goes away."] = "Нажмите, когда вставите там текст. Кнопка «Получить» исчезнет."
-L["The game won't let you into Wuber's channels. Log out to the character screen and back in."] = "Игра не пускает вас в каналы Wuber. Выйдите к выбору персонажа и войдите снова."
 L["Turn alert off"] = "Отключить уведомление"
 L["Check the gold!"] = "Проверьте золото!"
 L["You typed"] = "Вы ввели"
@@ -4896,6 +4856,34 @@ L["Regulars: rides needed"] = "Постоянные: нужно поездок"
 L["Regulars: percent off"] = "Постоянные: скидка в процентах"
 L["Your own windows share this rule: switch on My own window for each other on the Crew page."] = "Ваши окна используют это правило вместе: включите «Моё окно» в каждом из них для другого на странице «Команда»."
 L["Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log and never goes under 1g. Empty: off."] = "Назначьте меньшую цену пассажиру, который уже достаточно ездил с вами. Задайте оба числа: сколько поездок ему нужно (от 1 до 99) и какая скидка от вашей цены в процентах (от 1 до 50). Wuber считает поездки по вашему журналу заработка и никогда не опускается ниже 1g. Пусто: выкл."
+-- (4.2.1) Drive/Chat.lua and Drive/Book.lua: a ride given away: the whisper that tells the rider, and the driver's own line in the chat
+L["This trip is on me, %s - nothing to pay. Enjoy!"] = "Эта поездка за мой счёт, %s - платить ничего не нужно. Приятной игры!"
+L["Gift given: %s pays nothing for this ride, and has been told."] = "Подарок вручён: %s ничего не платит за эту поездку и уже знает об этом."
+L["Gift given: %s pays nothing for this ride."] = "Подарок вручён: %s ничего не платит за эту поездку."
+-- (4.2.1) UI/Settings/Pages.lua and Rows.lua: the switch for alerts when a rider only says thank you, and its search words
+L["Thank-you alerts"] = "Оповещения о «спасибо»"
+L["When a rider only says thank you."] = "Когда пассажир просто говорит спасибо."
+L["Off: no sound, banner or glow when a rider only says thank you, or when the big button only has a thank-you left to send. Requests, payments, summons and problems still alert you. Set it in the window you drive with."] = "Выкл.: ни звука, ни баннера, ни свечения, когда пассажир просто говорит спасибо или когда большой кнопке осталось только отправить благодарность. О запросах, оплате, призывах и проблемах вы узнаете как прежде. Меняйте в том окне, из которого возите."
+L["thank you thanks thx alert alerts sound banner glow bell quiet mute"] = "спасибо благодарность благодарности оповещение оповещения звук баннер свечение звонок тихо без звука"
+-- (4.2.1) UI/Driver/Rows.lua: the button on the row of somebody who only came to click the portal, and its Undo
+L["Clicker"] = "Кликер"
+L["They came to click the portal: off your rider list, nothing to pay, and in your crew. Wrong player? Click Undo, or Remove on the Crew page."] = "Пришёл кликать портал: уходит из списка пассажиров, ничего не платит и попадает в вашу команду. Не тот игрок? Нажмите «Отменить» или «Удалить» на странице «Команда»."
+L["Takes them out of your crew and puts them back on your list."] = "Убирает игрока из вашей команды и возвращает в ваш список."
+-- (4.2.1) UI/Driver/Reach.lua: the game refuses Wuber's channels, and there is proof that riders still reach this driver
+L["Riders can still find you"] = "Пассажиры всё ещё могут вас найти"
+-- (4.2.1) UI/Rider/Ride.lua: what the ride's page says when no invite or summon comes, or the line does not move, and its offer of another driver
+L["This line isn't moving"] = "Очередь не движется"
+L["No invite has come yet"] = "Приглашения пока нет"
+L["No summon has come yet"] = "Призыва пока нет"
+L["You can keep waiting or try another driver."] = "Можно подождать ещё или выбрать другого водителя."
+L["Nobody else goes to %s right now. You can keep waiting or cancel."] = "Сейчас больше никто не едет в %s. Можно подождать ещё или отменить поездку."
+L["Cancels this ride and shows the next driver to the same place. Nothing to pay."] = "Отменяет эту поездку и показывает следующего водителя до того же места. Платить не нужно."
+-- (4.2.1) UI/Settings/Pages.lua, Rows.lua: the starter list's row without a next release, and the gift whisper in "What Wuber sends"
+L["So new riders can find you."] = "Чтобы новые пассажиры могли вас найти."
+L["New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it; a Wuber release that is already out keeps the names in its list. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."] = "Новые игроки начинают с короткого списка водителей. Вкл.: вы можете быть в нём (только имя; пассажиры видят вас лишь при вашем ответе). Выкл.: вас не добавляют (уже вышедшая версия Wuber сохраняет имена из своего списка) и не учитывают в «Замечены за последние 48 часов»."
+L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."] = "Пока вы открыты как водитель, любой пользователь Wuber вашего мира и фракции видит: имя персонажа и название сервиса, что вы в сети, локацию и точку на карте, цену, статус (свободен, занят, пауза), сколько ждут и полна ли группа, кто призывает за вас (если другой персонаж), предупреждение об опасности PvP, значок, среднее время и число призывов, заметку и версию Wuber. Когда вы закрыты, Wuber ничего не отправляет. Пассажиры за последние 14 дней помнят ваше имя и место для повторного запроса. Их Wuber передаёт ваше имя другим пользователям для проверки статуса (вас видят только при ответе): 30 минут после последнего сигнала и, если не отключено «Внести меня в стартовый список Wuber», 24 часа (для основателей Wuber — 30 дней). Этот переключатель также убирает место (не имя) из «Замечены за последние 48 часов»."
+L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), one thank-you whisper to your driver after you pay (change or switch off in Settings), and one whisper to a rider when you gift their ride. Every other line waits for your click, unless you switched it on in Messages."] = "Скрытые сообщения: не более 12 сразу, затем 2 в секунду. Один шепот в ответ на публичный запрос (раз в час человеку, не в бою), один шепот благодарности водителю после оплаты (меняется или отключается в Настройках) и один шепот пассажиру, когда вы дарите ему поездку. Остальные строки ждут вашего клика, если не включены в Сообщениях."
+L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), one whisper that tells a rider who whispered you that their ride is a gift (after your click on \"Gift ride\", and only with \"How whispers leave\" on Button; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] = "Скрытые сообщения идут только в каналы Wuber, вашей группе, водителю, пассажирам, команде, персонажу оповещений и известным игрокам Wuber или написавшим «wuber» в общем чате (скрытый запрос статуса с момента входа, показывающий, что вы в сети с Wuber). Пока вы водите, другие видят ваше имя, онлайн-статус, цену, место, точку на карте, занятость, фракцию и версию: не более 12 сразу, затем 2 в секунду. Сам Wuber отправляет только один шепот на публичный запрос (раз в час на человека; не в бою, подземелье или поездке), один шепот благодарности после поездки (настраивается в Настройках; не в бою, рейде или подземелье), один шепот пассажиру, писавшему вам шепотом, когда вы дарите ему поездку (после вашего нажатия «Подарить поездку» и только если «Как отправляется шепот» стоит на «Кнопка»; не в бою, рейде или подземелье), и строки, включённые в Сообщениях; всё остальное ждёт вашего нажатия."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] = "Перестать брать пассажиров. Если пассажиры ещё с вами, Wuber сначала спросит. Вы исчезнете с карты."
 -- L["%dm"] = "%d мин"
@@ -5536,4 +5524,5 @@ L["Give a lower price to a rider who has already had enough rides from you. Set 
 -- L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice."] = "Нажмите, когда дарите этому пассажиру поездку: ставится сегодняшняя дата, чтобы вы не дарили одному и тому же дважды."
 -- L["A customer's note, rides and Gifted stamp show here."] = "Здесь видны заметка, поездки и отметка подарка клиента."
 -- L["Click: the note and the Gifted stamp."] = "Нажмите: заметка и отметка подарка."
+-- L["Another Wuber driver answered them"] = "Ответил другой водитель Wuber"
 end

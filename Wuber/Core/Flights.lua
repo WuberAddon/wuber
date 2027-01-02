@@ -42,14 +42,14 @@ local str, num = W.Str, W.Num
 --           peers reported that same value. Own always wins over shared; a shared value
 --           replaces an older shared one only when newer or reported by more peers.
 -- Shared entries must name two known towns or cities, none of them the other side's, at
--- most 100g (more than 0), 5 s to 1 h. 2000 entries at most: the oldest shared go first.
+-- most 1g (more than 0), 5 s to 1 h. 2000 entries at most: the oldest shared go first.
 -- Exact only (the author: never show a number we can't back): a shared price was seen by a player.
 W.FLY_EST = {}
 
 do
 local FLY = {
 	MAX = 2000,             -- entries kept; past this the oldest shared go
-	MAX_COPPER = 1000000,   -- 100g: anything dearer is not a flight
+	MAX_COPPER = 10000,     -- 1g: anything dearer is not a flight (the dearest in the game's own table costs 46s)
 	MAX_AGE = 90 * 86400,   -- an older shared price is not taken
 	MIN_SECS = 5, MAX_SECS = 3600,
 	NODES_MAX = 600,        -- node ids remembered per side
@@ -123,6 +123,12 @@ local function okSecs(t)
 	t = num(t)
 	if t and t >= FLY.MIN_SECS and t <= FLY.MAX_SECS then return math.floor(t + 0.5) end
 	return nil
+end
+
+-- (4.2.1) Whether a time another player passed on can be that flight (a, b: store keys; Core.FlightTimes, which loads later).
+local function canBe(a, b, secs)
+	local FT = W.Mod("Core.FlightTimes")
+	return type(FT) ~= "table" or type(FT.Plausible) ~= "function" or FT.Plausible(a, b, secs)
 end
 
 -- Whether an entry holds anything of our own (never dropped by the cap).
@@ -225,6 +231,7 @@ function W.FlightMerge(s, fromName, toName, copper, secs, at, peer)
 	local now0 = stamp()
 	if not a or not at or at > now0 + 300 or now0 - at > FLY.MAX_AGE then return false end
 	copper, secs = okCopper(copper), okSecs(secs)
+	if secs and not canBe(a, b, secs) then secs = nil end
 	if not copper and not secs then return false end
 	local k = s .. "|" .. a .. "|" .. b
 	local e = store[k]
@@ -438,7 +445,7 @@ local function oneContinent(d, srcs, dsts)
 end
 
 -- Dijkstra from any of srcs to any of dsts; inland: no boat or zeppelin over the sea (one
--- whose two ends are on different continents). { copper, boat on the way, node ids } or
+-- whose two ends are on different continents), "air": none at all. { copper, boat on the way, node ids } or
 -- { false, false, false }.
 local function search(d, srcs, dsts, s, inland)
 	local dist, done, boat, goal, prev = {}, {}, {}, {}, {}
@@ -464,7 +471,7 @@ local function search(d, srcs, dsts, s, inland)
 		for _, e in ipairs(d.adj[u] or {}) do
 			local v, c, es = e[1], e[2], e[3]
 			if not done[v] and usable(d.nodes[v], s) and (es == nil or es == s)
-				and not (inland and es ~= nil and d.nodes[v][2] ~= d.nodes[u][2]) then
+				and not (inland and es ~= nil and (inland == "air" or d.nodes[v][2] ~= d.nodes[u][2])) then
 				local nd = du + c
 				if not dist[v] or nd < dist[v] then dist[v], boat[v], prev[v] = nd, boat[u] or es ~= nil, u end
 			end
@@ -477,13 +484,13 @@ end
 -- the way, and the route's node ids in order; nil when they don't connect. A trip on one
 -- continent flies when it can: the free boats over the sea and back are nobody's way there
 -- (Auberdine > Theramore is the 6s30c flight, not two boats by Menethil Harbor).
-local function cheapest(srcs, dsts, s)
+local function cheapest(srcs, dsts, s, air)
 	local d = taxiData()
-	local key = s .. "|" .. table.concat(srcs, ",") .. ">" .. table.concat(dsts, ",")
+	local key = (air and "air|" or "") .. s .. "|" .. table.concat(srcs, ",") .. ">" .. table.concat(dsts, ",")
 	local hit = d.cache[key]
 	if hit then return hit[1], hit[2], hit[3] end
-	local res = oneContinent(d, srcs, dsts) and search(d, srcs, dsts, s, true)
-	if not (res and res[1]) then res = search(d, srcs, dsts, s, false) end
+	local res = (air or oneContinent(d, srcs, dsts)) and search(d, srcs, dsts, s, air and "air" or true)
+	if not air and not (res and res[1]) then res = search(d, srcs, dsts, s, false) end
 	d.cache[key] = res
 	return res[1], res[2], res[3]
 end
@@ -502,11 +509,12 @@ end
 
 -- The cheapest route's node ids from `from` to `to` (places; mine: from is where the rider
 -- stands) for side s, and "boat" when a crossing is on it; nil when nothing connects.
-function FLY.Route(from, to, mine, s)
+-- air (4.2.1): the cheapest with no boat or zeppelin on it, as a flight master flies it.
+function FLY.Route(from, to, mine, s, air)
 	if not s then return nil end
 	local srcs, dsts = endpoints(from, s, mine), endpoints(to, s, false)
 	if #srcs == 0 or #dsts == 0 then return nil end
-	local c, boat, path = cheapest(srcs, dsts, s)
+	local c, boat, path = cheapest(srcs, dsts, s, air)
 	if not c or type(path) ~= "table" then return nil end
 	return path, boat and "boat" or nil
 end
@@ -714,6 +722,7 @@ function W.FlightTime(fromPlace, toPlace)
 	local to, from, mine, e = pair(fromPlace, toPlace)
 	if not to then return nil end
 	local t = e and okSecs(e.t) or nil
+	if t and e.tsrc == "shared" and not canBe(W.NormPlace(from.name), W.NormPlace(to.name), t) then t = nil end
 	if t then return t, e.tsrc == "shared" and "shared" or "own" end
 	local FT = W.Mod("Core.FlightTimes")
 	local est = type(FT) == "table" and type(FT.Estimate) == "function" and FT.Estimate(from, to, mine) or nil

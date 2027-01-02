@@ -688,7 +688,6 @@ test("glow up: every tier shows exactly five stars, never fewer, also at 1 and 9
 	end
 	-- the same on a stack with shades under it (small stars): still five
 	local h = litHolder(obs, names[1], 6)
-	W.IsVig = function(k) return k == W.Key(names[1]) end -- stub: W.IsVig reads the shipped VIG list; the test driver is on no list
 	P.Sweep()
 	W.BallerMark(names[1], "2")
 	P.GlowSweep()

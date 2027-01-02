@@ -33,11 +33,6 @@ local function data(g)
 		for k, x in pairs(one[4] or {}) do v[k] = x end
 		if v.own then v.service = name end
 		if v.ago then v.heard = now - v.ago end
-		if v.gold then -- (2.9.6: the word alone is no mark; here it is one that was checked)
-			W.VigHeard(name, "1")
-			local mark = W.Mod("Net.Vig").marks()[key]
-			mark.serial, mark.by = 1, name
-		end
 		if v.low then low[key] = true end
 		listed[key], glow[key] = v.listed, v.glow
 		if v.fight then v.danger, v.dangerAt = v.fight, now - 120 end
@@ -85,8 +80,8 @@ local BUSY = {
 	{ "Kip Fern", "Thunder Bluff", 14000, { seats = 0 } },
 }
 local MARKS = {
-	{ "Eva Stone", "Undercity", 15000, { gold = true, rank = 640 } },
-	{ "Max Fern", "Ratchet", 15000, { gold = true, badge = "bolt" } },
+	{ "Eva Stone", "Undercity", 15000, { rank = 640 } },
+	{ "Max Fern", "Ratchet", 15000, { badge = "bolt" } },
 	{ "Sam Moss", "Booty Bay", 12000, { wuberHour = true } },
 	{ "Mia Runner", "Thunder Bluff", 14000, { rank = 5400, fav = true } },
 	{ "Bob Stone", "Gadgetzan", 14500, { rank = 33, badge = "star" } },
@@ -155,7 +150,7 @@ return {
 		{ id = "few", title = "three drivers", data = { drivers = FEW }, shows = { "Ride" } },
 		{ id = "many", title = "thirty drivers", data = { many = 30 }, shows = { "Ride" } },
 		{ id = "states", title = "open, busy, someone ahead, full, danger, a helper to bring, long not heard, paused", data = { drivers = STATES }, shows = { "Ride" } },
-		{ id = "marks", title = "a VIG, WUBER HOUR, titles, a favourite, a note, someone who summons for them", data = { drivers = MARKS }, shows = { "Ride", "VIG" } },
+		{ id = "marks", title = "WUBER HOUR, titles, a favourite, a note, someone who summons for them", data = { drivers = MARKS }, shows = { "Ride", { "WUBER HOUR", part = true } } },
 		{ id = "cheap", title = "two very cheap drivers: last and quiet", data = { drivers = CHEAP }, shows = { "Ride" } },
 		{ id = "ten", title = "an evening's list", data = { drivers = TEN }, shows = { "Ride" } },
 		{ id = "notes", title = "the same evening, a note from every driver", data = { drivers = NOTES }, shows = { "Ride" } },

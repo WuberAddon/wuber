@@ -4,16 +4,13 @@
 --   W.AcceptSummon...).
 -- API: W.FlushQueue, W.QueueLength, W.SendChannel, W.SendChannelOn (Net.Channels' tests: a D on one named channel), CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.ListenOnly (3.0.0), W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
---   NETK.{CANT_SEND_PROBE,RIDE_ROOM,MAX_LOW,FLY_QUEUED,SAME_QUIET,FIRST_GAP}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
+--   NETK.{CANT_SEND_PROBE,RIDE_ROOM,MAX_LOW,FLY_QUEUED,SAME_QUIET,FIRST_GAP,ROW_WAIT}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K),
 --   Mod.dropped(kind) (one message given up, counted in W.net.dropped and by kind in W.net.droppedBy), Mod.answersWaiting()
 --   (Net.Beacons: the waiting whispers that are not a K), Mod.flyRoom(), Mod.kRoom() (Net.Discovery: whether the outbox has room for a whispered K), and
 --   Mod.summonLeft() (3.0.0: the seconds of the open summon), Mod.canTake(), Mod.summonTaken(r) and Mod.taking (3.0.0, for Net.Rides: a
 --   summon taken in the game's own box),
 --   Mod.turnSigns (3.0.3, Net.Beacons), Mod.queuedFor(kind, key) (Net.Flights: is there room for a flight price, is one still waiting for this player),
---   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player), Mod.proofWanted(key, text)
---   (set by Net.Vig: the text of a question to that player, which may ask for their proof as well), Mod.proofNow (set by
---   Net.Vig while it sends a proof that is an answer by itself), Mod.proofAsk (3.0.0, the same while it asks for a proof alone: that
---   question goes behind all the others and vouches for nobody) and Mod.proofWaits() (whether one of these is still here),
+--   Mod.namesLeft(key, text) (set by Net.Discovery: called when a whispered K has left for that player),
 --   Mod.hereNow(key) (Net.Base: a word from that player, so a remembered "offline" is over)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent),
@@ -308,6 +305,14 @@ function ORDER.foreign(n, most)
 	if n > ORDER.last and n <= most then ORDER.last = n end
 	return true
 end
+-- (4.2.1) Whether a D under my own name on the channel is my own row come back (Net.Beacons OwnEcho).
+function ORDER.own(n, text)
+	local m, back = ORDER.mine[n], ORDER.back
+	if type(m) ~= "string" then return not back end
+	if n < (back or 0) or (n == back and m ~= text) then return false end
+	ORDER.back = n
+	return true
+end
 Mod.ORDER = ORDER -- (Net.Inbox, tests)
 -- (v4) A cut text never ends in half a letter: a trailing UTF-8 lead byte, or a lead byte whose continuation bytes were cut
 -- away, goes with them (a German or Russian note cut to the byte count ends on a whole character).
@@ -370,16 +375,27 @@ function ORDER.text(item)
 			end
 		end
 	end
+	if not key and item.kind == "D" then ORDER.mine[n] = text end -- (4.2.1: a D's own words, ORDER.own)
 	return text, key, n
 end
 
 -- (3.0.3) [channel name] = true: my last word that left there is an X. The first D after it takes the X's place at the front (seat), unless I
--- opened less than FIRST_GAP s before (openAt): who presses Stop and Open again and again sends no more than before. A rider whose refusal is still behind that D takes the
--- driver off their list when it comes, so the same D goes once more behind the refusals (signAgain).
-NETK.FIRST_GAP = 10
-local closedOn, openAt = {}, {}
+-- opened less than FIRST_GAP s before (openAt): who presses Stop and Open again and again sends no more than before. A rider whose refusal is
+-- still behind that D takes the driver off their list when it comes, so the same D goes once more behind the refusals (signAgain).
+-- (4.2.1) FIRST_GAP is 2 s, no longer 10: after a second Stop and Open right behind the first, a driver with a long line was open again, but riders saw
+-- them closed for half a minute.
+NETK.FIRST_GAP = 2
+-- (4.2.1) How many seconds my own row as a driver (the D: where I am, my price, whether I am open) waits behind ride messages at most. They go first,
+-- one a second. With very many riders that could take so long that the riders' lists dropped a driver who was open: a list keeps a row from a
+-- channel for 150 s where one is due every minute (660 s where every five).
+-- After this time the row goes ahead (rowUp). No more messages are sent for it: a ride message waits a second longer, once a minute at most on each
+-- channel, and in an ordinary shift nothing is different. (Found in our tests; nobody has reported it from the game.)
+-- rowSince[channel name]: since when a row of mine has been waiting for its turn there. Memory only.
+NETK.ROW_WAIT = 60
+local closedOn, openAt, rowSince = {}, {}, {}
 local function saidWhere(onName) return tostring(onName or W.CHANNEL):lower() end
-local signAgain -- (defined with the line)
+local function rowLate(where) return rowSince[where] ~= nil and now() - rowSince[where] >= NETK.ROW_WAIT end
+local signAgain, rowUp -- (defined with the line)
 
 -- true: done with (sent, or can never be sent); false: the game said "too fast", later
 local function transmit(item)
@@ -492,6 +508,8 @@ local function transmit(item)
 		holdUntil = now() + 2 -- locked: keep it, count nothing, try again when the lock ends
 		return false
 	end
+	-- (4.2.1) A row of mine, or an X, has had its turn on that name, whatever the game says to it: the next row waits like any other (NETK.ROW_WAIT).
+	if item.chan == "CHANNEL" and (item.kind == "D" or item.kind == "X") then rowSince[saidWhere(item.onName)] = nil end
 	if type(res) == "number" and THROTTLED[res] then
 		W.Log("msg.wait", "game-throttle", item.target, wordOf(item.kind))
 		-- 2.6.5: a channel message the game throttles is dropped at once (the next beacon says it again) and Net.Channels
@@ -516,11 +534,6 @@ local function transmit(item)
 		-- even a refused whisper may still bring "No player named" back
 		local key = W.Key(target)
 		if key then
-			if item.proof then -- (3.0.0: Net.Beacons Reach.through looks past it)
-				local was = fb.whispered[key]
-				if was ~= fb.proofOut[key] then fb.proofWas[key] = was end
-				fb.proofOut[key] = now()
-			end
 			fb.whispered[key] = now()
 			if ask.pendingTest[key] and ask.noteTest then ask.noteTest(key) end
 		end
@@ -536,7 +549,7 @@ local function transmit(item)
 		end
 		if item.chan == "CHANNEL" and (item.kind == "X" or item.kind == "D") then closedOn[saidWhere(item.onName)] = item.kind == "X" or nil end
 		if item.front then item.done = function() signAgain(item) end end
-		if item.chan == "WHISPER" then noteOut(item) elseif item.kind == "Q" then fb.askedAll = now() end
+		if item.chan == "WHISPER" then noteOut(item) end
 		if orderKey then ORDER.out[orderKey] = { n = order, at = now() } end
 		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil, item.kind) end
 	else
@@ -625,6 +638,7 @@ function W.FlushQueue()
 			return
 		end
 	end
+	if next(rowSince) then rowUp() end -- (4.2.1: NETK.ROW_WAIT)
 	while #queue > 0 and tokens >= needed() do
 		if W.RINGS_ON and W.Mod("Net.RingBudget").arrange(queue) then break end -- rings
 		local head = queue[1]
@@ -695,20 +709,19 @@ local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
 	if W.RINGS_ON and (kind == "M" or kind == "Z" or kind == "I") then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
-	-- (2.9.19: a VIG proof on the channel takes its turn among the answers; behind them it never left a busy driver's outbox)
 	if chan == "CHANNEL" then
 		if kind == "X" then return 1 end -- (3.0.3: seat)
 		local slots = W.Mod("Net.ChannelSlots") -- (no such function: updated, and only /reload typed so far)
-		return (kind == "D" or kind == "X" or kind == "VG" or kind == "Q" and slots.tester and not slots.tester()) and 2 or 3
+		return (kind == "D" or kind == "X" or kind == "Q" and slots.tester and not slots.tester()) and 2 or 3
 	end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
 end
 
--- Where a message stands among those waiting: its priority, a whispered K or VIG proof (VG) half a step later (with Leylines on, a K that
+-- Where a message stands among those waiting: its priority, a whispered K half a step later (with Leylines on, a K that
 -- answers a rider who asked about another place gets its full priority back: the hook line in enqueue).
 local function order(prio, chan, kind)
-	return prio + ((chan == "WHISPER" and (kind == "K" or kind == "VG")) and 0.5 or 0)
+	return prio + ((chan == "WHISPER" and kind == "K") and 0.5 or 0)
 end
 
 -- How many whisper-fallback messages (priority 2, chat type WHISPER, held ones included) wait now.
@@ -734,7 +747,7 @@ local function answersWaiting()
 	end
 	for _, h in pairs(ask.held) do
 		for _, it in ipairs(h.items) do
-			if it.kind == "K" or it.kind == "VG" then n = n - 1 end
+			if it.kind == "K" then n = n - 1 end
 		end
 	end
 	return n
@@ -746,13 +759,16 @@ end
 -- Behind the refusals to those who waited, a second each, the others went on asking me for a ride. So does the first D after an X that has
 -- left on that name (item.front): behind the refusals, I stayed closed for the others long after I had opened again.
 local function goesFirst(item) return item.chan == "CHANNEL" and (item.kind == "X" or item.front == true) end
+-- (4.2.1) Behind those two, and ahead of everything else, goes a row of mine that has waited for NETK.ROW_WAIT s (item.overdue).
+local function goesNext(item) return goesFirst(item) or item.overdue == true end
 local function seat(item, urgent)
 	local at, chan, kind = #queue + 1, item.chan, item.kind
-	local isFirst = goesFirst(item)
+	local isFirst, isNext = goesFirst(item), goesNext(item)
 	local first = chan == "CHANNEL" and item.prio == 2 and (kind == "D" or kind == "Q")
 	for i, other in ipairs(queue) do
 		local op = other.prio or 3
 		if isFirst and not goesFirst(other)
+			or isNext and not goesNext(other)
 			or (other.ord or op) > item.ord
 			or (first and op == item.prio and other.chan == "WHISPER")
 			or (urgent and op == item.prio and other.kind ~= "D") then
@@ -763,22 +779,34 @@ local function seat(item, urgent)
 	return at
 end
 
+-- (4.2.1) Looks whether a row of mine has waited for NETK.ROW_WAIT s, and moves it up (seat), once. A newer row still takes its place there.
+function rowUp()
+	for i, item in ipairs(queue) do
+		if item.kind == "D" and item.chan == "CHANNEL" and not item.target and not item.front and not item.overdue and rowLate(saidWhere(item.onName)) then
+			item.overdue, item.prio, item.ord = true, 1, 1
+			table.remove(queue, i)
+			table.insert(queue, seat(item), item)
+			return
+		end
+	end
+end
+
 local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, onName)
 	local where = chan == "CHANNEL" and kind == "D" and target == nil and saidWhere(onName)
 	local front = where and closedOn[where] and now() - (openAt[where] or -1e9) >= NETK.FIRST_GAP or nil
+	if where then rowSince[where] = rowSince[where] or now() end -- (4.2.1: NETK.ROW_WAIT)
+	local overdue = where and rowLate(where) or nil -- (4.2.1: a line that is full has room for such a row, as for an X)
 	local stale -- a waiting beacon that an urgent newer one replaces: it goes only once the new one is really queued
 	if coalesce then
 		for i, item in ipairs(queue) do
 			if item.coalesce == coalesce and item.chan == chan then
 				if urgent and (item.prio or 3) > 2 then
 					stale = item
-				elseif item.proof and not Mod.proofAsk then
-					table.remove(queue, i) -- (3.0.0: an ordinary question takes the place it has without that one)
 				else
 					local turned = chan == "CHANNEL" and (item.kind == "X") ~= (kind == "X")
 					item.text, item.kind, item.target, item.tries = text, kind, target, 0
 					if turned then -- (3.0.3: the X to the front; a D in the place of an X that has not left goes where a D goes now)
-						item.front, item.prio = front, front and 1 or priority(chan, kind)
+						item.front, item.overdue, item.prio = front, overdue, (front or overdue) and 1 or priority(chan, kind) -- (4.2.1, overdue)
 						if where then openAt[where] = now() end
 						item.ord = Mod.callNow and item.prio == 2 and 1.5 or item.prio
 						table.remove(queue, i)
@@ -800,17 +828,15 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route, 
 		W.net.probeAt = now() + NETK.CANT_SEND_PROBE
 	end
 	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
-	local prio = front and 1 or priority(chan, kind, urgent, route)
+	local prio = (front or overdue) and 1 or priority(chan, kind, urgent, route) -- (4.2.1, overdue)
 	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route,
-		onName = onName, front = front }
+		onName = onName, front = front, overdue = overdue } -- (4.2.1, overdue)
 	if where and closedOn[where] then openAt[where] = now() end
 	item.ord = order(prio, chan, kind)
 	if W.RINGS_ON then item.ord = W.Mod("Net.RingBudget").order(item) end -- rings
-	if kind == "VG" and Mod.proofNow then item.ord = prio end -- (2.9.15 Net.Vig: this proof is the answer, no D goes with it)
 	if Mod.callNow and prio == 2 then item.ord = prio - 0.5 end -- (3.0.0 Net.Call: who called waits for this one; the news for others goes behind it)
-	if kind == "Q" and Mod.proofAsk then item.proof, item.ord = true, prio + 0.5 end -- (3.0.0 Net.Vig: for a proof alone, behind every other question)
 	local ord = item.ord
-	local late = ord > prio -- (names for a peer, a question for a proof alone: the first thing to wait and to give way)
+	local late = ord > prio -- (names for a peer: the first thing to wait and to give way)
 	if prio == 4 then
 		local low = 0
 		for _, item in ipairs(queue) do if item.prio == 4 then low = low + 1 end end
@@ -879,7 +905,7 @@ end
 
 -- What a queued channel message of a kind is replaced by: a newer one of the same group
 -- (a beacon by a beacon, a Q is not doubled, a bounty by the rider's newer bounty).
-local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats", U = "baller", VG = "proof" } -- (2.5.0) H: clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D; (2.8.2) U: BALLER shades, the newest state wins
+local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats", U = "baller" } -- (2.5.0) H: clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D; (2.8.2) U: BALLER shades, the newest state wins
 local lastBeaconState -- the state of the last channel beacon handed to the queue (#19)
 
 -- Sends a message to everyone on the channel: W.SendChannel("D", dest, mapID, ...).
@@ -1008,10 +1034,8 @@ local function deliver(key, target, items, offline)
 		ask.pendingTest[key] = now() + ASK.TEST_KEEP
 	end
 	for i, it in ipairs(items) do
-		Mod.proofAsk = it.proof
 		if not enqueue("WHISPER", it.target, it.kind, it.text, it.coalesce) and i == 1 then ask.pendingTest[key] = nil end
 	end
-	Mod.proofAsk = nil
 end
 
 -- Our first whisper to a player the game called offline has gone out: the game's line must follow soon.
@@ -1089,7 +1113,7 @@ end
 -- the two that go to every driver asked lately (B "booked", W a bounty), and Wuber Eats' ask and whispered beacon (E). A ride's own messages always go, and so does a
 -- whisper Leylines hands over (its own rules decide who is asked again: asking a name once more is how it tells a real
 -- driver from an invented one).
-local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true, E = true, VG = true }
+local HELD_BACK = { Q = true, K = true, D = true, X = true, M = true, Z = true, B = true, W = true, E = true }
 
 -- Sends a message by addon whisper to one player: W.SendTo("Anita Lift", "R", id, ...).
 -- A queued S (or P, or G, or A) for the same ride and player is replaced by the newer one. Returns
@@ -1106,7 +1130,7 @@ function W.SendTo(name, kind, ...)
 	local word = kind == "S" and select(2, ...)
 	if word == "gift" or word == "crew" then coalesce = coalesce .. ":free" end -- (3.0.0: said beside the ride's step, never in its place)
 	if kind == "D" or kind == "X" then coalesce = "wD:" .. key end
-	if kind == "Q" or kind == "K" or kind == "W" or kind == "VG" then coalesce = "w" .. kind .. ":" .. key end
+	if kind == "Q" or kind == "K" or kind == "W" then coalesce = "w" .. kind .. ":" .. key end
 	if kind == "Q" and select(5, ...) == "w" then coalesce = coalesce .. ":" .. tostring(select(8, ...)) end -- (3.0.0 Net.Call: two riders' calls are two)
 	local text = W.Encode(kind, ...)
 	-- her name bounced ("No player named") and the back-off still runs: nothing but a ride's own messages is whispered to her
@@ -1117,7 +1141,6 @@ function W.SendTo(name, kind, ...)
 		W.net.notSent = (W.net.notSent or 0) + 1
 		return false
 	end
-	if kind == "Q" and Mod.proofWanted then text = Mod.proofWanted(key, text) end
 	-- exactly what last left for her a moment ago: she holds it already (true: nothing more to do for the caller)
 	if sameAsLast(key, kind, text) then return true end
 	-- messages already held for this player: the new one joins them (the same coalesce key replaces the held one)
@@ -1125,11 +1148,11 @@ function W.SendTo(name, kind, ...)
 	if h then
 		for _, it in ipairs(h.items) do
 			if coalesce and it.coalesce == coalesce then
-				it.text, it.kind, it.target, it.proof = text, kind, target, Mod.proofAsk
+				it.text, it.kind, it.target = text, kind, target
 				return true
 			end
 		end
-		h.items[#h.items + 1] = { target = target, kind = kind, text = text, coalesce = coalesce, proof = Mod.proofAsk }
+		h.items[#h.items + 1] = { target = target, kind = kind, text = text, coalesce = coalesce }
 		ask.heldN = ask.heldN + 1
 		return true
 	end
@@ -1138,10 +1161,10 @@ function W.SendTo(name, kind, ...)
 	local f = ask.fresh[guid]
 	if f and now() - f.at <= ASK.KEEP then
 		if not f.offline then return enqueue("WHISPER", target, kind, text, coalesce) end
-		deliver(key, target, { { target = target, kind = kind, text = text, coalesce = coalesce, proof = Mod.proofAsk } }, true)
+		deliver(key, target, { { target = target, kind = kind, text = text, coalesce = coalesce } }, true)
 		return true
 	end
-	h = { guid = guid, target = target, items = { { target = target, kind = kind, text = text, coalesce = coalesce, proof = Mod.proofAsk } } }
+	h = { guid = guid, target = target, items = { { target = target, kind = kind, text = text, coalesce = coalesce } } }
 	ask.held[key] = h
 	ask.heldN = ask.heldN + 1
 	listen()
@@ -1341,11 +1364,6 @@ function Mod.turnSigns(from, says)
 	end
 	for _, item in ipairs(queue) do turn(item) end
 	for _, h in pairs(ask.held) do for _, it in ipairs(h.items) do turn(it) end end
-end
--- (2.9.15) Net.Vig: whether a proof with an answer's place (proofNow) waits here, whoever it is for.
-function Mod.proofWaits()
-	for _, item in ipairs(queue) do if item.kind == "VG" and item.chan == "WHISPER" and item.ord == item.prio then return true end end
-	return false
 end
 function Mod.queuedFor(kind, key)
 	for _, item in ipairs(queue) do

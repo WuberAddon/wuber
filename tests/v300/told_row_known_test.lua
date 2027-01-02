@@ -1,5 +1,5 @@
 -- 3.0.0: a row passed on by another driver shows what its own driver said earlier this session (Net.RingRider keepFacts): the
--- count, the crew, the picture, the name of the service. To look at only: no order and no "open" comes from it, no VIG mark, never
+-- count, the crew, the picture, the name of the service. To look at only: no order and no "open" comes from it, never
 -- from another player's word or the community's channel, and never for a name that two servers have.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -129,14 +129,10 @@ test("told row 300: it moves nobody up: the order is the same with a remembered 
 	eq(first, "plain driver", "and their own word stands first")
 end)
 
-test("told row 300: no VIG mark comes from what was kept, and a title that is now another driver's name is not shown", function()
+test("told row 300: a title that is now another driver's name is not shown", function()
 	local w, r = world()
-	local vig = r.W.IsVig
-	r.W.IsVig = function(key) return key == r.W.Key(WHO) end
-	say(w, r, WHO, { [6] = "Real Name", [25] = "1", [34] = "1" })
-	r.W.IsVig = vig
+	say(w, r, WHO, { [6] = "Real Name", [25] = "1", [34] = "1" }) -- (with the gold mark of an older release)
 	pass(r, WHO)
-	ok(not view(r, WHO).vig, "the proof does not hold now")
 	eq(view(r, WHO).service, "Real Name")
 	say(w, r, "Real Name")
 	ok(view(r, WHO).service ~= "Real Name", view(r, WHO).service)

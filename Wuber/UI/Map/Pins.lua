@@ -130,7 +130,7 @@ local function Again() W.Map.Refresh() end
 -- [data]
 -- What a pin shows, as plain data: Mod.Data({ d =, chosen =, glow =, creator = }, out) -> out (the same table again at the next
 -- redraw, so a redraw of 40 pins makes no new ones). d: the driver as the engine knows them.
---   id, state ("open", "busy", "paused"), chosen, creator, vig, top (their rank is the highest), rank (or nil), rung
+--   id, state ("open", "busy", "paused"), chosen, creator, top (their rank is the highest), rank (or nil), rung
 --   quiet    a very low price: a plain pin, nothing about it is lit (the true price still stands in its words)
 --   lit      open and not quiet: the ring round it is lit; ring: that ring in gold
 --   strength of the glow behind it (0: none); pulse: the soft ring that runs outwards
@@ -154,7 +154,6 @@ local function Data(a, out)
 	out.id, out.state, out.chosen, out.creator = d.key, state, a.chosen == true, a.creator == true
 	out.rank, out.rung = rank, rung
 	out.top = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
-	out.vig = not out.creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
 	out.quiet = not out.creator and not out.chosen and Quiet(d)
 	out.lit = state == "open" and not out.quiet
 	out.ring = rank ~= nil and rank >= TOP_RANK
@@ -714,31 +713,27 @@ local function Plain(pin, file, size)
 	return t
 end
 
--- the spinning crown over the creator's or VIG's pin (W.FX.Crown, else a plain gold star)
-local function ShowCrown(pin, v, look)
+-- the spinning crown over the creator's pin (W.FX.Crown, else a plain gold star)
+local function ShowCrown(pin, v)
 	local who = v.id
 	-- (2.8.2) the same driver's crown is already up and in place (HideCrown clears pin.crown): no seed, no key, no table lookup
-	if pin.crown and pin.crownWho == who and pin.crownLook == look then return end
+	if pin.crown and pin.crownWho == who then return end
 	local seed = Seed(who)
-	local ckey = look or ""
 	pin.crowns = pin.crowns or {}
-	local c = pin.crowns[ckey]
+	local c = pin.crowns[1]
 	if not c then
 		if type(FX.Crown) == "function" then
-			local ok, f = pcall(FX.Crown, pin.deco, 22, seed, look)
+			local ok, f = pcall(FX.Crown, pin.deco, 22, seed)
 			if ok and type(f) == "table" then c = f end
 		end
 		if not c then c = Plain(pin, "star", 14) Tint(c, "gold") end
 		Raise(pin, c, LEVEL.heart)
-		pin.crowns[ckey] = c
+		pin.crowns[1] = c
 	elseif type(c.SetSeed) == "function" then
 		pcall(c.SetSeed, c, seed)
 	end
-	pin.crownWho, pin.crownLook = who, look
+	pin.crownWho = who
 	if pin.crown == c then return end -- already up, in place (HideCrown clears pin.crown)
-	for k, other in pairs(pin.crowns) do
-		if other ~= c then pcall(other.Hide, other) end
-	end
 	pcall(c.ClearAllPoints, c)
 	pcall(c.SetPoint, c, "BOTTOM", pin.body, "TOP", 0, -4)
 	pcall(c.Show, c)
@@ -752,7 +747,7 @@ local function HideCrown(pin)
 	pin.crown = nil
 end
 
--- (2.9.2) top-rank driver's title medal above their map pin (never replacing Founder or VIG crowns)
+-- (2.9.2) top-rank driver's title medal above their map pin (never replacing the founder's crown)
 local function ShowTopMedal(pin, id)
 	if not id then
 		if pin.topMedals then
@@ -784,20 +779,19 @@ local function ShowTopMedal(pin, id)
 end
 
 -- the driver's badge at the pin's lower right (W.FX.Badge, else W.BADGES' plain icon)
-local function ShowBadge(pin, v, gold)
+local function ShowBadge(pin, v)
 	local info = BadgeInfo(v.badge)
 	local want = info and info.id
-	local bkey = want and (want .. (gold and "_gold" or "")) or nil
-	if pin.badgeUp == bkey then return end -- the same badge, already up and in place (or none, none up)
-	pin.badgeUp = bkey
+	if pin.badgeUp == want then return end -- the same badge, already up and in place (or none, none up)
+	pin.badgeUp = want
 	for id, b in pairs(pin.badges) do
-		if id ~= bkey then pcall(b.Hide, b) end
+		if id ~= want then pcall(b.Hide, b) end
 	end
 	if not want then return end
-	local b = pin.badges[bkey]
+	local b = pin.badges[want]
 	if not b then
 		if type(FX.Badge) == "function" then
-			local ok, f = pcall(FX.Badge, pin.deco, want, 14, gold)
+			local ok, f = pcall(FX.Badge, pin.deco, want, 14)
 			if ok and type(f) == "table" then b = f end
 		end
 		if not b then
@@ -809,7 +803,7 @@ local function ShowBadge(pin, v, gold)
 			b:SetSize(14, 14)
 		end
 		Raise(pin, b, LEVEL.heart)
-		pin.badges[bkey] = b
+		pin.badges[want] = b
 	end
 	pcall(b.ClearAllPoints, b)
 	pcall(b.SetPoint, b, "CENTER", pin.body, "BOTTOMRIGHT", -2, 3)
@@ -872,7 +866,7 @@ local function Draw(pin, v)
 	pin.want = PIN + (v.lit and RING_ROOM or (v.chosen or v.creator) and 10 or 0)
 	Room(pin)
 	local look = v.state == "open" and v.quiet and "quiet" or v.state
-	local gold = v.state ~= "paused" and (v.creator or v.vig or v.top)
+	local gold = v.state ~= "paused" and (v.creator or v.top)
 	local rim = gold and look .. "gold" or look
 	if pin.rimSet ~= rim then
 		pin.rimSet = rim
@@ -906,15 +900,12 @@ local function Draw(pin, v)
 		StartCreator(pin)
 		ShowCrown(pin, v)
 		ShowTopMedal(pin, nil)
-	elseif v.vig then
-		ShowCrown(pin, v, "gold")
-		ShowTopMedal(pin, nil)
 	else
 		HideCrown(pin)
 		ShowTopMedal(pin, v.top and type(FX.TitleForRung) == "function" and FX.TitleForRung(v.rung, false) or nil)
 	end
 	Motion(pin)
-	ShowBadge(pin, v, v.vig)
+	ShowBadge(pin, v)
 	if pin.heartSet ~= v.fav then
 		pin.heartSet = v.fav
 		pin.heart:SetShown(v.fav)

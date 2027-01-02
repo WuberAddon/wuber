@@ -6,7 +6,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local WHY = {
 	{ "UI.Bird", "Why" }, { "UI.Driver.Customers", "WhyInvite" }, { "UI.Rider.Home", "WhyUsual" },
-	{ "UI.Rider.Home", "WhyBounty" }, { "Net.Update", "Why" },
+	{ "UI.Rider.Home", "WhyBounty" },
 }
 
 -- every surface says nil, except the ones in over (name .. "." .. fn = function)
@@ -41,13 +41,13 @@ test("r28 REC-01: a surface whose Why throws is skipped and the others still pri
 	local c, W = rider(w)
 	stubAll(W, {
 		["UI.Bird.Why"] = function() error("boom") end,
-		["Net.Update.Why"] = function() return "Update notice: not during a ride." end,
+		["UI.Rider.Home.WhyUsual"] = function() return "Your usual: nobody is open at Undercity." end,
 	})
 	local mark = #c.chatLines
 	W.SlashCommand("why")
 	local lines = printed(c, mark)
 	eq(#lines, 2, "top line and one: " .. table.concat(lines, " / "))
-	ok(has(lines, "Update notice: not during a ride."), "the other line prints")
+	ok(has(lines, "Your usual: nobody is open at Undercity."), "the other line prints")
 	ok(not has(lines, "boom"), "the error is not printed")
 	T.clean(w)
 end)

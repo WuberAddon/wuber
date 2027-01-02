@@ -82,13 +82,13 @@ test("mini places: the crew offer beside the card of the week lies on no part of
 	T.clean(w)
 end)
 
-test("mini places: the light along the BALLER and the VIG card runs from corner to corner, never past the card", function()
+test("mini places: the light along the BALLER card runs from corner to corner, never past the card", function()
 	local w = T.newWorld()
 	local d = w:addClient(T.ANITA, { spot = "Orgrimmar", class = "WARRIOR" })
 	w:advance(10)
 	local W, M = d.W, d.W.Mod("FX.Moments")
 	W.db.fx, W.db.reduceMotion = "full", false
-	for name, play in pairs({ BallerCard = function() W.FX.OnBaller() end, VigCard = function() W.FX.OnVig(true) end }) do
+	for name, play in pairs({ BallerCard = function() W.FX.OnBaller() end }) do
 		play()
 		local card, seen = M[name](), 0
 		for _ = 1, 60 do

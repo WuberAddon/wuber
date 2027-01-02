@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the Wuber website (site/) into a folder of static files for GitHub Pages.
 
-  python tools/build-site.py [--out _site] [--check] [--base-url URL]
+  python tools/build-site.py [--out _site] [--check] [--preview] [--base-url URL]
 
 Reads site/site.json (the base URL and the links: change "base_url" there to move the site to its own domain),
 site/templates/base.html, site/pages/**/*.html (each page starts with a <!--meta {...}--> JSON block) and copies
@@ -9,7 +9,8 @@ site/assets/. It fills in, at build time:
   * the Changelog page, from the release notes in the repository (docs/release-notes-<version>.md, else
     release/CHANGELOG-<version>.md) and, for a released version with no notes in the repository, the GitHub
     Release text (only when GITHUB_TOKEN and GITHUB_REPOSITORY are set, as in the Pages workflow). Only versions
-    with a v<version> git tag are listed when the checkout has tags.
+    with a v<version> git tag are listed when the checkout has tags. --preview also lists the addon's own version
+    before it has its tag, to look at the site before a release; the Pages workflow never uses it.
   * sitemap.xml, robots.txt, llms.txt and the 404 page.
 A page that shows a video names it in its meta block ("video") and places it with {{video}}; the video's id and upload
 date are two values in site/site.json. Text between <!--if key--> and <!--/if--> is built only when site.json has a value
@@ -174,8 +175,18 @@ def github_releases():
     return addon_notes(data)
 
 
-def release_notes():
-    """[(version, html, source)] newest first."""
+def site_extras(version, md):
+    """Lines that only the website's changelog shows (site/changelog-extras.json), each after the paragraph that ends with "after"."""
+    path = os.path.join(ROOT, "site", "changelog-extras.json")
+    for x in (json.loads(read(path)).get(version, []) if os.path.isfile(path) else []):
+        if md.count(x["after"] + "\n") != 1:
+            sys.exit("build-site: changelog-extras.json: no single place for the extra line of %s" % version)
+        md = md.replace(x["after"] + "\n", x["after"] + "\n\n" + x["text"] + "\n")
+    return md
+
+
+def release_notes(unreleased=None):
+    """[(version, html, source)] newest first. unreleased: a version listed although it has no tag yet (--preview)."""
     notes = {}
     for f in os.listdir(os.path.join(ROOT, "release")):
         m = re.match(r"^CHANGELOG-(\d+\.\d+\.\d+)\.md$", f)
@@ -188,6 +199,8 @@ def release_notes():
     tags = {t.strip()[1:] for t in git("tag", "-l", "v*").split() if re.match(r"^v\d+\.\d+\.\d+$", t.strip())}
     gh = github_releases()
     versions = sorted(tags | set(gh) if tags else set(notes), key=vkey, reverse=True)
+    if unreleased in notes and unreleased not in versions:
+        versions = sorted(versions + [unreleased], key=vkey, reverse=True)
     out = []
     for v in versions:
         if v in notes:
@@ -196,7 +209,7 @@ def release_notes():
                 md = md.split("\n---\n", 1)[1]
             md = re.sub(r"^#\s+Wuber\s+" + re.escape(v) + r"\s*$", "", md, flags=re.M)
             md = re.sub(r"^#\s+.*$", "", md, count=1, flags=re.M) if md.lstrip().startswith("# ") else md
-            out.append((v, markdown(tidy(md), top=3), src))
+            out.append((v, markdown(tidy(site_extras(v, md)), top=3), src))
         elif gh.get(v, "").strip():
             out.append((v, markdown(tidy(gh[v]), top=3), "GitHub Release v" + v))
         else:
@@ -415,6 +428,19 @@ def live_downloads(cfg):
         return 0
 
 
+DOWNLOADS_URL = "https://helper.wuber.io/v1/downloads"   # the same address as in site/assets/downloads.js
+
+
+def service_downloads():
+    """The total our own service gives the live pages; 0 if it has none or it is not a believable whole number."""
+    try:
+        n = json.loads(_http_text(DOWNLOADS_URL)).get("total")
+        return n if type(n) is int and 0 < n < 100000000 else 0
+    except Exception as e:
+        print("build-site: service count not read (%s)" % e)
+        return 0
+
+
 WOWUP_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 WOWUP_REPO = "https://github.com/wuberaddon/wuber"
 
@@ -490,8 +516,8 @@ def fetch_downloads(cfg):
         print("build-site: WowUp Hub lookup skipped (%s)" % e)
     fallback = int(cfg.get("downloads_fallback") or 0)
     fresh = cf_dl + wago_dl + gh_dl
-    last_good = live_downloads(cfg)
-    # a source that fails must never make the counter go down: keep the best of the new total, the live page and the fallback
+    last_good = max(live_downloads(cfg), service_downloads())
+    # a source that fails must never make the counter go down: keep the best of the new total, what is live and the fallback
     total = max(fresh, last_good, fallback)
     print("build-site: downloads=%s (cf=%d wago=%d gh=%d live=%d)" % (f"{total:,}", cf_dl, wago_dl, gh_dl, last_good))
     return f"{total:,}"
@@ -528,13 +554,13 @@ def render(meta, cfg, tpl, root=None):
     dl_inner = (
         '<span class="dl-glow" aria-hidden="true"></span>'
         '<img class="dl-swirl" src="%sassets/img/portal-256.webp" width="256" height="256" alt="" decoding="async">'
-        '<span class="dl-core"><strong>%s</strong><span>Downloads</span></span>'
+        '<span class="dl-core"><strong data-downloads>%s</strong><span>Downloads</span></span>'
     ) % (root, html.escape(dl_count))
     if path == "download/":
         dl_portal = '<div class="dl-portal" title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</div>' % dl_inner
     else:
         dl_portal = (
-            '<a class="dl-portal" href="%s" rel="noopener" '
+            '<a class="dl-portal" data-downloads-label href="%s" rel="noopener" '
             'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
             'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</a>'
         ) % (html.escape(cfg["curseforge"], quote=True), html.escape(dl_count, quote=True), dl_inner)
@@ -551,7 +577,7 @@ def render(meta, cfg, tpl, root=None):
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
         "wago": esc(cfg["wago"]), "wowup": esc(cfg["wowup"]), "github_releases": esc(cfg["github_releases"]),
         "downloads_count": esc(dl_count), "download_portal": dl_portal,
-        "github": esc(cfg["github"]), "live": esc(cfg["live"]), "kofi": esc(cfg["kofi"]), "year": str(date.today().year),
+        "github": esc(cfg["github"]), "youtube": esc(cfg["youtube"]), "kofi": esc(cfg["kofi"]), "year": str(date.today().year),
         "eats_video": esc(cfg.get("eats_video", "")),
         "robots": esc(meta.get("robots", "index,follow")), "body_class": esc(meta.get("body_class", "page")),
         "frame_src": "https://www.youtube-nocookie.com" if video_of(meta, cfg) else "'none'",
@@ -581,7 +607,7 @@ def redirect_page(meta, cfg):
 def changelog_page(cfg):
     rows = []
     toc = []
-    notes = release_notes()
+    notes = release_notes(cfg["version"] if cfg.get("preview") else None)
     oldest = notes[-1][0] if notes else cfg["version"]
     for v, h, src in notes:
         anchor = "v" + v.replace(".", "-")
@@ -704,6 +730,7 @@ def main(argv):
         cfg["base_url"] += "/"
     m = re.search(r"^## Version:\s*(\S+)", read(os.path.join(ROOT, "Wuber", "Wuber.toc")), re.M)
     cfg["version"] = m.group(1) if m else "?"
+    cfg["preview"] = "--preview" in argv  # only to look at the site before a release: the changelog shows the addon's own version without its tag
     if "--offline" in argv:
         cfg["downloads_count"] = f"{int(cfg.get('downloads_fallback') or 0):,}"
     else:
@@ -731,7 +758,7 @@ def main(argv):
         "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))
     write(os.path.join(out, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % base)
     llms = fill(read(os.path.join(SITE, "templates", "llms.txt")), {"base": base, "version": cfg["version"], "curseforge": cfg["curseforge"],
-                                                                      "github": cfg["github"], "live": cfg["live"]})
+                                                                      "github": cfg["github"], "youtube": cfg["youtube"]})
     write(os.path.join(out, "llms.txt"), llms)
     write(os.path.join(out, ".nojekyll"), "")
     print("build-site: %d pages, version %s, base %s -> %s" % (len(sitemap) + 1, cfg["version"], base, out))

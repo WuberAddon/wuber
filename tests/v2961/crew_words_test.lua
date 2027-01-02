@@ -169,3 +169,13 @@ test("2961 crew: a member with another version is still named with it", function
 		eq(peer.version, text)
 	end
 end)
+
+-- (4.2.1) only an older window is told of
+test("2961 crew: a member whose copy names a newer version is not told of; one with an older version still is", function()
+	for _, text in ipairs({ "4.2.2", "4.2.2-dev", "4.3.0", "9.9.9" }) do
+		local said, peer = hello(text)
+		eq(#said, 0, "nothing in chat: " .. text .. ": " .. tostring(said[1]))
+		eq(peer.version, text, "the member is known, with the version")
+	end
+	eq(#hello("4.2.0"), 1, "4.2.0 is the older one")
+end)

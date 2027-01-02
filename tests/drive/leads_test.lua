@@ -191,13 +191,15 @@ test("drive.leads: whispered vs no whisper, five simpler sentences, sent sticky,
 	DR.ReplyNote("Hal Reed", false, "whisper back limit for the hour reached", "auto")
 	ok(D.RowTip(cN10):find("Hourly limit reached", 1, true) ~= nil, "N10 sentence")
 
-	-- N13 & N11("another driver"): Another Wuber driver answered them
+	-- N13: whose turn it was; N11("another driver"): the asker drives themselves. (4.2.1) Protects the driver from a wrong word: until 4.2.0 both said
+	-- "Another Wuber driver answered them", which no Wuber can know (it hears nobody else's whisper).
 	local cN13 = { name = "Ivy Lake", key = key("Ivy Lake"), state = "lead", source = "public", msg = "WTB summon to Orgrimmar", at = a.env.GetTime() }
 	DR.ReplyNote("Ivy Lake", false, "another driver's turn", "auto")
-	ok(D.RowTip(cN13):find("Another Wuber driver answered them", 1, true) ~= nil, "N13 sentence")
+	ok(D.RowTip(cN13):find("Another driver's turn", 1, true) ~= nil, "N13 sentence")
 	local cN11d = { name = "Jay Pine", key = key("Jay Pine"), state = "lead", source = "public", msg = "WTB summon to Orgrimmar", at = a.env.GetTime() }
 	DR.ReplyNote("Jay Pine", false, "another driver", "auto")
-	ok(D.RowTip(cN11d):find("Another Wuber driver answered them", 1, true) ~= nil, "N11 another driver sentence")
+	ok(D.RowTip(cN11d):find("Another driver", 1, true) ~= nil and not D.RowTip(cN11d):find("Another driver's turn", 1, true), "N11 another driver sentence")
+	for _, c in ipairs({ cN13, cN11d }) do ok(not D.RowTip(c):find("answered", 1, true), c.name .. ": no word of an answer nobody heard") end
 
 	-- Silent codes (N7, N8, N11 other, N12, N14, A2, A1): no sentence in tooltip, code still recorded
 	local silent = {

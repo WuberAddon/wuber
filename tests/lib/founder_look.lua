@@ -28,6 +28,8 @@ gold end to end: a founder's summon is gold on both windows (portal, ring, arriv
 gold moments: the founder's own cast (DRIVE_RITUAL c) plays gold once, only for a founder, only for me
 guards2 b20 fx 1: Console rank card reserves RANK_EMBLEM_ROOM, shows founder crest, updates rung and hides on nil rung
 guards2 b20 motion 4: FX.TitleEmblem SetTitle switching/hiding and FX.MyTitle founder vs needDriven
+issue 22: hunt promise net.founder_first runs on EU-PvE and puts the founder first at equal price
+issue 22: on EU-PvE (named realm or founder server GUID) the founder comes first at equal price
 nameplates: "Crowns and badges over heads" off hides them (W.db.plates); Moo raises the crown 40 px
 nameplates: a crown over the creator, nothing over others; one anchor, explicit size, no mouse
 nameplates: forbidden plates skipped; a secret name makes no error and no frame, the 2 s sweep catches the late name
@@ -64,10 +66,6 @@ tooltip lines: "Wuber founder" and "Wuber driver · 1g to ..." (processor)
 ui.settings.panel: BRIEF22 T2 a founder sees 'Founder (automatic)' in Your badge; others do not; it is not clickable
 v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce motion, combat/instance/precedence rules
 v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted vs 5000/99999 gold) and founder precedence
-vig celebration: nothing over a VIG's own head during it or after, and the founder's crown never flickers
-vig combat unlock: combat that interrupts the celebration leaves the founder's crown as it was and gives a VIG none
-vig nameplates: priority, over head, own crown, and tooltip lines
-vig part 1: proof check, spaces, saved for this character, silent wrong code
 whisper: a rider in another channel copy sees the founder by whisper, gets her changes, books end to end
 ]==]):gmatch("[^\r\n]+") do on[name] = true end
 return on

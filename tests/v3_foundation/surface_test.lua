@@ -2,7 +2,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
 
 local function world(art)
 	local w = T.newWorld()

@@ -18,8 +18,10 @@ local function setup(g)
 		list[i], DR.customers[c.key] = c, c
 	end
 	DR.Sorted = function() return list end
-	DR.CanGift = function(c) return not c.gifted and c.state ~= "paid" end -- (the engine's own asks its saved list, which these are not on)
+	DR.CanGift = function(c) return not c.gifted and c.state ~= "paid" and c.state ~= "lead" end -- (the engine's own asks its saved list, which these are not on)
 	DR.GetAppState = function() return "none" end
+	DR.CanBeClicker = function(c) return c.source == "group" end
+	D.CanAddRider = function(c) return c.helperOf ~= nil end
 	DR.Due = function(c) return c.gifted and 0 or math.max(0, (c.price or 0) - (c.paid or 0)) end
 	DR.Shards = function() return d.shards or 12 end
 	DR.IsOpen = function() return d.closed ~= true end
@@ -94,6 +96,7 @@ return {
 		{ id = "waiting", title = "open, nobody there yet", data = {}, shows = { "Pause", "Stop driving", "Main window" } },
 		{ id = "simple", title = "open in Simple, one rider", data = { simple = true, riders = ONE }, shows = { "Pause", "Stop driving", "Main window" } },
 		{ id = "two", title = "open, a rider to summon and one who owes", data = { riders = TWO, asking = 5 }, shows = { "Pause", "Stop driving", "Main window" } },
+		{ id = "by_hand", title = "open, one the driver invited by hand, one who is here already, one who came with a rider", data = { riders = { { source = "group" }, { state = "arrived", walked = true, source = "group" }, { state = "lead", helperOf = "Zep Ash", source = "group" } } }, shows = { "Pause", "Stop driving", "Main window" } },
 		{ id = "underway", title = "the only rider has landed and owes", data = { riders = { { state = "arrived" } } }, shows = { "Pause", "Stop driving", "Main window" } },
 		{ id = "gifted", title = "the rider in front has a gift already: Gift ride is off", data = { riders = { { state = "joined", gifted = true, price = 0 } } }, shows = { "Pause", "Stop driving", "Main window" } },
 		{ id = "more", title = "more riders than it lists, a goal, a run of fares", data = { riders = SIX, goal = 50000, earned = 21500, run = 4 }, shows = { "Pause", "Stop driving", "+%d more in Wuber's Drive tab" } },

@@ -11,7 +11,6 @@ local function data(g)
 	local W, d = g.W, g.data
 	if d.ids then W.db.milestoneNews = { { id = d.ids[1], ids = d.ids } } end
 	if d.mage then W.db.milestoneNews = { { mage = d.mage } } end
-	if d.gold then W.VigGold = function() return true end end
 	if d.title then driver(g, d.title) W.Char().rank.cardRung = 2 end
 	if d.fare then driver(g, 1, { firstFare = { copper = 5000, who = "Dan Miller" } }) W.Char().firstFareSeen = nil end
 	if d.claim then
@@ -44,14 +43,13 @@ return {
 		return g.UI.state.pop
 	end,
 	allow = {
-		{ kind = "outside", state = "milestone,several,level,gold,title,fare,claim,mage", key = "outside WuberFrame$", reason = "the line stands over the phone's status line, which is on the phone's body round the window (Phone.lua's own is allowed too)" },
+		{ kind = "outside", state = "milestone,several,level,title,fare,claim,mage", key = "outside WuberFrame$", reason = "the line stands over the phone's status line, which is on the phone's body round the window (Phone.lua's own is allowed too)" },
 	},
 	words = { folded = 85, unfolded = 110 }, -- (Ride home under it)
 	states = {
 		{ id = "milestone", title = "a milestone", data = { ids = { "rides10" } }, shows = { "%s unlocked!" } },
 		{ id = "several", title = "three at once", data = { ids = { "explorer", "weekend", "nightowl" } }, shows = { "%s unlocked!" } },
 		{ id = "level", title = "a new level", data = { ids = { "tier3" } }, shows = { "You're a %s rider!" } },
-		{ id = "gold", title = "gold", data = { ids = { "loyal" }, gold = true }, shows = { "%s unlocked!" } },
 		{ id = "title", title = "a driver's new title", data = { title = 10 }, shows = { { "New title", part = true } } },
 		{ id = "fare", title = "the first fare", data = { fare = true }, shows = { { "First fare!", part = true } } },
 		{ id = "claim", title = "a Pioneer Driver place", data = { claim = true }, shows = { "You can claim a Pioneer Driver place." } },

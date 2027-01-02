@@ -1,6 +1,7 @@
 -- #22 (HUNT-R53-1): net.founder_first must run on the founders' ruleset (EU-PvE), where the founder
 -- is listed first at equal price; outside EU-PvE the founder lock applies and the rider's usual order at one price holds
--- (2.9.6: W.TieRank, no longer the alphabet).
+-- (2.9.6: W.TieRank, no longer the alphabet). Since 3.0.0 a founder's character stands there like everybody (tests/fx/no_founder_look_test.lua): the
+-- first two play with the founder's look of before (tests/lib/founder_look.lua), or they would be green for every second rider only.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local Hunt

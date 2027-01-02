@@ -1,4 +1,6 @@
 -- Proof tests for 2.6.4 step 07h: "Your Wuber Helper is out of date: wuber.io/helper"
+-- (4.2.1) The Helper is retired and that line is gone: W.HelperOutdated still says what the Helper's file says, and Settings shows no
+-- such line in any of these cases.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
@@ -37,9 +39,12 @@ local function openDrivingSettings(w, c)
 	return c
 end
 
--- what Settings, Driving says about the Helper, and how often it says that it is out of date
+-- what Settings, Driving says about the Helper, and how often Wuber says that it is out of date or where to get it: in anything it
+-- made, on show or not
 local function starterNoteText(c) return P.words(c) end
-local function countOutdatedInSettings(c) return #c:findText(OUTDATED_LINE, nil, true) end
+local function countOutdatedInSettings(c)
+	return #c:findText(OUTDATED_LINE, true, true) + #c:findText("Helper is out of date", true, true) + #c:findText("wuber.io/helper", true, true)
+end
 
 test("helper outdated: no WuberHelperData or v ~= 1 -> false, no line", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
@@ -59,7 +64,7 @@ test("helper outdated: no WuberHelperData or v ~= 1 -> false, no line", function
 	clean(w)
 end)
 
-test("helper outdated: missing helper field or 1.0.6 -> true, line shown; 1.0.7 and 1.0.10 -> false", function()
+test("helper outdated: missing helper field or 1.0.6 -> true; 1.0.7 and 1.0.10 -> false; no line for any, the list line stays", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local base = {
 		v = 1,
@@ -83,11 +88,12 @@ test("helper outdated: missing helper field or 1.0.6 -> true, line shown; 1.0.7 
 	eq(c1010.W.HelperOutdated(), false, "1.0.10 -> not outdated")
 
 	local rNoField = openDrivingSettings(w, cNoField)
-	ok(starterNoteText(rNoField):find(OUTDATED_LINE, 1, true), "missing helper field shows outdated line")
-	ok(starterNoteText(rNoField):find("1 names from the Wuber Helper", 1, true), "missing helper field keeps list line too")
+	eq(countOutdatedInSettings(rNoField), 0, "missing helper field -> no outdated line")
+	ok(starterNoteText(rNoField):find("1 names from the Wuber Helper", 1, true), "missing helper field keeps the list line")
 
 	local r106 = openDrivingSettings(w, c106)
-	ok(starterNoteText(r106):find(OUTDATED_LINE, 1, true), "1.0.6 shows outdated line")
+	eq(countOutdatedInSettings(r106), 0, "1.0.6 -> no outdated line")
+	ok(starterNoteText(r106):find("1 names from the Wuber Helper", 1, true), "1.0.6 keeps the list line")
 
 	local r107 = openDrivingSettings(w, c107)
 	eq(countOutdatedInSettings(r107), 0, "1.0.7 -> no outdated line")
@@ -130,7 +136,7 @@ test("helper outdated: Mac client with old data file -> false, no line", functio
 	clean(w)
 end)
 
-test("helper outdated: unknown realm type still shows outdated line without list line", function()
+test("helper outdated: unknown realm type: still outdated, and neither an outdated line nor a list line", function()
 	local w = newWorld({ realm = "Unknown Custom Realm" })
 	local c = helperClient(w, "Unknown Realm", {
 		realm = "Unknown Custom Realm",
@@ -141,12 +147,12 @@ test("helper outdated: unknown realm type still shows outdated line without list
 	eq(c.W.HelperOutdated(), true, "unknown realm type -> HelperOutdated still true")
 
 	local rows = openDrivingSettings(w, c)
-	eq(countOutdatedInSettings(rows), 1, "unknown realm type still shows outdated line once")
-	ok(starterNoteText(rows):find(OUTDATED_LINE, 1, true), "outdated line text matches")
+	eq(countOutdatedInSettings(rows), 0, "unknown realm type -> no outdated line")
+	ok(not starterNoteText(rows):find("names from the Wuber Helper", 1, true), "and no list line")
 	clean(w)
 end)
 
-test("helper outdated: no toast and no chat line at login; shown once across close and reopen", function()
+test("helper outdated: no toast and no chat line at login; no line in Settings, across close and reopen", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local c = helperClient(w, "Quiet Login", {
 		helperData = { v = 1, made = 1765093320, helper = "1.0.6" },
@@ -164,17 +170,17 @@ test("helper outdated: no toast and no chat line at login; shown once across clo
 	end
 
 	local rows = openDrivingSettings(w, c)
-	eq(countOutdatedInSettings(rows), 1, "shown once on first open")
+	eq(countOutdatedInSettings(rows), 0, "none on first open")
 
 	-- Close and reopen Settings
 	c.W.UI.Toggle("settings")
 	w:advance(0.1)
 	local rows2 = openDrivingSettings(w, c)
-	eq(countOutdatedInSettings(rows2), 1, "still shown once after close and reopen")
+	eq(countOutdatedInSettings(rows2), 0, "none after close and reopen")
 	clean(w)
 end)
 
-test("helper outdated: Simple mode and non-Warlock riders show outdated line; Advanced Warlock moves it to starter", function()
+test("helper outdated: Simple mode, Advanced mode and non-Warlock riders: no outdated line under the starter list's row or Check my game", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local c = helperClient(w, "Simple Mode", {
 		helperData = { v = 1, made = 1765093320, helper = "1.0.6" },
@@ -182,14 +188,14 @@ test("helper outdated: Simple mode and non-Warlock riders show outdated line; Ad
 	c.W.SetAdvanced(false)
 	w:advance(1)
 	local rows = openDrivingSettings(w, c)
-	c.W.UI.OpenSettings("window") -- (one section is on show at a time: the line is beside the updates switch)
+	c.W.UI.OpenSettings("window") -- (one section is on show at a time: the line stood under Check my game)
 	w:advance(3)
-	eq(countOutdatedInSettings(rows), 1, "Simple mode shows outdated line once")
+	eq(countOutdatedInSettings(rows), 0, "Simple mode: no outdated line")
 
 	c.W.SetAdvanced(true)
 	w:advance(0.1)
-	openDrivingSettings(w, c) -- (now it stands in the Driving section)
-	eq(countOutdatedInSettings(rows), 1, "Advanced mode shows outdated line once")
+	openDrivingSettings(w, c) -- (there it stood in the Driving section)
+	eq(countOutdatedInSettings(rows), 0, "Advanced mode: no outdated line")
 
 	local cRider = w:addClient("Non Warlock", {
 		spot = "Orgrimmar",
@@ -204,6 +210,6 @@ test("helper outdated: Simple mode and non-Warlock riders show outdated line; Ad
 	w:advance(1)
 	cRider.W.UI.OpenSettings("window")
 	w:advance(1)
-	eq(countOutdatedInSettings(cRider), 1, "non-Warlock rider sees the outdated line once")
+	eq(countOutdatedInSettings(cRider), 0, "non-Warlock rider: no outdated line")
 	clean(w)
 end)

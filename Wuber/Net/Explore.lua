@@ -83,6 +83,8 @@ function EX.For(id)
 	end
 	if near[1] then
 		out.tier, out.drivers = 1, W.DriverList.QuietLast(near) -- (3.0.0: a very low fare leads nothing)
+		-- (4.2.1) who is in the place itself comes first, who stands at an entrance in or near it after them: the rider would land at that entrance
+		if out.place then out.drivers = W.DriverList.PlaceFirst(out.drivers, out.place) end
 	elseif far[1] then
 		out.tier, out.drivers = 2, far
 	end

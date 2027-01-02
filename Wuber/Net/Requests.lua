@@ -103,7 +103,16 @@ local verByRide, verOrder = {}, {}
 local function noteVersion(id, key, ver)
 	if not verByRide[id] then
 		verOrder[#verOrder + 1] = id
-		if #verOrder > 40 then verByRide[table.remove(verOrder, 1)] = nil end
+		if #verOrder > 40 then
+			-- (4.2.1) The oldest of the 40 goes, but one that is no longer on the list goes before one that still is, however many were asked for after it:
+			-- without its version the rider's Wuber counted as too old, and was not told how their portal is getting on. (Only with more than 40 rides on
+			-- the list at once does the oldest of those go.)
+			local at = 1
+			for i = 1, #verOrder - 1 do
+				if not findIncoming(verOrder[i]) then at = i break end
+			end
+			verByRide[table.remove(verOrder, at)] = nil
+		end
 	end
 	verByRide[id] = { key = key, ver = ver }
 end
@@ -207,7 +216,6 @@ local function heardRequest(addr, name, key, f, byChat)
 	if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key, f[2]) end
 	if not byChat and lastR then lastR[key] = now() end
 	W.Fire("RIDER_ASKED", key) -- (3.0.0 Drive.Service: never taken for a helper)
-	if not byChat and W.HeardVersion then W.Safe("version", W.HeardVersion, key, f[6]) end -- round 11 (Net.Update)
 	-- the same request again (the rider resends after 8 s): answer A again if accepted
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey == key and r.id == id then

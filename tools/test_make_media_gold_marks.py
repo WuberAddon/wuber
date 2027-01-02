@@ -1,7 +1,6 @@
-"""The gold marks (a special rank) that tools/make_media.py --gold-marks writes: Wuber/Media/portal_gold.tga (the map pin's
-portal mark on a gold disc), Wuber/Media/fx/milestone_gold.tga (the milestone pop in gold) and Wuber/Media/fx/marks_gold.tga
-(the six driver badges, the milestone tile and the five rank medals in gold). Each is the usual mark again, the same
-shape in the same place, with gold where its colour was; the usual marks themselves are untouched.
+"""The gold marks that tools/make_media.py --gold-marks writes: Wuber/Media/fx/milestone_gold.tga (the milestone pop in
+gold) and Wuber/Media/fx/marks_gold.tga (the six driver badges, the milestone tile and the five rank medals in gold). Each is
+the usual mark again, the same shape in the same place, with gold where its colour was; the usual marks themselves are untouched.
   python tools/test_make_media_gold_marks.py   (needs Pillow and numpy)"""
 import importlib.util
 import os
@@ -24,7 +23,7 @@ except ImportError:  # no Pillow or numpy
     MM = None
     RLE = None
 
-FILES = {"portal_gold": (128, 128), "fx/milestone_gold": (512, 512), "fx/marks_gold": (512, 128), "fx/title_emblems_top_gold": (1024, 512)}
+FILES = {"fx/milestone_gold": (512, 512), "fx/marks_gold": (512, 128)}
 
 
 def pixels(name):
@@ -65,16 +64,6 @@ class GoldMarks(unittest.TestCase):
             self.assertEqual((w, h), size, name)
             self.assertEqual(len(px), w * h * 4, name + " decodes whole")
 
-    def test_the_gold_pin_mark_is_the_usual_mark_on_a_gold_disc(self):
-        usual, gold = pixels("portal"), pixels("portal_gold")
-        self.assertEqual(usual.shape, gold.shape, "the same size as the mark on every other pin")
-        self.assertLessEqual(np.abs(usual[..., 3] - gold[..., 3]).max(), 1, "the same outline, pixel for pixel")
-        white = (usual[..., :3].min(axis=2) > 235) & (usual[..., 3] > 250)
-        self.assertGreater(white.sum(), 500, "the usual mark has its white spiral")
-        self.assertGreater(gold[white][:, :3].min(), 225, "the spiral is where it was, and still white")
-        self.assertTrue(is_gold(coloured(gold)), "the disc is gold: %s" % coloured(gold).mean(axis=0).round())
-        self.assertFalse(is_gold(coloured(usual)), "the check tells gold from the usual violet")
-
     def test_the_gold_pop_is_the_usual_pop_frame_by_frame(self):
         usual, gold = pixels("fx/milestone"), pixels("fx/milestone_gold")
         self.assertEqual(usual.shape, gold.shape)
@@ -110,13 +99,6 @@ class GoldMarks(unittest.TestCase):
             self.assertTrue(is_gold(coloured(gold)), tid + ": the ring and the face are gold")
         self.assertNotIn("founder", MM.GOLD_TITLE_CELLS, "the founder's crest has no gold twin")
 
-    def test_gold_top_medals_sit_where_the_usual_ones_do(self):
-        golds, tops = pixels("fx/title_emblems_top_gold"), pixels("fx/title_emblems_top")
-        self.assertLessEqual(np.abs(golds[..., 3] - tops[..., 3]).max(), 1, "every frame has the usual medal's own shape")
-        for i, tid in enumerate(MM.PHONE_TOP_ORDER):
-            y, x = (i * 10 // 16) * 64, (i * 10 % 16) * 64
-            self.assertTrue(is_gold(coloured(golds[y:y + 64, x:x + 64])), tid + ": the ring and the face are gold")
-
     def test_the_gold_tile_and_the_clear_cells(self):
         marks = pixels("fx/marks_gold")
         tile = cell(marks, MM.GOLD_TILE_CELL)
@@ -134,12 +116,6 @@ class GoldMarks(unittest.TestCase):
         self.assertEqual(tile[0, :, 3].max(), 0, "the tile's top row is clear")
         self.assertEqual(tile[:, 0, 3].max(), 0, "the tile's first column, next to the skull badge, is clear")
         self.assertLess(max(tile[-1, :, 3].max(), tile[:, -1, 3].max()), 48, "the tile's last row and column are a faint edge at most")
-
-    def test_the_gold_is_the_gold_crowns(self):
-        crown = coloured(pixels("fx/crown_gold")).mean(axis=0)
-        for name in FILES:
-            mark = coloured(pixels(name)).mean(axis=0)
-            self.assertLess(np.abs(mark - crown).max(), 50, "%s sits beside the gold crown without a jump: %s against %s" % (name, mark.round(), crown.round()))
 
 
 if __name__ == "__main__":

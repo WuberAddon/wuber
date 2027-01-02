@@ -246,7 +246,6 @@ local function driverView(d)
 	local queue = N(d.queue)
 	if queue then queue = clamp(math.floor(queue), 0, 40) end
 	local creator = type(W.IsCreator) == "function" and call(W.IsCreator, key) == true
-	local vig = type(W.IsVig) == "function" and call(W.IsVig, key) == true
 	-- 2.4: the driver's verified summons (D field 22), 1..99999 or nil
 	if rank and (rank < 1 or rank > 99999) then rank = nil end
 	return {
@@ -254,7 +253,7 @@ local function driverView(d)
 		price = math.max(0, N(d.price) or 0), service = service, searched = searched, state = state,
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
 		ahead = N(d.ahead), -- (3.0.0) riders before you with an open driver, 1 or 2 (D field 28)
-		badge = badge, queue = queue, creator = creator, vig = vig, raw = d,
+		badge = badge, queue = queue, creator = creator, raw = d,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
 		wuberHour = W.Plain(d.wuberHour) == true or nil,
@@ -1210,7 +1209,7 @@ end
 -- (2.7.7) the one list of Wuber's cards that stand outside its window, by their frame names (asking a module for its card could
 -- build it): a toast and another card keep clear of them. UI.OtherCardUp(except) -> the name of one that is on screen (never the except
 -- one), or nil. (3.0.0) One of them comes by itself, from another person: the crew invitation.
-UI.SELF_CARDS = { "WuberHelperCopyBox", "WuberTitleCard", "WuberWeeklyCard", "WuberCrewOffer", "WuberTipCard" }
+UI.SELF_CARDS = { "WuberTitleCard", "WuberWeeklyCard", "WuberCrewOffer", "WuberTipCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end

@@ -1771,7 +1771,9 @@ local function createWindowShell()
 			local prevStrata = ui.strata
 			raise()
 			if ui.strata ~= prevStrata then ui.dirty = true end
-			local note = W.ChannelNote and W.ChannelNote() or nil
+			local note, why = nil, nil
+			if W.ChannelNote then note, why = W.ChannelNote() end
+			note = note or why -- (4.2.1: "refused" has no words any more, and still changes what the pages say: they are drawn anew for it)
 			if note ~= lastNote then
 				lastNote = note
 				ui.dirty = true

@@ -53,8 +53,8 @@ test("mutation b5 settings rows: friendlyPlatesOn handles C_CVar, GetCVar, numer
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Settings/Rows.lua:1206 (newerVersion shown in aboutText on NEWER_VERSION)
-test("mutation b5 settings rows: about footer updates when NEWER_VERSION fires", function()
+-- guards Wuber/UI/Settings/Rows.lua aboutText and Mod.syncUpdates (4.2.1: the footer names this version and never a newer one)
+test("mutation b5 settings rows: the footer says this version and the usual words, whatever older releases saved", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.BOB)
 	T.settle(w)
@@ -63,12 +63,12 @@ test("mutation b5 settings rows: about footer updates when NEWER_VERSION fires",
 	w:advance(3)
 	d.W.UI.OpenSettings("window")
 	w:advance(1)
-	local origNewer = d.W.NewerVersion
-	d.W.NewerVersion = function() return "9.9.9" end
-	d.W.Fire("NEWER_VERSION")
-	local txt = d.W.UI.settings.about and d.W.UI.settings.about:GetText() or ""
-	ok(txt:find("Wuber " .. tostring(d.W.VERSION), 1, true) ~= nil, "about footer shows current version")
-	ok(txt:find("Wuber 9.9.9 is out", 1, true) ~= nil, "about footer shows newer version")
-	d.W.NewerVersion = origNewer
+	local about = d.W.UI.settings.about
+	local usual = "Wuber " .. tostring(d.W.VERSION) .. " · summons on demand · wuber.io\n/wuber opens this app."
+	eq(about:GetText(), usual, "the footer")
+	d.W.db.newer = { ver = "9.9.9", at = T.H.EPOCH }
+	about:SetText("")
+	d.W.Mod("UI.Settings.Rows").syncUpdates()
+	eq(about:GetText(), usual, "and again when it is written anew")
 	T.clean(w)
 end)

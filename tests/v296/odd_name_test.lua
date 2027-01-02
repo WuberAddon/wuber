@@ -6,7 +6,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local ME, ANA, FAY, PAL = T.TESTCHAR, "Ana Smith", "Fay Reed", "Pal Friend"
 local LINE = "No player named '%s' is currently playing."
 
@@ -55,8 +55,8 @@ for _, letter in ipairs({ true, false }) do
 		T.settle(w)
 		if letter then toTheLetter(w) end
 		local names = {}
-		for i = 1, 6 do names[i] = "Hon" .. string.char(96 + i) .. " Est" .. string.char(96 + i) V.online(w, names[i]) end
-		V.online(w, PAL)
+		for i = 1, 6 do names[i] = "Hon" .. string.char(96 + i) .. " Est" .. string.char(96 + i) S.online(w, names[i]) end
+		S.online(w, PAL)
 		r.W.UI.Toggle(true)
 		local function beacon(name)
 			local f = {}

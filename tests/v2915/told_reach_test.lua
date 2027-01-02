@@ -495,16 +495,16 @@ test("told 2915: a word that fails when it is taken holds up nobody else, and th
 	T.clean(w)
 end)
 
--- (Whoever is left out because their D fits no version lies aside too, unasked: Net/Vig.lua settle puts them back.)
+-- (Whoever is left out because their D fits no version lies aside too, unasked: Net/Update.lua settle puts them back.)
 test("told 2915: a driver left out by their version who comes back into the list is asked like any other", function()
 	local w, r = rider({ wait = 70 })
 	ok(r.W.SetRuleset("EU-RPPvP"), "setup: my type")
 	w:advance(3)
-	local key, V = r.W.Key("Far Aax"), r.W.Mod("Net.Vig")
-	local out, hides = {}, r.W.VigHides
+	local key, V = r.W.Key("Far Aax"), r.W.Mod("Net.Update")
+	local out, hides = {}, r.W.LeftOut
 	for _, x in ipairs({ "Far Aax", "Near Aax" }) do out[r.W.Key(x)] = true end
-	r.W.VigHides = function(k) return out[k] or hides(k) end -- (what two D that fit no version do)
-	r.W.Mod("Net.Beacons").anyMarked = true
+	r.W.LeftOut = function(k) return out[k] or hides(k) end -- (what two D that fit no version do)
+	r.W.Mod("Net.Beacons").anyLeftOut = true
 	w:addBot("Near Aax", { spot = SPOT })
 	say(w, r, "Far Aax") say(w, r, "Near Aax")
 	w:advance(3)

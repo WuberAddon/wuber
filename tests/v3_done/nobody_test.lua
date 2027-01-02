@@ -2,6 +2,7 @@
 -- when the result arrives, and not at every redraw. Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local turns = dofile(T.dir .. "/lib/turns.lua")(T)
 
 -- a rider whose booking ended with nobody; pins: every time the wish was asked for
 local function nobody(over)
@@ -86,6 +87,7 @@ local function opened(...)
 		T.goOnline(drivers[i], { price = 4000 + 1000 * i })
 	end
 	T.settle(w)
+	if drivers[2] then turns(r, ...) end -- (4.2.1: close fares, and whom this rider asks first among them is the rider's own order)
 	r.W.UI.Toggle(true)
 	w:advance(2)
 	return w, r, r.W, drivers[1], drivers[2]

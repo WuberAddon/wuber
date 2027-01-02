@@ -119,10 +119,10 @@ function D.ActionTip(kind, c)
 		c = all[1] or dr("SkipTarget")
 	end
 	local who = type(c) == "table" and short(c.name) or W.L["this rider"]
-	if kind == "gift" then
+	if kind == "gift" then -- (4.2.1: it also says how the rider hears of the gift: in their Wuber, or by a whisper)
 		return {
 			{ W.Lf("%s pays no fare for this ride.", who), "white" },
-			{ W.L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."], "white" },
+			{ W.L["No pay reminder, nobody is blocked. They're told you gifted it: in Wuber if they booked there, or by whisper if they whispered you."], "white" },
 			{ W.L["Adds no earnings. If they use Wuber, it can still count toward your rank."], "muted" },
 		}
 	end
@@ -1272,7 +1272,9 @@ local function onUpdate()
 	local t = now()
 	if t - noteAt >= 1 then
 		noteAt = t
-		local note = W.ChannelNote and W.ChannelNote() or nil
+		local note, why = nil, nil
+		if W.ChannelNote then note, why = W.ChannelNote() end
+		note = note or why -- (4.2.1: "refused" has no words any more, and still changes what the pages say: they are drawn anew for it)
 		if note ~= lastNote then
 			lastNote = note
 			ui.dirty = true

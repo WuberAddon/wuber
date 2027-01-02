@@ -3044,7 +3044,7 @@ do
 	end
 
 	-- a row's words lie on glass, on any card kind: an older colour name gives way to the role that is made to read there
-	local READS = { muted = "quiet", gold = "fare", amber = "vig", red = "warn", glow = "good", accent = "crossing", teal = "coupon" }
+	local READS = { muted = "quiet", gold = "fare", amber = "caution", red = "warn", glow = "good", accent = "crossing", teal = "coupon" }
 	local function toneOf(tone) return READS[tone] or tone end
 
 	-- the width some words ask for on one line, and that of their longest word, at their own size (Theme.Flow draws a word that is
@@ -3337,7 +3337,7 @@ do
 	end
 
 	-- the disc at the left
-	local function setLead(row, data, kind)
+	local function setLead(row, data)
 		local lead = row.lead
 		if not lead then return end
 		local name, text = nil, ""
@@ -3366,7 +3366,7 @@ do
 		end
 		if name then
 			if art and name ~= "crown" then
-				T.SetBadgeIcon(lead.icon, data.icon, kind == "vig")
+				T.SetBadgeIcon(lead.icon, data.icon)
 				lead.icon:SetVertexColor(1, 1, 1, 1)
 			else
 				picture(lead.icon, name, data.iconTone or (art and "founder") or "accent")
@@ -3424,7 +3424,7 @@ do
 		row.title:SetText(data.title or "")
 		row.sub:SetText(data.sub or "")
 		paintTones(row)
-		setLead(row, data, kind)
+		setLead(row, data)
 		if (row.dotOn or false) ~= (data.dot ~= nil) then
 			row.dotOn, other = data.dot ~= nil, true
 			if not row.dot then row.dot = T.Circle(row, ITEM.dot, "good", "ARTWORK") end

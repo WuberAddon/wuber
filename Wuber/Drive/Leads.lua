@@ -97,13 +97,21 @@ DR.REPLY_CODES = {
 	["older clicker"] = "A4",
 }
 
+-- (4.2.1) Words that stand in the middle of a line elsewhere (Drive.LineTest), with their first letter made large: Latin and Cyrillic; Chinese and
+-- Korean have none.
+local function capital(words)
+	local a, b = words:byte(1, 2)
+	if a == 208 and b and b >= 176 and b <= 191 then return "\208" .. string.char(b - 32) .. words:sub(3) end
+	if a == 209 and b and b >= 128 and b <= 143 then return "\208" .. string.char(b + 32) .. words:sub(3) end
+	return words:sub(1, 1):upper() .. words:sub(2)
+end
+
 -- Approved simpler tooltip sentences (8 Dec 23:55 maintainer override).
 local REPLY_TIPS = W.LWords(function()
 	local busyTip = W.L["You were busy: mid-ride, paused or in combat"]
 	local unclearTip = W.L["Not a clear request for a place you serve"]
 	local s2Tip = W.L["Already whispered them this hour"]
 	local n10Tip = W.L["Hourly limit reached"]
-	local n13Tip = W.L["Another Wuber driver answered them"]
 	return {
 		S2 = s2Tip,
 		N3 = busyTip,
@@ -114,7 +122,10 @@ local REPLY_TIPS = W.LWords(function()
 		N2 = unclearTip,
 		A4 = unclearTip,
 		N10 = n10Tip,
-		N13 = n13Tip,
+		-- (4.2.1) Whose turn it was, and that the asker drives themselves. Until 4.2.0 both said "Another Wuber driver answered them", but no Wuber hears
+		-- another driver's whisper, so it cannot know that.
+		N13 = capital(W.L["another driver's turn"]),
+		driver = capital(W.L["another driver"]),
 	}
 end)
 
@@ -193,7 +204,7 @@ function DR.ReplyTip(c)
 	local state, code, why = DR.ReplyStatus(c)
 	if state ~= "not" then return nil end
 	if code == "N11" and why == "another driver" then
-		return REPLY_TIPS.N13
+		return REPLY_TIPS.driver -- (4.2.1: the asker drives themselves)
 	end
 	return REPLY_TIPS[code]
 end

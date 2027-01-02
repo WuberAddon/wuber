@@ -74,3 +74,32 @@ test("whispers 2918: a driver nobody heard on the channel and nobody told of sti
 	eq(whispers(w, from, "Ride", "K", "Lone"), 1, "names to a driver known by whisper alone")
 	T.clean(w)
 end)
+
+-- (4.2.1) A row that names an old version brings no more questions to the saved names.
+test("whispers 421: one row that names an old version does not have a rider ask the saved names over and over", function()
+	local S = dofile(T.dir .. "/lib/strangers.lua")
+	local asked = {}
+	for i, ver in ipairs({ "4.2.1", "0.0.0", "2.6.4" }) do
+		local w = T.newWorld({ seed = 5 })
+		local ds = { T.driver(w, "Driva Lift"), T.driver(w, "Drivb Lift") }
+		local r = T.rider(w, "Ridea Lift")
+		T.settle(w)
+		for n = 1, 20 do
+			local name = "Saved " .. string.char(64 + n) .. "x"
+			S.online(w, name)
+			r.W.db.seenDrivers[r.W.Key(name)] = { name = name, addr = name, at = r.env.time() - 600 - n * 60, place = "Ratchet" }
+		end
+		for _, d in ipairs(ds) do T.goOnline(d) end
+		w:advance(5)
+		r.W.UI.Toggle(true)
+		w:advance(120) -- (the round as the window opens asks them all once)
+		local from = #w.addonLog
+		S.hear(w, r, "Oldie Row", { ver = ver, price = 20000 })
+		ok(r.W.drivers[r.W.Key("Oldie Row")], "setup: the row is there, " .. ver)
+		w:advance(360)
+		for _, d in ipairs(ds) do ok(lists(r, d), "lists " .. d.player.name .. ", beside " .. ver) end
+		asked[i] = whispers(w, from, "Ride", "Q", "Saved")
+		T.clean(w)
+	end
+	for i = 2, 3 do ok(asked[i] <= asked[1] + 3, "questions to saved names in six minutes: " .. asked[i] .. " beside the old version, " .. asked[1] .. " without it") end
+end)

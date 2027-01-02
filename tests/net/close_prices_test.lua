@@ -7,18 +7,19 @@
 --   the band    who shares and who does not, the edges to the copper, who sets the lowest price
 --   steady      the order heard in changes nothing; one rider always gets the same driver
 --   even        over many riders everybody in the band gets the same share (fixed names: the same numbers at every run)
---   as before   a VIG, WUBER HOUR, own word first, let down last, riders waiting, counts, the lists
+--   as before   the gold mark older releases claim, WUBER HOUR, own word first, let down last, riders waiting, counts, the lists
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "close prices"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local ME, SPOT = T.TESTCHAR, "Ratchet"
 local G = 10000 -- one gold in copper
+local CLAIM = { [25] = "1", [34] = "1" } -- (2.6.3 to 4.2.0: "I have the gold mark, and a proof of it")
 
 -- a driver's beacon, heard by whisper; o: price, state, dest, and f = { [D field] = value }
 local function hear(w, r, name, o)
 	if type(o) == "number" then o = { price = o } end
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
 	f[1], f[2], f[3], f[4] = o.dest or SPOT, "1413", "500", "500"
@@ -239,16 +240,14 @@ end)
 -- As before
 ---------------------------------------------------------------------------
 
-test("close prices: a VIG with a proof is no exception: last when dearer than the band, one of the others within it", function()
-	local w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", 5 * G } })
-	V.mark(r.W, "Marked Cx")
+test("close prices: a driver whose older Wuber claims a gold mark is no exception: last when dearer than the band, one of the others within it", function()
+	local w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", { price = 5 * G, f = CLAIM } } })
 	for i = 1, 40 do
 		as(r, i)
 		eq(offered(r), table.concat(byRank(r, { "Near Ax", "Near Bx" }), ",") .. ",Marked Cx", "rider " .. i)
 	end
 	T.clean(w)
-	w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", 2 * G } })
-	V.mark(r.W, "Marked Cx")
+	w, r = rider({ { "Near Ax", 2 * G }, { "Near Bx", 2 * G }, { "Marked Cx", { price = 2 * G, f = CLAIM } } })
 	for i = 1, 40 do
 		as(r, i)
 		eq(offered(r), table.concat(byRank(r, { "Near Ax", "Near Bx", "Marked Cx" }), ","), "at one price, rider " .. i)
@@ -283,17 +282,16 @@ test("close prices: a driver only told of is never before one heard first-hand",
 	T.clean(w)
 end)
 
-test("close prices: a driver with riders waiting or ahead stands behind every free one of the band", function()
-	local w, r = rider({ { "Free Ax", 2 * G }, { "Free Bx", 3 * G }, { "Waiting Cx", { price = 2 * G, f = { [13] = 1 } } },
-		{ "Ahead Dx", { price = 2 * G, f = { [28] = 1 } } } })
+-- (4.2.1) A driver with a rider or two ahead takes turns with the free ones. With more they stand behind, and so does a row that names more riders
+-- waiting than ahead.
+test("close prices: a driver with one or two riders ahead has their share of the band, one with three stands behind it", function()
+	local w, r = rider({ { "Free Ax", 2 * G }, { "Free Bx", 3 * G }, { "Waiting Cx", { price = 2 * G, f = { [13] = 1, [28] = 1 } } },
+		{ "Ahead Dx", { price = 2 * G, f = { [28] = 2 } } }, { "Only Ex", { price = 2 * G, f = { [13] = 1 } } }, { "Line Fx", { price = 2 * G, f = { [13] = 3 } } } })
 	eq(r.W.drivers[r.W.Key("Waiting Cx")].queue, 1, "setup: one waiting")
-	eq(r.W.drivers[r.W.Key("Ahead Dx")].ahead, 1, "setup: one ahead")
-	for i = 1, 40 do
-		as(r, i)
-		local list = r.W.DriverList.OpenFor(SPOT)
-		eq(list[1].name .. "," .. list[2].name, table.concat(byRank(r, { "Free Ax", "Free Bx" }), ","), "the free ones first, rider " .. i)
-		eq(#list, 4, "nobody is left out")
-	end
+	eq(r.W.drivers[r.W.Key("Ahead Dx")].ahead, 2, "setup: two ahead")
+	eq(r.W.drivers[r.W.Key("Only Ex")].ahead, nil, "setup: one waiting, nobody ahead")
+	eq(r.W.drivers[r.W.Key("Line Fx")].queue, 3, "setup: three waiting")
+	shares(r, { "Free Ax", "Free Bx", "Waiting Cx", "Ahead Dx" }, { "Only Ex", "Line Fx" }, "one or two riders")
 	T.clean(w)
 end)
 

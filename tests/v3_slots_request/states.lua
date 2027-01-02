@@ -64,7 +64,6 @@ function World.setUp(g)
 	if d.note then W.ChannelNote = function() return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."] end end
 	if d.guild then W.GuildRideWith = d.guild == true and yes or function(v) return type(v) == "table" and v.name == d.guild end end -- (a name: only them)
 	env.GetMoney = function() return d.purse or 100000000 end
-	if d.vig then W.IsVig = function(k) return k == KEY end end
 	if d.founder then W.IsCreator = function(k) return k == KEY end end
 	for i = 1, d.rides or 0 do
 		W.db.rides[i] = { driver = NAME, driverKey = KEY, dest = d.place or "Ratchet", price = 15000, at = today - i * 86400 }
@@ -114,7 +113,7 @@ World.driver = {
 		shows = { SUMMON, "Portal by the bank, two clickers here" } },
 	{ id = "rank", title = "a top rank", data = { driver = { rank = 1240 } }, button = ASK, asks = MIA, shows = { SUMMON } },
 	{ id = "founder", title = "the founder", data = { driver = {}, founder = true }, button = ASK, asks = MIA, shows = { { "Founder", part = true } } },
-	{ id = "vig", title = "the gold card", data = { driver = { rank = 420 }, vig = true }, button = ASK, asks = MIA, shows = { SUMMON } },
+	{ id = "founder_rank", title = "the founder with a rank", data = { driver = { rank = 420 }, founder = true }, button = ASK, asks = MIA, shows = { SUMMON } },
 	{ id = "again", title = "the third ride with a favourite", data = { driver = {}, rides = 2, fav = true }, button = ASK, asks = MIA, shows = { { "%s ride with %s", part = true } } },
 	{ id = "fly", title = "a summon against flying", data = { driver = {}, fly = 9 * MIN, measured = true, coins = 2300 }, button = ASK, asks = MIA, shows = { "Fly", "Summon", TRADE } },
 	{ id = "gold", title = "time is gold, and a dear summon", data = { driver = {}, price = 90000, fly = 9 * MIN, coins = 2300, gold = true }, button = ASK,

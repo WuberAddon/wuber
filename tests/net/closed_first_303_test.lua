@@ -180,6 +180,24 @@ for _, n in ipairs({ 10, 25 }) do
 	end
 end
 
+-- (3.0.4) and after a second Stop and Open right behind the first: the sign waited behind 25 refusals again, half a minute
+for _, x in ipairs({ { 1, 2, 2 }, { 1, 1, 1 }, { 2, 3, 2 }, { 1, 2, 2, 10 } }) do
+	test(("closed first 304: 25 riders wait; Stop, open after %d s, Stop after %d, open after %d%s"):format(x[1], x[2], x[3], x[4] and " (control: the old ten seconds)" or ""), function()
+		local s = scene({ waiting = 25, riders = 29 })
+		if x[4] then s.d.W.Mod("Net.Base").NETK.FIRST_GAP = x[4] end
+		stop(s) s.w:advance(x[1]) open(s) s.w:advance(x[2]) stop(s) s.w:advance(x[3]) open(s)
+		local dark = 0
+		for _ = 1, 400 do
+			s.w:advance(0.1)
+			for i = 26, 29 do if not lists(s, s.rs[i]) then dark = dark + 0.1 break end end
+		end
+		if x[4] then ok(dark > 20, "control: closed for them for " .. dark .. " s") else ok(dark < 1.2, "closed for them for " .. dark .. " s after the last reopen") end
+		lastWord(s, "D")
+		toldAll(s, 25)
+		T.clean(s.w)
+	end)
+end
+
 test("closed first 303: Stop, a /reload, and open again: nothing of the old line comes back", function()
 	local s = scene({ waiting = 10 })
 	stop(s)

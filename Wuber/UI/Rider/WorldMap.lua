@@ -684,7 +684,7 @@ local function driversOf(out)
 		at(e, g.cont, g.wx, g.wy)
 		e.key, e.place, e.state, e.price = d.key, d.dest, d.state, N(d.price) or 0
 		e.tone, e.dim = d.creator and "gold" or open and "accent" or "muted", not open
-		e.crown = d.creator and "creator" or d.vig and "vig" or nil
+		e.crown = d.creator and "creator" or nil
 		e.count = #g > 1 and tostring(#g) or nil
 		e.quiet = g.quiet or nil
 		e.tag = g.rank <= WM.TAGS and not g.quiet and fare(d) or nil
@@ -1331,18 +1331,18 @@ local function tagWidth(tag, words)
 	return N(tag:GetWidth()) or 40
 end
 
--- the crown over a pin: the creator's, or a VIG's; made when first needed
-local function crownOf(wm, p, field, on, key, look)
-	if on and not p[field] then
-		p[field] = T.Crown(wm.pinLayer, WM.CROWN, key, look)
-		if p[field] then p[field]:SetPoint("BOTTOM", p.icon, "TOP", 0, -WM.CROWN_SIT) end
+-- the creator's crown over a pin, made when first needed
+local function crownOf(wm, p, on, key)
+	if on and not p.crown then
+		p.crown = T.Crown(wm.pinLayer, WM.CROWN, key)
+		if p.crown then p.crown:SetPoint("BOTTOM", p.icon, "TOP", 0, -WM.CROWN_SIT) end
 	end
-	if p[field] then p[field]:SetShown(on) end
+	if p.crown then p.crown:SetShown(on) end
 end
 
 local function hidePin(p)
 	p:Hide()
-	for _, k in ipairs({ "tag", "crown", "vigCrown" }) do if p[k] then p[k]:Hide() end end
+	for _, k in ipairs({ "tag", "crown" }) do if p[k] then p[k]:Hide() end end
 	T.Forget(p) -- (shown again, it asks for its crown again)
 end
 
@@ -1363,8 +1363,7 @@ local function pinFor(wm, i, e)
 		p.count:SetText(e.count or "")
 		-- (several drivers: the pin is whole and carries their number)
 		p.middle:SetVertexColor(T.RGB(e.count and e.tone or "card"))
-		crownOf(wm, p, "crown", e.crown == "creator", e.key)
-		crownOf(wm, p, "vigCrown", e.crown == "vig", e.key, "gold")
+		crownOf(wm, p, e.crown == "creator", e.key)
 		if e.tag then
 			p.tag = p.tag or newTag(wm, "gold")
 		end

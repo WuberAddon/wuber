@@ -199,9 +199,8 @@ Made.mage = {
 		shows = { "Water ready", "Food ready" } },
 	{ id = "nospell", title = "signed up, no spell to conjure", data = mage({ off = true, noSpell = true, bags = {} }), after = console, shows = { "Learn Conjure Water or Conjure Food to deliver.", "Delivering: off" } },
 	{ id = "away", title = "paused: Away", data = mage({ says = { PauseReason = "away" } }), shows = { "Delivering is paused while you are Away." } },
-	{ id = "refused", title = "delivering, refused by every channel name", data = mage({ says = { Unheard = function(W)
-		return W.L["The game won't let you into Wuber's channels. Log out to the character screen and back in."], "refused"
-	end } }), shows = { "The game won't let you into Wuber's channels. Log out to the character screen and back in.", "Delivering: on" } },
+	{ id = "refused", title = "delivering, refused by every channel name: nothing is said of it", data = mage({ says = { Unheard = function() return nil, "refused" end } }),
+		shows = { "Delivering: on" } },
 	{ id = "ad_wait", title = "the advert waits", data = mage({ advert = "wait" }), shows = { "Advert %dm" } },
 	{ id = "ad_fight", title = "no advert in a fight", data = mage({ advert = "combat" }), shows = { "In combat" } },
 	{ id = "ad_channel", title = "no channel to advertise in", data = mage({ advert = "channel" }), shows = { "No channel" } },

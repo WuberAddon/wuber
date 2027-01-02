@@ -143,7 +143,7 @@ test("purse: the list keeps a driver who is too dear: the fare is grey, no word 
 	T.clean(S.w)
 end)
 
-test("purse: the grey fare can be read in every look and theme, on a plain row and on a VIG's card: 3:1 at least", function()
+test("purse: the grey fare can be read in every look and theme, on a plain row and on a gold card: 3:1 at least", function()
 	local S = X.scene({ rider = { money = 500 }, second = { price = 10200 } })
 	S.W.SetAdvanced(true)
 	S.UI.HomeView("list")
@@ -159,8 +159,8 @@ test("purse: the grey fare can be read in every look and theme, on a plain row a
 			S.w:advance(0.2)
 			local row = rowOf(S, "Bob")
 			local it = Cards.RowInto({ id = row.key }, W.UI.Driver(row.key))
-			for _, kind in ipairs({ "plain", "vig" }) do
-				it.kind, it.tag = kind == "vig" and "vig" or nil, kind == "vig" and "VIG" or nil
+			for _, kind in ipairs({ "plain", "gold" }) do
+				it.kind, it.tag = kind == "gold" and "gold" or nil, kind == "gold" and "NEW" or nil
 				Cards.PaintRow(row, it)
 				row:Fit(row:GetWidth())
 				for behind = 0, 1 do

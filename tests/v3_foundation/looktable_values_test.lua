@@ -3,7 +3,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "founder", "sheet", "float" }
 local BUTTONS = { "primary", "dark", "ghost", "danger", "violet" }
 
 local function world(art)
@@ -89,7 +89,7 @@ test("v3 look values: no two of the four looks are the same in any part: window,
 	end
 	for _, theme in ipairs({ "classic", "daylight", "night", "arcane_plasma", "daylight_deluxe" }) do
 		local low, where, n = compare(Th.LOOK_ORDER, theme)
-		eq(n, 6 * 21, "every pair, every part")
+		eq(n, 6 * (#KINDS + #BUTTONS + 4), "every pair, every part: the cards, the buttons, tab bar, window, island, lines")
 		ok(low >= 2, ("only %d differences in %s"):format(low, tostring(where)))
 	end
 	Th.SetLook("mix")

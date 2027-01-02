@@ -4,6 +4,8 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 local ANITA, BOB, ANA, BEA, CAL = T.ANITA, T.BOB, T.ANA, T.BEA, T.CAL
+-- (4.2.1) 1g 50s, 1g 60s and 1g 70s are close fares: whom a rider asks first among them is that rider's own order. Here Ana, then Bea, then Cal.
+local turns = dofile(T.dir .. "/lib/turns.lua")(T)
 
 local function makeDriver(w, name, dest, price)
 	local d = T.driver(w, name, { spot = dest, netOnly = true })
@@ -100,6 +102,7 @@ test("booking: 3 drivers - 1st declines, 2nd silent 20s, 3rd accepts; 3 R, 1 C, 
 	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	local d3 = makeDriver(w, CAL, "Ratchet", 17000)
 	T.settle(w)
+	turns(r, ANA, BEA, CAL)
 
 	local endedSeen = false
 	r.W.Listen("RIDE", function(ride)
@@ -164,6 +167,7 @@ test("booking: accept above maxCopper is cancelled and next driver is asked", fu
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -187,6 +191,7 @@ test("booking: late accept and late invite from moved-on driver", function()
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	local declinedCalls = 0
 	r.env.DeclineGroup = function() declinedCalls = declinedCalls + 1 end
@@ -235,6 +240,7 @@ test("booking: CancelRide and Booking.Cancel during first ask stop whole booking
 	makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -265,6 +271,7 @@ test("booking: only two drivers open -> nobody after both fail", function()
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -298,6 +305,7 @@ test("booking: /reload during booking keeps current ask as single ride and drops
 	makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -317,6 +325,7 @@ test("booking: offline driver CHAT_MSG_SYSTEM advances booking instead of gettin
 	makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -343,6 +352,7 @@ test("booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL", 
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	local declinedCalls = 0
 	r.env.DeclineGroup = function() declinedCalls = declinedCalls + 1 end
@@ -386,6 +396,7 @@ test("booking: all remaining drivers failing RequestRide fires RIDE event", func
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -413,6 +424,7 @@ test("booking: invite or stage S before A clears booking.active", function()
 	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
 	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
@@ -442,6 +454,7 @@ test("booking: late invite hideInvitePopup timers do not hide accepted driver's 
 	makeDriver(w, ANA, "Ratchet", 15000)
 	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
+	turns(r, ANA, BEA)
 
 	local popupVisible = nil
 	local hideCalls = 0

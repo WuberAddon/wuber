@@ -49,7 +49,7 @@ local function markOn(client, name)
 	end
 end
 
-test("baller stack: on a nameplate the shades sit above the VIG crown, and move up when it comes later", function()
+test("baller stack: on a nameplate the shades sit above the founder's crown, and move up when it comes later", function()
 	local w = T.newWorld()
 	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	T.rider(w, TESTCHAR)

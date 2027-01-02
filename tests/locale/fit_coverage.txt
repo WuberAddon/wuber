@@ -341,7 +341,6 @@ drawn	Cards
 drawn	Cast Scroll of Liminal Passage during a summon
 drawn	Change
 drawn	Change Mage
-drawn	Change it in the Helper, then type /reload.
 drawn	Change summoners
 drawn	Change this any time in Settings (Advanced): %s
 drawn	Change this any time in Settings: %s
@@ -371,6 +370,7 @@ drawn	Click to add
 drawn	Click to see this driver.
 drawn	Click to see your month
 drawn	Click what you want Wuber to do.
+drawn	Clicker
 drawn	Clickers
 drawn	Clickers offline: %s
 drawn	Clickers offline: log in %s to summon riders.
@@ -523,7 +523,6 @@ drawn	Frost
 drawn	Full
 drawn	GLOW UP
 drawn	GLOWING
-drawn	Get Wuber Helper
 drawn	Get summoned to %s
 drawn	Gift
 drawn	Gift ride
@@ -559,7 +558,7 @@ drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat.
-drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
+drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), one thank-you whisper to your driver after you pay (change or switch off in Settings), and one whisper to a rider when you gift their ride. Every other line waits for your click, unless you switched it on in Messages.
 drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
 drawn	High
 drawn	Hob and Fennel log off for dinner. A rider is waiting. What now?
@@ -666,7 +665,6 @@ drawn	Mages deliver conjured water and food to you.
 drawn	Main window
 drawn	Make %s the leader: only the leader can invite.
 drawn	Make a report to copy. Nothing is sent.
-drawn	Make sure it is running (look for its icon by your clock), then type /reload.
 drawn	Map
 drawn	Map pins %s · minimap %s
 drawn	Mark as paid
@@ -739,12 +737,14 @@ drawn	No driver yet
 drawn	No drivers match that
 drawn	No drivers online
 drawn	No flight discovered here yet.
+drawn	No invite has come yet
 drawn	No moving it by accident.
 drawn	No need to tell them about it
 drawn	No note
 drawn	No place called %s
 drawn	No rides with you yet
 drawn	No settings match
+drawn	No summon has come yet
 drawn	No summoning spell on this Warlock
 drawn	No thanks
 drawn	No tip
@@ -758,6 +758,7 @@ drawn	Nobody
 drawn	Nobody blocked
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
+drawn	Nobody else goes to %s right now. You can keep waiting or cancel.
 drawn	Nobody goes there yet. Drivers see what you'd like to pay.
 drawn	Nobody in your group can invite. Make yourself group leader.
 drawn	Nobody in your group yet. Invite your friends, then they show here. Or add a name below.
@@ -841,7 +842,6 @@ drawn	Open for a while to see what you make an hour.
 drawn	Open my shift
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
-drawn	Open the Helper from its icon by your clock, tick this character, then type /reload.
 drawn	Open trade
 drawn	Open up
 drawn	Open with my crew on call
@@ -892,7 +892,6 @@ drawn	Pick it up
 drawn	Pick summoners
 drawn	Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes.
 drawn	Pick your crew
-drawn	Pick your server type in Settings, or change it in the Helper.
 drawn	Picked up!
 drawn	Pictures
 drawn	Ping drivers
@@ -976,6 +975,7 @@ drawn	Ride streak
 drawn	Rider?
 drawn	Riders asked for summons at this hour while you were closed.
 drawn	Riders can see you
+drawn	Riders can still find you
 drawn	Riders can't see you
 drawn	Riders order from you, and you set your own fee.
 drawn	Riders pay the Warlock who summons them
@@ -1082,6 +1082,7 @@ drawn	Skip them
 drawn	Skip: I'm happy with the defaults
 drawn	Small
 drawn	Small, Medium, Large, or a size made for your screen.
+drawn	So new riders can find you.
 drawn	Some movement.
 drawn	Some pages open out to two panes.
 drawn	Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?
@@ -1160,6 +1161,7 @@ drawn	Tell us what would make Wuber better.
 drawn	Ten Riders
 drawn	Test
 drawn	Thank you for riding with %s
+drawn	Thank-you alerts
 drawn	Thank-yous
 drawn	Thanks
 drawn	Thanks for rating
@@ -1219,6 +1221,7 @@ drawn	This is Wuber's own block list, not the game's ignore list. Every block sh
 drawn	This is a suggested split, not a promise of payment.
 drawn	This is my alert window
 drawn	This is my own character
+drawn	This line isn't moving
 drawn	This ride didn't work out
 drawn	This week so far
 drawn	Three in a Row
@@ -1230,7 +1233,6 @@ drawn	Time to pay
 drawn	Tips
 drawn	Tips %s · flight offers %s
 drawn	To %s
-drawn	To stop the note that says a newer Wuber is out, type /wuber updates off.
 drawn	Today
 drawn	Today's takings · %s
 drawn	Tonight's goal
@@ -1271,8 +1273,6 @@ drawn	Unpaid Intern
 drawn	Up to 6 stacks (one trade)
 drawn	Usually %s
 drawn	Usually here %s
-drawn	VIG
-drawn	Very Important Geezer
 drawn	WUBER HOUR
 drawn	WUBER HOUR at 4:20
 drawn	Wait for them
@@ -1314,6 +1314,7 @@ drawn	What happened?
 drawn	What riders see about you
 drawn	What would this line do?
 drawn	What you need
+drawn	When a rider only says thank you.
 drawn	When full
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
@@ -1322,7 +1323,7 @@ drawn	Where riders are waiting or asking
 drawn	Where to get Wuber
 drawn	Where to?
 drawn	Which server type are you on?
-drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
 drawn	While you are open with "Guild rides on the house" on, every Wuber user on your realm and faction can also see that guildies who book you with Wuber ride free.
 drawn	Whisper
 drawn	Whisper %s
@@ -1353,9 +1354,6 @@ drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · wuber.io /wuber opens this app.
 drawn	Wuber Eats: on/off
 drawn	Wuber Helper is a free Windows app that keeps the driver list fresh on every layer.
-drawn	Wuber Helper is installed, but no character is ticked in it.
-drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's server type yet.
-drawn	Wuber Helper is running, but its list is for %s; this character is %s.
 drawn	Wuber answers riders and thanks your driver for you. Settings can turn both off.
 drawn	Wuber can't send messages right now. It keeps trying; drivers' adverts in chat still show.
 drawn	Wuber channel (optional)
@@ -1395,6 +1393,7 @@ drawn	You asked for %s · %s
 drawn	You blocked %s. Yes unblocks them.
 drawn	You can claim a Pioneer Driver place.
 drawn	You can close this window. The big button stays on screen and keeps hosting.
+drawn	You can keep waiting or try another driver.
 drawn	You can make
 drawn	You can open for riders once two clickers are in your group.
 drawn	You found %s in "Heard in chat"
@@ -1438,7 +1437,6 @@ drawn	Your %s in Azeroth
 drawn	Your %s in short
 drawn	Your Mage comes to you. Your spot is shared with them until the order ends.
 drawn	Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready.
-drawn	Your Wuber Helper is out of date: wuber.io/helper
 drawn	Your Wuber Helper isn't updating. Is it running?
 drawn	Your badge
 drawn	Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast.
@@ -1454,7 +1452,6 @@ drawn	Your message
 drawn	Your messages aren't getting through
 drawn	Your messages come back
 drawn	Your name
-drawn	Your name ships in the next Wuber release so new riders can find you.
 drawn	Your next big-button click whispers how to get Wuber
 drawn	Your note
 drawn	Your note · %s

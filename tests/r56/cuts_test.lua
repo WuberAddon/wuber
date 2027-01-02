@@ -71,7 +71,8 @@ local CUTS = {
 	},
 	{
 		label = "#268: the bounty card's Custom pick is not cut",
-		screens = { "home_bounty", "inflight" },
+		screens = { "home_bounty" },
+		gone = { "inflight" }, -- (4.2.1) the card with the Wuber Helper's address was the last screen of that name
 		patterns = { "Confirm%.lua:%d+.-\"Custom\"" },
 		kind = "cut",
 		fmt = "what",
@@ -176,6 +177,12 @@ for _, entry in ipairs(CUTS) do
 				local n = 0
 				for _, shot in ipairs(runs[cfg.id].shots) do if shotMatches(shot, { screen }) then n = n + 1 end end
 				ok(n > 0, cfg.id .. ": " .. screen .. " was on screen")
+			end
+			for _, screen in ipairs(entry.gone or {}) do
+				local n = 0
+				for _, shot in ipairs(runs[cfg.id].shots) do if shotMatches(shot, { screen }) then n = n + 1 end end
+				for _, s in ipairs(Run.declaredList()) do if shotMatches(s.id, { screen }) then n = n + 1 end end
+				eq(n, 0, cfg.id .. ": " .. screen .. " is no screen any more, drawn or declared")
 			end
 			local hits = {}
 			for _, h in ipairs(runs[cfg.id].hits) do

@@ -6,7 +6,7 @@
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 no version look". Without the release tags: SKIP.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 local release = dofile(T.dir .. "/lib/release_dir.lua")(T)
 local SPOT, ANA, RIDER = "Ratchet", "Ana Smith", "Gold Rider"
@@ -70,12 +70,7 @@ for _, ver in ipairs(EVERY) do
 		local W = c.W
 		for _, known in ipairs({ false, true }) do
 			if known and W.SetRuleset then W.SetRuleset("EU-PvE") end
-			if known and W.VigProof then
-				V.use(W)
-				W.db.vigProofs = { [W.myKey] = "1.x" }
-				W.VigProof() -- (it has looked at its saved proof before the test's key was there: that answer goes)
-				V.give(W)
-			end
+			if known then S.claim(W) end -- (with the gold mark, a release that knew one)
 			for k = 1, 8 do
 				i, state = k, ({ "open", "busy", "paused" })[k % 3 + 1]
 				W.Char().driverNote = WORDS[k % 4 + 1]
@@ -167,7 +162,7 @@ local function world(seed)
 	local w = T.newWorld({ seed = seed or 31 })
 	Swarm.fastClock(w)
 	local r = T.rider(w, RIDER)
-	V.use(r.W)
+	S.knows(r.W)
 	T.settle(w)
 	r.W.UI.Show("home")
 	w:advance(2)
@@ -190,7 +185,7 @@ local function text(f, o)
 end
 local function say(w, r, name, t, how, wait)
 	how = how or "CHANNEL"
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	w:inject(name, t, how, how == "WHISPER" and r or nil)
 	w:advance(wait or 30)
 end
@@ -302,7 +297,7 @@ test("299 no version look: a ride asked for goes on, and the rider can still end
 end)
 
 test("299 no version look: misfits only after a long quiet time, for both reasons: the first is one, the second is two, one that fits ends it", function()
-	local odd = { ["no version"] = {}, ["an older version and the proof"] = { [11] = "2.9.5", [25] = "1", [34] = "1" } }
+	local odd = { ["no version"] = {}, ["an older version and field 34"] = { [11] = "2.9.5", [25] = "1", [34] = "1" } }
 	for what, f in pairs(odd) do
 		for _, quiet in ipairs({ 60, 720, 3600 }) do
 			for _, how in ipairs({ "WHISPER", "CHANNEL" }) do
@@ -340,12 +335,7 @@ test("299 no version look: a driver who updates or steps back in the middle of a
 			local function drive()
 				c.W.SetLocalDriver(function() return { dest = SPOT, mapID = 1413, x = 0.62, y = 0.37, price = PRICE, service = "Ana Rides", state = "open", team = 1, seats = 4, queue = 0 } end)
 				if c.W.SetRuleset then c.W.SetRuleset("EU-PvE") end
-				if c.W.VigProof then
-					V.use(c.W)
-					c.W.db.vigProofs = { [c.W.myKey] = "1.x" }
-					c.W.VigProof()
-					V.give(c.W)
-				end
+				S.claim(c.W)
 				c.W.SendBeacon()
 			end
 			drive()

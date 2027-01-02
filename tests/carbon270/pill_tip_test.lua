@@ -16,7 +16,7 @@ local SKIP = {
 local GIFT = {
 	"Gift this ride",
 	"Wuber pays no fare for this ride.",
-	"No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it.",
+	"No pay reminder, nobody is blocked. They're told you gifted it: in Wuber if they booked there, or by whisper if they whispered you.",
 	"Adds no earnings. If they use Wuber, it can still count toward your rank.",
 }
 

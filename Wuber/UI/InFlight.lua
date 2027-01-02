@@ -1,14 +1,13 @@
 -- Module: UI.InFlight
--- Purpose: two small things the player opens: Wuber Helper's web address to copy (a card, from a click), and "Which server type are you
---   on?", a row on Ride home for the servers whose type nobody has told Wuber yet.
+-- Purpose: "Which server type are you on?", a row on Ride home for the servers whose type nobody has told Wuber yet.
 --   (3.0.0) The cards that once came by themselves from this file are gone: the offer while you fly, "Find drivers faster", "Get Wuber
 --   Helper", the Mage tip and the card with the realm question. The realm question's names stay on UI.Bird's module table.
--- API: Mod.Data, Mod.Acts, Mod.Kept, UI.HelperCopyBox, UI.HideHelperCopy, UI.ShowHelperCopy; the block home/realm (UI.Block)
--- Internals: divide, signal, realm (the row's parts)
+-- API: Mod.Data, Mod.Acts, Mod.Kept; the block home/realm (UI.Block)
+-- Internals: divide, realm (the row's parts)
 -- Sets: UI.Bird's RealmAskWhy (why the row does not show: nil while it does), RealmAskCard (the row), RealmAskPick
 -- Uses: UI.Kit, UI.Bird
--- Later: Theme.Stack (T.Column, T.Changed), UI.Rider.Home (where the row stands)
--- Events: listens login, Listen SETTINGS, MAYOPEN_CLOSED, PAGE; fires (none)
+-- Later: Theme.Stack (T.Column), UI.Rider.Home (where the row stands)
+-- Events: listens login, Listen SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/v3_inflight/data_test.lua, tests/v3_inflight/draw_test.lua
 -- From: new in Wuber 2.4 (part 6)
@@ -22,14 +21,13 @@ local INNER = KitMod.INNER
 local T = W.Theme
 local UI = W.UI
 
-local HELPER_URL = "wuber.io/helper"
 local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
 	{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
 
 -- What they show now: the argument of Mod.Data for each. Only the rules under [end] and the acts change it.
 --   realm   open (true once the row was clicked: the choices stand under it); region ("EU" or "US") and typ as the player tapped them;
 --           saidRegion and saidType: what stands lit before that, from what others here say
-Mod.Kept = { copy = { view = "copy" }, realm = { view = "realm" } }
+Mod.Kept = { realm = { view = "realm" } }
 
 -- [data]
 
@@ -42,7 +40,7 @@ local function divide(text)
 	return one or text, two
 end
 
--- Mod.Data(arg, out) -> out: title, line (the quiet one under it). copy: address. realm: open, region, types (one offer each) and quiet
+-- Mod.Data(arg, out) -> out: title, line (the quiet one under it). realm: open, region, types (one offer each) and quiet
 -- (Not now). arg: one of Mod.Kept.
 local view = {}
 function Mod.Data(arg, out)
@@ -50,10 +48,6 @@ function Mod.Data(arg, out)
 	out.view = arg.view
 	view[arg.view](arg, out)
 	return out
-end
-
-function view.copy(_, out)
-	out.title, out.line, out.address = W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."], HELPER_URL
 end
 
 function view.realm(arg, out)
@@ -119,93 +113,6 @@ end
 
 -- [draw]
 
--- The address to copy is a UI.Float card: a picture at the left, one large line, a quiet line under it, and the address in a field.
-local WIDE_W, PIC = 340, 58
-local X_ROOM = 26 -- what the first line leaves free for the x
-
--- (the picture: the signal bars, which the Helper's list fills, on a soft disc)
-local function signal(parent)
-	local p = CreateFrame("Frame", nil, parent)
-	p:SetSize(PIC, PIC)
-	p.disc = T.Circle(p, PIC, "accent", "BACKGROUND")
-	p.disc:SetAllPoints(p)
-	T.OnTheme(p.disc, function(self) self:SetVertexColor(T.RGB("accent", 0.18)) end)
-	p.disc:SetVertexColor(T.RGB("accent", 0.18))
-	p.icon = T.Icon(p, "signal", 26, "accent", "ARTWORK")
-	p.icon:SetPoint("CENTER", p, "CENTER", 0, 0)
-	return p
-end
-
--- The picture, and beside it the words. It starts at the card's top edge, beside the x; c.air holds its room in the column of UI.Float.
-local function head(c)
-	local pad, gap = T.Look("pad.card"), T.Look("gap.usual")
-	local h = CreateFrame("Frame", nil, c.card)
-	c.pic = signal(h)
-	local side = PIC + gap
-	local words = CreateFrame("Frame", nil, h)
-	local col = T.Column(words, { pad = 0, gap = "gap.usual", width = WIDE_W })
-	c.text = T.Text(col.body, "heading", "white", "LEFT", "bold")
-	c.line = T.Text(col.body, "body", "quiet", "LEFT", "medium")
-	local free = CreateFrame("Frame", nil, col.body)
-	free:SetSize(X_ROOM, 1)
-	col:Add(col:Row({ c.text, free }, { fill = c.text, gap = 0 }))
-	col:Add(c.line)
-	function h.Fit(_, width)
-		local wide = width - side
-		local tall = col:Fit(wide)
-		local all = math.max(PIC, tall)
-		h:SetSize(width, all)
-		words:SetSize(wide, tall)
-		T.PlaceOnce(words, "TOPLEFT", h, "TOPLEFT", side, -math.floor((all - tall) / 2))
-		T.PlaceOnce(c.pic, "TOPLEFT", h, "TOPLEFT", 0, -math.min(math.floor((all - PIC) / 2), gap))
-		return all
-	end
-	c.head = h
-	h:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -pad)
-	c.air = CreateFrame("Frame", nil, c.column.body)
-	c.air:SetSize(1, 1)
-	local above = pad + c.x:GetHeight() - 4 -- (how far under the head's top the column's first part stands)
-	function c.air.Fit(_, width) return math.max(1, h:Fit(width) - above) end
-	c.column:Add(c.air)
-end
-
--- a web address to copy: always the whole address, and all of it selected
-local function address(c)
-	local f
-	local function whole()
-		f:SetText(c.wuberShown.address)
-		pcall(f.edit.HighlightText, f.edit)
-	end
-	f = T.Field(c.column.body, WIDE_W, 34, { max = 64, size = "body", get = function() return c.wuberShown and c.wuberShown.address end,
-		onChange = whole, onEscape = function() c:Hide() end })
-	pcall(f.edit.HookScript, f.edit, "OnMouseUp", whole)
-	T.Tip(f.edit, W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."])
-	c.box, c.edit = f, f.edit
-	function c.Select()
-		whole()
-		pcall(f.edit.SetFocus, f.edit)
-		whole()
-	end
-	return f
-end
-
-local copyCard
-local function drawCopy()
-	if not copyCard then
-		copyCard = UI.Float("WuberHelperCopyBox", { near = "window", layer = "DIALOG", width = WIDE_W })
-		head(copyCard)
-		copyCard.column:Add(address(copyCard), { gap = "gap.big" })
-	end
-	local c = copyCard
-	local d = Mod.Data(Mod.Kept.copy)
-	if T.Changed(c, d, { "title", "line", "address" }) then
-		c.text:SetText(d.title)
-		c.line:SetText(d.line)
-	end
-	c.column:Layout()
-	return c:Open(true)
-end
-
 -- The realm question on Ride home: one quiet row; a click on it brings the two choices and Not now under it.
 local realm = {}
 function realm.build(parent)
@@ -242,34 +149,6 @@ end
 -- [end]
 
 ---------------------------------------------------------------------------
--- The Wuber Helper's web address, from a click
----------------------------------------------------------------------------
-
-local copyWinHooked
-
-function UI.HelperCopyBox() return copyCard end
-function UI.HideHelperCopy() if copyCard then copyCard:Hide() end end
-
-function UI.ShowHelperCopy()
-	local new = not copyCard
-	drawCopy()
-	-- Escape closes it also when the address is not being typed in (with the gamepad UI that list would close it at once)
-	local special = rawget(_G, "UISpecialFrames")
-	if new and type(special) == "table" and not (type(W.GamepadUI) == "function" and W.GamepadUI()) then
-		table.insert(special, "WuberHelperCopyBox")
-	end
-	if not copyWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
-		copyWinHooked = true
-		pcall(UI.state.win.HookScript, UI.state.win, "OnHide", function() UI.HideHelperCopy() end)
-	end
-	copyCard.Select()
-	return copyCard
-end
--- (a fight, a cinematic or another page puts it away, as in 2.9)
-W.Listen("MAYOPEN_CLOSED", UI.HideHelperCopy)
-W.Listen("PAGE", UI.HideHelperCopy)
-
----------------------------------------------------------------------------
 -- (2.8.2) "Which server type are you on?": the question
 -- The game names no realm on WoW Forever, and Wuber knows a server's realm type from the player's pick, its memory, the
 -- founders' servers or the Wuber Helper's servers table (Core.Base W.Ruleset).
@@ -282,7 +161,7 @@ W.Listen("PAGE", UI.HideHelperCopy)
 -- W.HeardRealmClaim), is a suggestion: that region is lit and that type marked, and the player answers it.
 -- What fewer say lights nothing; nor does Wuber pick a region of its own. With a region lit one tap on the type is the answer.
 -- (2.9.6) The type of the Helper's one list ("helperlist") is the weakest guess: the list may be for another character. Then
--- it is asked too, also with drivers listed (VIG proofs, the channel's memory and the right Helper list hang on the answer).
+-- it is asked too, also with drivers listed (the channel's memory and the right Helper list hang on the answer).
 -- (2.9.8) And once more when others on this server say another type than the player tapped (W.RulesetDoubt): theirs is marked. The same
 -- tap again stands.
 ---------------------------------------------------------------------------

@@ -36,6 +36,7 @@ local function other(w, name, o)
 		"", o.ver or "3.0.0", "", "0", "1", "", "1" }) do f[i] = v end
 	if o.ahead then f[30] = tostring(o.ahead) end
 	if o.hour then f[35] = "1" end
+	if o.mark then f[27], f[36] = "1", "1" end -- (fields 25 and 34: the gold mark of an older release, and its proof)
 	w:inject(name, table.concat(f, "~"), "CHANNEL", nil, nil, w.channel)
 	w:advance(0.1)
 end
@@ -141,9 +142,8 @@ end)
 
 test("call: marks, WUBER HOUR, close fares and very low ones stand as in a rider's booking", function()
 	-- three free drivers stand before me, or not: then the first try gets no offer, or one
-	local function answers(own, others, prepare)
+	local function answers(own, others)
 		local w, d = driver(own)
-		if prepare then prepare(d.W) end
 		for i = 1, 3 do
 			local o = {}
 			for k, v in pairs(others) do o[k] = v end
@@ -158,13 +158,12 @@ test("call: marks, WUBER HOUR, close fares and very low ones stand as in a rider
 		T.clean(w)
 		return n
 	end
-	local function vig(W) W.IsVig = function(k) return tostring(k):find("driver", 1, true) ~= nil end end
 	eq(answers({ price = 40000 }, { price = 20000 }), 0, "4g against three at 2g")
 	eq(answers({ price = 20000 }, { price = 40000 }), 6, "2g against three at 4g")
 	local close = answers({ price = 30000 }, { price = 20000 })
 	ok(close > 0 and close < 7, "3g against three at 2g is close: my turn now and then (" .. close .. " of 6)")
-	eq(answers({ price = 10000 }, { price = 60000 }, vig), 6, "three with a proven mark, dearer: a mark is no turn (3.0.0)")
-	eq(answers({ price = 30000 }, { price = 110000 }, vig), 6, "... nor above ten gold")
+	eq(answers({ price = 10000 }, { price = 60000, ver = "3.0.3", mark = true }), 6, "three with an older release's gold mark, dearer: a mark is no turn")
+	eq(answers({ price = 30000 }, { price = 110000, ver = "3.0.3", mark = true }), 6, "... nor above ten gold")
 	eq(answers({ price = 20000 }, { price = 6000 }), 6, "three under 1g come after me")
 	eq(answers({ price = 20000 }, { price = 20000, state = "busy" }), 6, "busy ones do not count")
 	eq(answers({ price = 20000 }, { price = 20000, ahead = 1 }), 6, "nor those with a rider waiting")
@@ -248,7 +247,7 @@ test("call: a driver passes a call on to the three best they know, once", functi
 		local f = T.fields(e)
 		if f[7] == "w" then
 			to[#to + 1] = e.target
-			eq(table.concat({ f[6], f[8], f[9], f[10], f[11], f[12], f[13] }, "~"), "Ratchet~2~3.0.0~ab12~~Ann Rider~1", "as it came, with the caller's name")
+			eq(table.concat({ f[6], f[8], f[9], f[10], f[11], f[12], f[13] }, "~"), "Ratchet~2~3.0.0~ab12~~Ann Rider~", "as it came, with the caller's name, and no wish for a mark's proof")
 		end
 	end
 	table.sort(to)
@@ -295,14 +294,21 @@ test("call: one that was passed on is answered to the caller, and a bad name gai
 	T.clean(w)
 end)
 
-test("call: the proof of a mark goes right behind the offer when it is wanted", function()
+test("call: an older version wants the proof of a mark along with the offer: it gets the offer, and nothing else", function()
 	local w, d = driver()
-	local got
-	d.W.Mod("Net.Vig").asked = function(addr, key, f, soon) got = { addr, key, f[11], soon } end
-	call(w, "Ann Rider")
-	eq(got, nil, "not wanted")
-	call(w, "Ben Rider", { proof = "1" })
-	eq(got and table.concat({ got[1], got[2], got[3], tostring(got[4]) }, "~"), "Ben Rider~ben rider~1~true", "wanted")
+	local function got(name)
+		local kinds = {}
+		for _, e in ipairs(w:messages(nil, NAME, "WHISPER")) do
+			if tostring(e.target):find(name, 1, true) then kinds[#kinds + 1] = T.fields(e)[1] end
+		end
+		return table.concat(kinds, " ")
+	end
+	call(w, "Ann Rider", { ver = "3.0.3", wait = 15 })
+	call(w, "Ben Rider", { ver = "3.0.3", proof = "1", id = "ab13", wait = 15 })
+	eq(got("Ann Rider"), "D", "control: a call without the wish")
+	eq(got("Ben Rider"), "D", "with it")
+	eq(d.W.Mod("Net.Call").stats.offers, 2, "both counted")
+	eq(#w.errors, 0, tostring(w.errors[1]))
 	T.clean(w)
 end)
 

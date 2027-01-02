@@ -1,7 +1,6 @@
 -- Version 3, the driver list on Home: the rows as drawn, what a click does, what a redraw touches. Loaded by tests/run.lua.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
 
 local function words(fs) return fs.wuberText or fs:GetText() or "" end
 local function done(w)
@@ -188,12 +187,11 @@ end)
 
 test("v3 drivers rows: a special row lies on its card, and an unknown style on the usual one", function()
 	local w, _, W, hear, show = rider()
-	V.mark(W, "Mia Runner")
-	hear("Mia Runner", "Undercity", 12500)
+	hear("Mia Runner", "Undercity", 12500, { wuberHour = true })
 	hear("Bob Stone", "Ratchet", 13000, { wuberHour = true })
 	hear("Nia Walker", "Ratchet", 13000)
 	local rows = show()
-	eq(rows["mia runner"].cardKind, "vig")
+	eq(rows["mia runner"].cardKind, "gold")
 	ok(rows["mia runner"].card:IsShown())
 	eq(rows["bob stone"].cardKind, "gold")
 	eq(rows["nia walker"].card, nil, "a plain row has none")
@@ -202,7 +200,7 @@ test("v3 drivers rows: a special row lies on its card, and an unknown style on t
 	local it = Cards.RowInto({ id = "nia walker" }, W.UI.Driver("nia walker"))
 	it.kind = "nothing the look knows"
 	Cards.PaintRow(rows["nia walker"], it)
-	eq(rows["nia walker"].cardKind, "vig")
+	eq(rows["nia walker"].cardKind, "gold")
 	done(w)
 end)
 

@@ -1,5 +1,5 @@
 -- tests/v3_engine/driver_list_test.lua: the driver list's engine part (from the unfinished 2.9.x list): W.DriverList.PlaceGroups, the
--- drivers of a list gathered by place for a long list, and W.DriversSorted asking about VIG once a driver. No screen uses the groups yet.
+-- drivers of a list gathered by place for a long list, and the order of W.DriversSorted. No screen uses the groups yet.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -149,7 +149,7 @@ test("v3 engine: an entry that is no driver is passed over: the others keep thei
 	T.clean(w)
 end)
 
--- The order W.DriversSorted has always had, written out here ((3.0.0) without VIG, which moves nobody): an open driver in WUBER HOUR, the fare, WUBER HOUR, the founder,
+-- The order W.DriversSorted has always had, written out here: an open driver in WUBER HOUR, the fare, WUBER HOUR, the founder,
 -- then (2.9.6) this player's own steady number for each driver, where the name stood before.
 local function reference(number)
 	return function(a, b)
@@ -165,26 +165,21 @@ local function reference(number)
 	end
 end
 
-test("v3 engine: W.DriversSorted has the order it had, with VIG drivers and without, and never asks who is one", function()
+test("v3 engine: W.DriversSorted has the order it had", function()
 	local w, W = world()
-	local vig, calls = {}, 0
-	W.IsVig = function(key) calls = calls + 1 return vig[key] == true end
 	local x = 11
 	local function roll(n) x = (x * 16807) % 2147483647 return x % n end
 	for round = 1, 6 do
 		local want = {}
-		W.drivers, vig = {}, {}
+		W.drivers = {}
 		for i = 1, 40 do
 			local key = ("drv %02d"):format(i)
 			local d = driver(key, "Ratchet", roll(3) == 0 and "busy" or "open", 5000 + roll(4) * 500, { wuberHour = roll(4) == 0 or nil, creator = roll(9) == 0 or nil })
 			d.name = ("Lock %d"):format(roll(12))
 			W.drivers[key], want[i] = d, d
-			if round > 1 and roll(5) == 0 then vig[key] = true end
 		end
 		table.sort(want, reference(W.TieRank))
-		calls = 0
 		local got = W.DriversSorted()
-		eq(calls, 0, "no question about the mark")
 		eq(#got, 40, "all of them")
 		for i = 1, 40 do eq(got[i].key, want[i].key, "round " .. round .. ", place " .. i) end
 	end

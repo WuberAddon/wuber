@@ -29,7 +29,6 @@ local function drivers(g)
 	W.Fire("DRIVERS")
 end
 
-local REFUSED = "The game won't let you into Wuber's channels. Log out to the character screen and back in."
 local function setUp(g)
 	local W, d, today = g.W, g.data or {}, g.env.GetServerTime()
 	W.SetAdvanced(d.simple ~= true)
@@ -66,7 +65,8 @@ local function setUp(g)
 	for i = 1, d.hours and 6 or 0 do W.db.rides[i] = { driver = "Kit Marsh", driverKey = "kit marsh", dest = "Orgrimmar", price = 10000, at = today - (7 - i) * 86400 } end
 	if d.raid then W.Drive.RaidHere = function() return d.raid end end
 	if d.bounty then W.Bounty.Mine = function() return { place = d.bounty, copper = 5000, at = g.env.time() - 240, sends = 1 } end end
-	if d.note then W.ChannelNote = function() return W.L[d.note == true and "Wuber isn't on its channel. It keeps trying; whispers still work." or d.note], d.note == REFUSED and "refused" or "off" end end
+	if d.note then W.ChannelNote = function() return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], "kept" end end
+	if d.refused then W.ChannelNote, W.OnNetwork = function() return nil, "refused" end, function() return false end end
 	if d.heard then
 		local list = {}
 		for i = 1, d.heard do list[i] = { key = "seller" .. i, name = PEOPLE[i][1], place = PEOPLE[i][2], price = i % 2 == 1 and PEOPLE[i][3] or nil,
@@ -157,7 +157,7 @@ return {
 		{ id = "raidcoming", title = "asked the raid leader, and it is the player's turn", data = { drivers = 3, raid = { runner = "Rae Holt", place = "Molten Core", queued = true, state = "summoning", position = 1, pos = 1 } },
 			after = look, shows = { "Your summon is coming", "Cancel request" } },
 		{ id = "note", title = "the chat channels are in the way", data = { drivers = 3, note = true }, after = look, shows = { ONLINE } },
-		{ id = "refused", title = "every chat channel refused the player", data = { note = REFUSED }, after = look, shows = { REFUSED } },
+		{ id = "refused", title = "every chat channel refused the player", data = { refused = true }, after = look, shows = { "Searching..." } },
 		{ id = "restart", title = "an update waits for a new start of the game", data = { drivers = 3, restart = true }, after = look, shows = { ONLINE, "Restart the game to finish updating Wuber." } },
 		{ id = "restartempty", title = "nobody online, and an update waits", data = { restart = true }, after = look, shows = { NOBODY, "Restart the game to finish updating Wuber." } },
 		{ id = "whereto_restart", views = { "folded" }, title = "Where to? while an update waits, with a Mage and Stowaways", data = { drivers = 4, simple = true, eats = 1, restart = true, stow = { "Feralas", "Durotar", "Mulgore" } },

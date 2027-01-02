@@ -49,14 +49,15 @@ local function hungry(bare)
 end
 
 for _, bare in ipairs({ false, true }) do
-	test("v3 engine: a hungry player with the window shut hears the Mages, " .. (bare and "also when the Eats screens are gone" or "as before"), function()
+	test("v3 engine: a hungry player joins no name with the window shut (3.0.4), and hears the Mages once it is open" .. (bare and ", also when the Eats screens are gone" or ""), function()
 		local w, _, b = hungry(bare)
 		local Eats = b.W.Eats
 		eq(Eats.Listening(), false, "not low: not listening")
 		b.player.health, b.player.healthMax = 30, 100
-		ok(until_(w, 30, function() return b.W.OnNetwork() end), "low: the channel name is joined")
-		eq(Eats.Listening(), true, "listening")
+		ok(not until_(w, 60, function() return b.W.OnNetwork() end), "low: no channel name of ours")
+		eq(Eats.Listening(), true, "control: low, and could use a Mage")
 		eq(Eats.Low(), true, "because the player is low")
+		b.W.UI.Show("home")
 		ok(until_(w, 90, function() return #Eats.OpenCouriers() == 1 end), "and the Mage is heard")
 		local c = Eats.OpenCouriers()[1]
 		eq(tostring(Eats.CourierOffers(c, "water")) .. " " .. tostring(Eats.CourierOffers({ water = 5, food = 0 }, "water")) .. " "

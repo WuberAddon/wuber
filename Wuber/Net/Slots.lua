@@ -8,16 +8,19 @@
 --   card: it also comes to a player whose saved data say "tips off" (2.9.10 wrote that for everyone; there is no switch any more).
 --   (2.8) W.ChannelNote: the one calm line the window shows while Wuber cannot get on its own channel (the chat list is
 --   full, or it is kept off longer than the normal wait). (3.0) A clock follows it, asking changes nothing; nothing is joined or left.
---   (3.0.0) "refused": every name it may try refused the player (Net.ChannelSlots shutOut). Only a full log out clears them, so the
---   line says that, and the clock says it once in chat too: a driver may have only the big button on the screen.
--- API: W.FreeChannelSlots, W.ChannelNote
+--   (4.2.1) "refused": the game refuses the player Wuber's names (Mod.refused). No words for it, in the window or in chat: the old line told the player to
+--   log out, which mended nothing and cost a driver every other channel held. Those channels, whispers and the lists that others pass on still bring
+--   riders and drivers together, and Wuber keeps trying by itself.
+-- API: W.FreeChannelSlots, W.ChannelNote, Mod.refused
 -- Internals: SLOTS (the constants)
 -- Uses: Core.Base, Core.Runtime
--- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester, shutOut): read only, on the clock
+-- Later: Net.Base (isOurChannel, turnedAway), Net.Channels (mayJoin, isName, Names, state), Net.ChannelSlots (on, inUse, tester, shutOut):
+--   read only, on the clock and for UI.Driver.Reach
 -- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string), PLAYER_ENTERING_WORLD
 --   (a login or /reload starts the quiet time again); W.OnLogin, W.AfterCombat
 -- Standalone: no
--- Test: tests/net/slot_words_265_test.lua, tests/net/channel_note_test.lua, tests/net/channel_stuck_300_test.lua
+-- Test: tests/net/slot_words_265_test.lua, tests/net/channel_note_test.lua, tests/net/channel_stuck_300_test.lua,
+--   tests/v304/no_red_box_test.lua
 -- From: new in Wuber 2.6.5
 --
 local _, W = ...
@@ -110,11 +113,11 @@ W.OnLogin(function() W.After(SLOTS.SETTLE, tip) end)
 local quietFrom              -- the login or /reload the quiet time counts from
 local offSince, fullSince    -- since when Wuber wants its channel and is not on it; since when the list is full as well
 local note                   -- what the window says now: "full", "refused", "kept" or nil (the clock below)
-local toldRefused = false    -- "refused" was said in chat since the login or /reload
+local refusedOff = false     -- (4.2.1) the game refused the player a name since Wuber has been off its channel
 local lookedAt               -- when the clock last looked
 
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
-	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, note = GetTime(), nil, nil, nil end
+	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, note, refusedOff = GetTime(), nil, nil, nil, false end -- (4.2.1, refusedOff: a new start)
 end)
 
 -- Whether Wuber is where it wants to be: on the channel it speaks on, or (a rider) on any of Wuber's own names.
@@ -130,6 +133,44 @@ local function onChannel(CS)
 	return false
 end
 
+-- (4.2.1) The names Wuber's channel can have for the player's faction, in small letters. They never change, so they are written down once: the question
+-- below is asked every few seconds while a driver is open, and a new list each time was memory thrown away for nothing.
+local walkNames = {} -- faction -> { [name] = true }
+local function namesOf(C)
+	local f = W.Faction() or ""
+	if not walkNames[f] then
+		walkNames[f] = {}
+		for _, name in ipairs(C.Names()) do walkNames[f][name:lower()] = true end
+	end
+	return walkNames[f]
+end
+
+-- (4.2.1) Whether one of Wuber's names stands refused in the game's own channel list. The list comes as number, name, mark, number, name, mark and so
+-- on, and is read just as it comes, without a table being made of it. A name with no mark that never refused a join can't be one: it is passed over.
+local function listRefuses(B, C, got, ...)
+	for i = 2, got and select("#", ...) or 0, 3 do
+		local name, mark = select(i, ...)
+		if (W.Plain(mark) == true or B.mayTurn(name)) and C.isName(name) and B.turnedAway(name) then return true end
+	end
+	return false
+end
+
+-- (4.2.1) Whether the game refuses the player one of Wuber's channel names now: it said so to the last join of one, one stands refused in the channel
+-- list, or a refusal is written down. (A join that the game does not answer at all is another trouble: that one keeps its words.)
+local function refusedNow()
+	local B, C, CS = netMod("Net.Base"), netMod("Net.Channels"), netMod("Net.ChannelSlots")
+	if CS.shutOut and CS.shutOut() then return true end
+	if not (B.turnedAway and B.anyTurned and C.isName and C.Names and C.state) then return false end
+	if listRefuses(B, C, pcall(GetChannelList)) then return true end
+	local names = namesOf(C) -- (not gone through: hardly ever does one of them refuse anybody)
+	for name in pairs(C.state().refused) do if names[name] then return true end end
+	return B.anyTurned(names)
+end
+
+-- (4.2.1) The answer for everybody else (UI.Driver.Reach, UI.BugText, Eats.Mage): refused now, or once since Wuber has been off its channel. Between two
+-- tries no name stands refused for a moment, and nothing has changed for the player.
+function Mod.refused() return refusedOff or refusedNow() end
+
 -- "full" (no room in the chat list for Wuber's channel), "refused" (every name it may try refused the player), "kept" (off it for
 -- longer than the normal wait) or nil. Quiet for SETTLE s after a login or /reload, and it never comes up in a fight.
 local function trouble()
@@ -141,10 +182,11 @@ local function trouble()
 		and not (walk and CS.on and CS.on() and not CS.inUse())
 	local shut = wanted and CS.shutOut and CS.shutOut() -- (before onChannel: a rider's list holds the names that refused them too)
 	if not wanted or not shut and onChannel(CS) then
-		offSince, fullSince = nil, nil
+		offSince, fullSince, refusedOff = nil, nil, false -- (4.2.1, refusedOff: on a channel again, or none is wanted: the refusal is over)
 		return nil
 	end
 	offSince = offSince or t
+	refusedOff = refusedOff or refusedNow() -- (4.2.1: remembered until Wuber is on a channel again)
 	local C, full = netMod("Net.Channels"), false
 	if walk and C.mayJoin then full = not C.mayJoin() else full = W.FreeChannelSlots() == 0 end
 	if full then
@@ -158,10 +200,6 @@ local function trouble()
 	return t - offSince >= SLOTS.SETTLE and "kept" or nil
 end
 
-local function refusedLine()
-	return W.L["The game won't let you into Wuber's channels. Log out to the character screen and back in."]
-end
-
 -- The clock: every second while something is amiss, every LOOK s while all is well. The line never comes up in a fight, and a
 -- fight that starts while it is up does not take it away and bring it back.
 local function follow()
@@ -170,19 +208,16 @@ local function follow()
 	lookedAt = t
 	local why = trouble()
 	if why and not note and W.InCombat() then return end
-	note = why
-	if why == "refused" and not toldRefused then
-		toldRefused = true
-		W.Print(refusedLine())
-	end
+	note = why -- (4.2.1: and nothing is said in chat any more: where the game refuses Wuber's names there is nothing that the player could do)
 end
 
 W.OnLogin(function() W.Every(1, follow) end)
 
--- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here; asking changes nothing.
+-- The line, in the player's language, or nil (nearly always), and why Wuber is off its channel. Every screen that shows it asks here; asking
+-- changes nothing. (4.2.1) "refused" has no line any more, only the reason: nothing there is the player's to mend.
 function W.ChannelNote()
 	if note == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], note end
-	if note == "refused" then return refusedLine(), note end
+	if note == "refused" or note == "kept" and refusedOff then return nil, "refused" end
 	if note == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], note end
 	return nil
 end

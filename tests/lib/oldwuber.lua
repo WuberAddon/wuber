@@ -19,7 +19,7 @@ local DIR = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/"):
 Old.DIR = DIR .. "/fixtures/reload"
 
 -- the packs that must be there: a missing one is an error, never a skipped proof
-Old.versions = { "2.9.0", "2.9.5", "2.9.6", "2.9.33", "3.0.0", "3.0.1", "3.0.2" }
+Old.versions = { "2.9.0", "2.9.5", "2.9.6", "2.9.33", "3.0.0", "3.0.1", "3.0.2", "3.0.3" }
 
 local function split(text)
 	local out = {}

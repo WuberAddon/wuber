@@ -404,19 +404,11 @@ end
 
 -- (the cut for 3.0: the driver's own note rows, which take W.DriverList.CleanNote and no row of the table, went from Rows.lua to Pages.lua)
 
--- (2.9.6, Net/Vig.lua: the question for a VIG proof is a send: it skips told rows. Its other line only moves a row between the
--- listed and the hidden ones, where W.IsHidden says. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
+-- (2.9.6, Net/Beacons.lua W.HeardDriver, one line for what five files asked by
 -- themselves, "is this another Wuber driver": as before a told row counts, which only means no automatic answer, no lead, no
 -- place in my queue, no "busy" mark and no thank-you card: never a toast, save, send, count, auto-pick or booking.)
--- (W.VigOther, the third line: whether a row belongs to the same sender as the proof. It compares and answers yes or no, a told
--- row included: nothing is sent, saved, counted, picked or booked by it.)
 -- (Net/Beacons.lua hourLook: takes the WUBER HOUR mark off every row when the hour is over; a told row never has one: nothing is
 -- sent, saved, counted, picked or booked.)
-READERS["Net/Vig.lua"] = 3
--- (2.9.15, Net/Vig.lua TransportMod.proofWanted, one line: whether a question that goes to this driver anyway also asks for their VIG
--- proof. A told row is left out: only somebody with the driver's own word is told so in field 11. The question goes either
--- way; nothing is saved, picked or booked.)
-READERS["Net/Vig.lua"] = READERS["Net/Vig.lua"] + 1
 -- (Net/Beacons.lua, SETTINGS "ruleset": the player picked the realm type, and the rows whose driver said another one with their own
 -- word go; a told row has no such word and stays until its driver is heard: nothing is saved, sent or counted from it)
 -- (the same place, a wrong pick put right: a row with no word of its own gets the new type, a told row too, whose type is always
@@ -452,7 +444,7 @@ READERS["Net/ChannelSpread.lua"] = 7
 -- is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 2
 
--- (2.9.8, Net/Beacons.lua W.VigStanding: asks W.DriverList.FreeOnly about the one row it is given, and reads no table. A told row can be
+-- (2.9.8, Net/Beacons.lua W.LeadStanding: asks W.DriverList.FreeOnly about the one row it is given, and reads no table. A told row can be
 -- given; it stands behind every row heard first-hand before this is asked (W.OwnWordFirst, the lists' own rule), and a booking leaves it
 -- out: nothing is sent, saved, counted, picked or booked by it.)
 READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
@@ -481,6 +473,10 @@ READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 3
 -- (3.0.0, Net/Discovery.lua Mod.placePicked: whom to ask once more at a place picked. A told row's driver is asked too, one plain question
 -- inside the usual cap, as nobody heard them say so themselves; nothing is taken from the row, saved, counted, picked or booked.)
 READERS["Net/Discovery.lua"] = READERS["Net/Discovery.lua"] + 1
+
+-- (3.0.4, Net/DriverList.lua "One group, one turn": seenTogether's caller and together read the rows of two drivers seen in my own group.
+-- A told row is left out in both: only what a driver said themselves counts. Nothing is sent, picked or booked by it.)
+READERS["Net/DriverList.lua"] = READERS["Net/DriverList.lua"] + 2
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()

@@ -9,7 +9,7 @@
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.FareFor, DR.finished, DR.SamePlace, DR.DEAL_KEEP, DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
 --   DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time),
---   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.RidesHere, Mod.HeardHere, Mod.SpeakOn at run time)
+--   Net.Beacons (Mod.Riding, Mod.LastSaid, Mod.RidesHere, Mod.HeardHere, Mod.SpeakOn at run time), Net.DriverList (FreeOnly at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -712,6 +712,7 @@ end
 -- to 2.9.5 does not. Both versions are about for a while, so exactly one still has to answer: if the old sum's lowest is a
 -- window older than 2.9.6, that window answers, as it believes too (unless its name is next door to mine and only that puts
 -- it before me: then I answer as well). Else no old window answers, and the windows from 2.9.6 on settle it among themselves.
+-- (4.2.1) A row before 2.9.6 has no turn.
 local EVEN_VER = "2.9.6"
 -- (2.9.9) THE SECOND IN LINE. A driver who takes the next rider while one is on the way says "open" all through a ride, so
 -- turns fall to them, but no whisper ever goes out during one (canReply). Their beacon tells it (Net.Beacons, Mod.Riding), so
@@ -735,6 +736,8 @@ local EVEN_VER = "2.9.6"
 -- version, when they ask again after the drivers changed: the first one closed, is off the list or says busy, or somebody
 -- opened. From 2.9.9 on also when the one who stands in did not hear the first ask (they opened after it, or were away).
 local SECOND_VER = "2.9.9"
+-- (4.2.1) Only who is free now has a turn.
+local FREE_VER = "4.2.1"
 local function oldTurnScore(askerKey, driverKey)
 	local s = askerKey .. "|" .. driverKey
 	local h = 7
@@ -898,38 +901,50 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	local older, newer, taken = {}, {}, {}
 	local BeaconsMod = W.Mod("Net.Beacons")
 	local known, rides = {}, {} -- (2.9.9: the second in line: the rows on 2.9.9, and what they told of a ride on my name)
+	local noTurn, ready = {}, {}
 	local function add(dk, old)
 		if taken[dk] then return end
 		taken[dk] = true
 		local to = old and older or newer
 		to[#to + 1] = dk
 	end
+	-- (4.2.1) A row before 2.9.6 has no turn, but for my own crew's windows. A window of an older version does as that version did.
+	local said = BeaconsMod.LastSaid()
+	local evenOnly = W.VerAtLeast(W.VERSION, FREE_VER)
+	local mates, isOld = crewDrivers()
+	local mate = {}
+	for _, dk in ipairs(mates) do mate[dk] = true end
 	for k, d in pairs(drivers) do
 		local dk = W.Str(k)
 		if dk and dk ~= "" and dk ~= myKey and type(d) == "table" and d.state == "open" then
 			local dest = W.Str(d.dest)
 			local cmp = W.CompareVersions and W.CompareVersions(d.ver, "2.4.0")
-			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) then
+			if dest and dest ~= "" and sameKnown(dest, targetPlace) and (cmp == 0 or cmp == 1) and (not evenOnly or mate[dk] or W.VerAtLeast(d.ver, EVEN_VER)) then
 				add(dk, not W.VerAtLeast(d.ver, EVEN_VER))
 				if W.VerAtLeast(d.ver, SECOND_VER) then known[dk], rides[dk] = d, BeaconsMod.RidesHere(d) end
+				if not W.DriverList.FreeOnly(d) then
+					noTurn[dk] = true
+				elseif not d.told and W.VerAtLeast(d.ver, FREE_VER) then -- (told: known only from another driver's list, so they may have closed: nobody is left waiting for them)
+					ready[#ready + 1] = dk
+				end
 			end
 		end
 	end
 	-- (#72, multibox) the player's own crew windows in my group are drivers too, whether or not their beacons reached me
 	-- (a crew's windows follow the captain's one beacon): the same turn for all of them, so exactly one answers
-	local crew, isOld, silent = {}, nil, {} -- (silent: crew windows with no beacon of their own)
-	if not isRelay then
-		crew, isOld = crewDrivers()
-		for _, dk in ipairs(crew) do
-			if not taken[dk] then silent[#silent + 1] = dk end
-			add(dk, isOld[dk])
-		end
+	local crew, silent = isRelay and {} or mates, {} -- (silent: crew windows with no beacon of their own)
+	for _, dk in ipairs(crew) do
+		if not taken[dk] then silent[#silent + 1] = dk end
+		add(dk, isOld[dk])
 	end
 	local mine, whose = myTurn(ask, myKey, older, newer)
-	local said, free = BeaconsMod.LastSaid(), false
+	local free = false
 	if said and said.state == "open" and W.VerAtLeast(said.ver, SECOND_VER) and W.Str(said.dest) and sameKnown(said.dest, targetPlace) then
 		rides[myKey] = BeaconsMod.Riding(said)
 		free = not rides[myKey] and BeaconsMod.HeardHere()
+		if W.VerAtLeast(said.ver, FREE_VER) then -- (4.2.1: my own row as the others read it)
+			if not W.DriverList.FreeOnly(said) then noTurn[myKey] = true elseif free then ready[#ready + 1] = myKey end
+		end
 	elseif not said then
 		silent[#silent + 1] = myKey
 	end
@@ -945,6 +960,16 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 			second = true
 			whose = lowest(line, function(k) return W.EvenNumber(ask .. "|" .. k) end)
 			mine = whose == myKey
+		end
+	end
+	-- (4.2.1) Only who is free now has a turn. A window that names an older version to the others does as that version did.
+	if had ~= "first" and noTurn[whose] and (not said or W.VerAtLeast(said.ver, FREE_VER)) then
+		if #ready > 0 then
+			second = true
+			whose = lowest(ready, function(k) return W.EvenNumber(ask .. "|" .. k) end)
+			mine = whose == myKey
+		elseif not mine then
+			whose = nil -- (nobody is free: nothing to remember)
 		end
 	end
 	if not mine or had == "second" then

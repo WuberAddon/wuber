@@ -116,8 +116,9 @@ for id in ("autoInvite guildHouse autoPublic autoReply writeEnglish takeTurns ch
 	.. "watchPublic watchBounty acceptUnder autoTrade remindPay allowScrollHop needShards raidsum raidclick summonCallout"):gmatch("%S+") do
 	OPT["drive." .. id] = id
 end
--- and those that are on until they are switched off:
-local OPT_ON = { ["drive.answerPortals"] = "answerPortals", ["drive.skipLowOffers"] = "skipLowOffers", ["drive.autoPause"] = "autoPause", ["drive.scrollProtection"] = "scrollProtection" }
+-- and those that are on until they are switched off (4.2.1: "Thank-you alerts" too):
+local OPT_ON = { ["drive.answerPortals"] = "answerPortals", ["drive.skipLowOffers"] = "skipLowOffers", ["drive.autoPause"] = "autoPause", ["drive.scrollProtection"] = "scrollProtection",
+	["drive.thanksAlerts"] = "thanksAlerts" }
 local VALUE = {
 	advertOnline = function() return db().advertOnline ~= false end,
 	ridersWaiting = function() return db().ridersWaiting ~= false end,
@@ -271,6 +272,9 @@ function PAGES.driving()
 		{ id = "alerts", title = W.L["Alerts"], rows = {
 			switch("ridersWaiting", W.L["Tell me when riders are waiting"], "",
 				W.L["When you are not driving and two or more riders are waiting where no driver is open, shows a gold dot on the minimap button and the Drive tab, never in combat or in an instance. Off: no dot."]), -- Tip
+			-- (4.2.1) for a driver who wants a sound only when there is something to do (Drive.Bell, DR.ThanksOnly)
+			switch("drive.thanksAlerts", W.L["Thank-you alerts"], W.L["When a rider only says thank you."],
+				W.L["Off: no sound, banner or glow when a rider only says thank you, or when the big button only has a thank-you left to send. Requests, payments, summons and problems still alert you. Set it in the window you drive with."]), -- the row's tip
 			switch("bgAlerts", W.L["Alerts in battlegrounds"], "",
 				W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."]), -- Tip
 		} },
@@ -392,8 +396,8 @@ local function ridersAndNotes()
 		rows[1] = item("riderNote", "driverNote", LW.noteName, LW.noteDesc, LW.noteTip, { max = DL.NOTE_MAX or 32, hint = LW.notePlaceholder, seen = LW.noteSeen, warn = warn })
 		rows[2] = { id = "seen", kind = "text", title = LW.seenName, sub = LW.seenShort, tip = LW.seenText }
 	end
-	rows[#rows + 1] = switch("starter", W.L["List me in Wuber's starter list"], W.L["Your name ships in the next Wuber release so new riders can find you."],
-		W.L["On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after. New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."])
+	rows[#rows + 1] = switch("starter", W.L["List me in Wuber's starter list"], W.L["So new riders can find you."],
+		W.L["New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it; a Wuber release that is already out keeps the names in its list. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."])
 	-- (Group Finder, B1) no row while W.GroupFinder.ENABLED is off; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	local gw = type(W.GroupFinder) == "table" and W.GroupFinder.ENABLED == true and W.GroupFinder.DRAFT_WORDS
 	if type(gw) == "table" then rows[#rows + 1] = switch("groupFinder", gw.settingName, gw.settingHint, gw.settingHint) end

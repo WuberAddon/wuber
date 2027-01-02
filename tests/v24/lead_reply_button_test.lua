@@ -237,7 +237,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	local targetName
 	for i = 1, 50 do
 		local cand = "Turn" .. i .. " Miller"
-		a.W.drivers[key("Other Lock")] = { state = "open", dest = "Orgrimmar", ver = "2.6.3", seen = a.W.Now() + 60 }
+		a.W.drivers[key("Other Lock")] = { state = "open", dest = "Orgrimmar", ver = "2.9.6", seen = a.W.Now() + 60 }
 		local myTurn = DR.ReplyTurn(key(cand), "Orgrimmar")
 		if not myTurn then
 			targetName = cand
@@ -246,7 +246,7 @@ test("14b reply button: skips the four auto-reply settings, strict reader, and R
 	end
 	ok(targetName ~= nil, "found name where another driver holds the turn")
 	w:advance(9)
-	a.W.drivers[key("Other Lock")] = { state = "open", dest = "Orgrimmar", ver = "2.6.3", seen = a.W.Now() + 60 }
+	a.W.drivers[key("Other Lock")] = { state = "open", dest = "Orgrimmar", ver = "2.9.6", seen = a.W.Now() + 60 }
 	sayInTrade(w, fac, targetName, "wtb summon to Orgrimmar")
 	eq(#w:whispersTo(targetName), 0, "other driver's turn: no auto whisper")
 	btn = paintLead(a, r, DR.Find(targetName))

@@ -462,7 +462,7 @@ test("baller mode: cancel, unpaid end, and driver decline clear observer and dri
 	T.clean(w)
 end)
 
-test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world stop, ReduceMotion frame 0, OnUpdate cleanup", function()
+test("baller mode: FX.OnBaller celebration, undo stop, combat/world stop, ReduceMotion frame 0, OnUpdate cleanup", function()
 	local w = T.newWorld()
 	T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)

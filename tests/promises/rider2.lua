@@ -1282,10 +1282,10 @@ return function(Hunt)
 			ctx:advance(156)
 			local own, src = ctx.W.FlightTime("Thunder Bluff", "Orgrimmar")
 			if src ~= "own" then ctx:na("the flight was not recorded (flights.flight_time_remembered says so)") end
-			hearsAbout(ctx, strangerName(ctx, 2), "thunder bluff", "orgrimmar", 60)
+			hearsAbout(ctx, strangerName(ctx, 2), "thunder bluff", "orgrimmar", 180)
 			local t, s = ctx.W.FlightTime("Thunder Bluff", "Orgrimmar")
 			if s ~= "own" or math.abs(t - own) > 1 then
-				ctx:fail("You flew Thunder Bluff to Orgrimmar yourself in 150 seconds, another user says 60, and Wuber stops using the time you flew.", ("Wuber says %s (%s)"):format(tostring(t), tostring(s)))
+				ctx:fail("You flew Thunder Bluff to Orgrimmar yourself in 150 seconds, another user says 180, and Wuber stops using the time you flew.", ("Wuber says %s (%s)"):format(tostring(t), tostring(s)))
 			end
 		end,
 	}
@@ -1308,7 +1308,7 @@ return function(Hunt)
 			if not (ctx.W.drivers and ctx.W.drivers["mia runner"]) then ctx:cannot("the driver's beacon never reached me") end
 			ctx.w:move(ctx.name, "Thunder Bluff")
 			ctx:advance(1)
-			hearsAbout(ctx, strangerName(ctx, 6), "thunder bluff", "orgrimmar", 95)
+			hearsAbout(ctx, strangerName(ctx, 6), "thunder bluff", "orgrimmar", 150)
 			ctx.W.UI.Toggle(true)
 			ctx:advance(2.5)
 			ctx.W.UI.Show("confirm", "mia runner")

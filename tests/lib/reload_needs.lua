@@ -18,11 +18,9 @@ local Old = dofile(T.dir .. "/lib/oldwuber.lua")(H)
 local Needs = { Old = Old }
 
 -- old file -> new name -> what the player sees until he restarts the game.
--- (2.9.6 was released with three new files: Core/Proof.lua and Net/Vig.lua, the VIG mark's proof, and Net/Counts.lua, how far a summon
--- count is believed. They stay files of their own here, as they are in 2.9.6 and later. Every use asks first, and what is missing
--- without them is a mark or a number on the screen, never a button, a place in a list, a price or a step of a ride: a rider who had
--- 2.9.6 running has them, tests/reload/*_295_* and *_290_* play the rides of those who had not.)
-local GOLD = "no driver has the gold VIG look, the player's own mark is not shown either, until the restart"
+-- (2.9.6 was released with a new file, Net/Counts.lua, how far a summon count is believed. It stays a file of its own here, as it is in
+-- 2.9.6 and later. Every use asks first, and what is missing without it is a number on the screen, never a button, a place in a list, a
+-- price or a step of a ride: a rider who had 2.9.6 running has it, tests/reload/*_295_* and *_290_* play the rides of those who had not.)
 local COUNT = "a summon count is shown as the other Wuber says it, until the restart; no list goes by it"
 -- (2.9.9's Net/ChannelSpread.lua, the many further channel names. Every use asks first whether it is there.)
 local GIFT = "a ride the driver gives away is told in a line at the top (UI.Moments), as in 2.9, and the page after it thanks for the ride, until the restart"
@@ -32,19 +30,20 @@ local CALL = "nothing visible: a question that names a place is answered like an
 -- (3.0.0's UI/Driver/FindClickers.lua and ICanClick.lua. The place that draws a button asks first; without the button nothing reaches its page.)
 local CLICKERS = "the button Find clickers is not there, as on a page that is not short of clickers, until the restart; Invite a friend is"
 local CANCLICK = "the button I can click is not there, until the restart; the rest of the page is the same"
+-- (4.2.1: the driver's own page asks Net/ChannelSpread.lua when a message of the driver's last came back on one of the further names. It asks first
+-- whether the file is there; without it there are no further names, so there is nothing to tell.)
+local OTHERNAMES = "a driver whom the game refuses Wuber's first channel names reads \"Checking if riders can see you\" until a rider asks or another driver whispers, until the restart"
 Needs.KNOWN = {
 	["UI/Driver/Crew.lua"] = { ["UI.Driver.FindClickers"] = CLICKERS },
+	["UI/Driver/Reach.lua"] = { ["Net.ChannelSpread"] = OTHERNAMES },
 	["UI/Driver/Wizard.lua"] = { ["UI.Driver.FindClickers"] = CLICKERS, ["UI.Driver.ICanClick"] = CANCLICK },
-	["Core/Base.lua"] = { ProofCheck = GOLD, VigProven = GOLD, PIONEER_LIST = "no Pioneer Driver has a badge, as in 2.9 with its empty list, until the restart" },
-	["Net/Base.lua"] = { ["Net.Vig"] = GOLD .. " (a proof that arrives is dropped, as an older Wuber drops it)", ["Net.ChannelSpread"] = SPREAD },
+	["Core/Base.lua"] = { PIONEER_LIST = "no Pioneer Driver has a badge, as in 2.9 with its empty list, until the restart" },
+	["Net/Base.lua"] = { ["Net.ChannelSpread"] = SPREAD },
 	["Net/Channels.lua"] = { ["Net.ChannelSpread"] = SPREAD },
-	["Net/Transport.lua"] = { ["Net.ChannelSpread"] = SPREAD,
-		proofWanted = "nothing is missing for good: a driver's mark may turn gold a little later, by a question of its own, until the restart" },
+	["Net/Transport.lua"] = { ["Net.ChannelSpread"] = SPREAD },
 	["Net/RingTurn.lua"] = { ["Net.ChannelSpread"] = SPREAD },
-	["Net/Beacons.lua"] = { VigHides = "a driver whose message fits no version is listed like any other until the restart",
-		VigHeard = GOLD, sentD = GOLD, CountBelieved = COUNT, VigLooks = "a title is compared with fewer names, as in 2.9, until the restart", ["Net.Vig"] = "every driver is listed as an older Wuber lists them, whatever version their message names, until the restart" },
-	["Net/Rides.lua"] = { VigShow = GOLD .. " (the request goes out before this is asked)" },
-	["Net/Inbox.lua"] = { VigOther = GOLD .. " (so there is no proven name to keep apart from another)", VigHeard = GOLD, ["Net.Vig"] = GOLD, ["Net.ChannelSpread"] = SPREAD, ["Net.Call"] = CALL },
+	["Net/Beacons.lua"] = { CountBelieved = COUNT },
+	["Net/Inbox.lua"] = { ["Net.ChannelSpread"] = SPREAD, ["Net.Call"] = CALL },
 	["Net/ChannelSlots.lua"] = { ["Net.Call"] = CALL },
 	["Drive/Rank.lua"] = { ["Net.Counts"] = "the player's own count goes on as it did, without the check of its pace, until the restart" },
 	["Eats/Mage.lua"] = { CountBelieved = COUNT },

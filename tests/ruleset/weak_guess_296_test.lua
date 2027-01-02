@@ -1,12 +1,11 @@
 -- 2.9.6: the realm type of the Wuber Helper's one list is the weakest guess (the list may be for another character). The
 -- question "Which server type are you on?" (a row on Ride home, UI/InFlight.lua) is asked then too: until the character answers it or taps
--- Not now, never while a ride runs, never when the type comes from anything better. The answer counts at once, with no /reload: the VIG
--- proofs, the channel's memory, the Helper's list and the drivers listed.
--- (V.hear: rs is the wire code, "A" EU-PvE, "B" EU-PvP.) Loaded by tests/run.lua with its helper table T.
+-- Not now, never while a ride runs, never when the type comes from anything better. The answer counts at once, with no /reload: the
+-- channel's memory, the Helper's list and the drivers listed.
+-- (S.hear: rs is the wire code, "A" EU-PvE, "B" EU-PvP.) Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
-local P = dofile(T.dir .. "/lib/vig_proofs.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local Row = assert(loadfile(T.dir .. "/ruleset/realm_row.lua"))()(T)
 
 -- A client on server id `server` whose game names no realm. helper: the Helper's file (true: one list, EU-PvP).
@@ -42,7 +41,7 @@ test("weak guess 296: with only the Helper's one list to go by the question is a
 	local w = T.newWorld({ realm = "", seed = 3 })
 	local c = add(w, "Weak Rider", 7801, true)
 	eq(c.W.RulesetSource(), "helperlist", "the weakest guess")
-	V.hear(w, c, "Pve Driver", { rs = "A", chat = "WHISPER" })
+	S.hear(w, c, "Pve Driver", { rs = "A", chat = "WHISPER" })
 	eq(#c.W.DriversSorted(), 1, "a driver is listed")
 	c.W.UI.Toggle(true)
 	w:advance(5)
@@ -142,12 +141,11 @@ test("weak guess 296: never while a ride runs; a ride that starts takes it away,
 	T.clean(w)
 end)
 
-test("weak guess 296: the answer counts at once: VIG gold, the channel's memory, the Helper's list, the drivers listed", function()
+test("weak guess 296: the answer counts at once: the channel's memory, the Helper's list, the drivers listed", function()
 	local w = T.newWorld({ realm = "", seed = 7 })
 	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
 	local c = add(w, "Picking Rider", 7841, true)
 	local W = c.W
-	W.Mod("Core.Proof").PUBLIC = P.public
 	local C = W.Mod("Net.Channels")
 	local names = { C.Name(2), C.Name(3) }
 	local at = W.Mod("Net.Base").clock and W.Mod("Net.Base").clock() or c.env.time()
@@ -157,15 +155,13 @@ test("weak guess 296: the answer counts at once: VIG gold, the channel's memory,
 	W.UI.Toggle(true) -- (the channel is joined on first use; a remembered name where nobody speaks is left after a minute)
 	w:advance(3)
 	eq(card(c), true, "asked")
-	V.hear(w, c, "Plain Driver", { rs = "A", chat = "WHISPER", price = 5000 })
-	V.hear(w, c, "Vig Lock", { rs = "A", chat = "WHISPER", price = 9000, flag = "1", held = "1" })
-	V.hear(w, c, "Far Driver", { rs = "B", chat = "WHISPER", price = 6000 })
-	V.prove(w, c, "Vig Lock", V.proof("Vig Lock"), { stamp = "1" })
+	S.hear(w, c, "Plain Driver", { rs = "A", chat = "WHISPER", price = 5000 })
+	S.hear(w, c, "Gold Lock", { rs = "A", chat = "WHISPER", price = 9000, flag = "1", held = "1" }) -- (a mark of an older release)
+	S.hear(w, c, "Far Driver", { rs = "B", chat = "WHISPER", price = 6000 })
 	w:advance(10)
 	-- before: all by the guess
 	eq(C.world(), "EU-PvP|H", "the guessed world")
 	eq(C.current(), names[1], "its channel")
-	eq(W.IsVig(W.Key("Vig Lock")), false, "no proof is checked on a guess")
 	eq(W.HelperStatus(), "ok", "the list is used")
 	eq(#W.DriversSorted(), 3, "everybody is listed")
 	-- one tap
@@ -179,9 +175,8 @@ test("weak guess 296: the answer counts at once: VIG gold, the channel's memory,
 	eq(#W.DriversSorted(), 2, "the driver of another type is gone from the list, with no new word from them")
 	eq(W.drivers[W.Key("Far Driver")], nil)
 	w:advance(5)
-	eq(W.IsVig(W.Key("Vig Lock")), true, "the proof that came before is checked now")
-	eq(#W.DriversSorted(), 2, "and the list is the same")
-	eq(W.DriversSorted()[1].name, "Plain Driver", "by the price, not by the mark")
+	eq(#W.DriversSorted(), 2, "the list is the same a moment later")
+	eq(W.DriversSorted()[1].name, "Plain Driver", "by the price")
 	w:advance(60)
 	local joined = false
 	for _, ch in ipairs(c.player.channels) do if ch.name:lower() == names[2]:lower() then joined = true end end
@@ -198,8 +193,8 @@ for _, picks in ipairs({ { "EU-PvP", "EU-PvE" }, { "EU-PvP", "EU-RP", "EU-PvE" }
 		local W = c.W
 		local names = { "Ann Pve", "Ben Pve", "Cat Pve", "Dan Pve", "Eve Pve", "Fay Pve" }
 		local function beat()
-			for _, n in ipairs(names) do V.hear(w, c, n, { rs = "A" }) end
-			V.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
+			for _, n in ipairs(names) do S.hear(w, c, n, { rs = "A" }) end
+			S.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
 		end
 		local function n() local k = 0 for _ in pairs(W.drivers) do k = k + 1 end return k end
 		beat()
@@ -231,8 +226,8 @@ test("weak guess 296: a wrong pick put right in a later session: what was saved 
 	local w = T.newWorld({ realm = "", seed = 12 })
 	local c = add(w, "Later Rider", 7861, false)
 	ok(c.W.SetRuleset("EU-PvP"), "the wrong type")
-	V.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
-	V.hear(w, c, "Pvp Driver", { rs = "B" })
+	S.hear(w, c, "Old Driver", { rs = false, ver = "2.6.4", chat = "WHISPER" })
+	S.hear(w, c, "Pvp Driver", { rs = "B" })
 	eq(c.W.db.peers[c.W.Key("Old Driver")].ruleset, "EU-PvP", "a contact is saved with my type")
 	local db = c.W.db
 	w:logout(c)

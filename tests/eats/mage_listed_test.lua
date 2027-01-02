@@ -282,8 +282,8 @@ test("mage listed: the line goes once her beacon comes back", function()
 	T.clean(w)
 end)
 
--- (3.0.0) The game keeps every name that refused her in its list until she logs out, so no further one is tried. Drivers and riders read what helps
--- (Net.Slots, tests/net/channel_stuck_300_test.lua); the Mage read that Wuber keeps trying.
+-- (3.0.0) The game keeps every name that refused her in its list until she logs out, so no further one is tried. (3.0.4) Up to 3.0.3 the console
+-- told her to log out; now it says nothing, as with drivers and riders (Net.Slots, tests/v304/no_red_box_test.lua), and the bug report all of it.
 local REFUSED = "The game won't let you into Wuber's channels. Log out to the character screen and back in."
 local function refusedBy(names)
 	local w = T.newWorld({ seed = 1, frameStep = 0.5 })
@@ -298,25 +298,26 @@ local function refusedBy(names)
 	return w, m
 end
 
-test("mage listed: a Mage whom every channel name refuses is told to log out, on the console and in the bug report", function()
+test("mage listed: a Mage whom every channel name refuses is not told to log out; the bug report has the facts", function()
 	if not T.HAVE_UI then return end
 	local w, m = refusedBy(12)
-	ok(says(w, m, REFUSED, 240) ~= nil, "the console says what helps")
+	eq(says(w, m, REFUSED, 240), nil, "the console does not send her away")
 	eq(m.W.OnNetwork(), false, "the scene: in no name")
-	ok(not E.says(E.console(m), OFF), "and not that Wuber keeps trying")
+	ok(not E.says(E.console(m), OFF), "and says nothing else of it")
 	local line, why = m.W.Eats.Unheard()
-	eq(line, REFUSED, "the line")
+	eq(line, nil, "no line")
 	eq(why, "refused", "the second value")
 	w:advance(120) -- (drivers and riders are told nothing in the first 90 s after a login)
-	eq((m.W.ChannelNote()), line, "the same words as a driver and a rider read")
-	eq(m.W.Eats.Unheard(), line, "and the Mage still does")
+	eq((m.W.ChannelNote()), nil, "a driver and a rider read nothing either")
+	eq((m.W.Eats.Unheard()), nil, "nor the Mage later on")
 	local text = m.W.Mod("UI.BugText").text()
 	ok(text:find("this Mage delivers for Wuber Eats, but as far as Wuber can tell no buyer hears it on the channel: the game did not let this player into", 1, true) ~= nil,
 		"the bug report's verdict")
 	ok(text:find("eats.riders-hear-me no-the-game-lets-me-into-no-channel", 1, true) ~= nil, "the bug report's log")
 	m.W.Eats.SetDelivering(false)
 	w:advance(2)
-	ok(not E.says(E.console(m), REFUSED), "Delivering off: the line is gone")
+	ok(not E.says(E.console(m), REFUSED), "Delivering off: nothing")
+	ok(not text:lower():find("log out", 1, true), "and the bug report sends her nowhere")
 	T.clean(w)
 end)
 

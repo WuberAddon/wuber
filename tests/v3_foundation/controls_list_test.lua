@@ -1,4 +1,4 @@
--- tests/v3_foundation/controls_list_test.lua: T.ItemRow and T.List (Theme/Forms.lua). One full driver row (VIG, Danger, GLOW UP, a
+-- tests/v3_foundation/controls_list_test.lua: T.ItemRow and T.List (Theme/Forms.lua). One full driver row (a gold card, Danger, GLOW UP, a
 -- medal, the founder's mark, a long name, a price, the heart, a button) in English, German and Russian with the real fonts'
 -- widths: no cut word, nothing over anything else. A list whose order changes, a row that is used again, the place that is
 -- kept, the "more" line, and nothing that runs while it stands still.
@@ -44,13 +44,13 @@ local NAME = "Christophelina Brunnenwächterin"
 -- one driver with everything a driver's row can show
 local function driver(W, id, over)
 	local L = W.L
-	local d = { id = id or "a", kind = "vig", name = NAME, place = L["Booty Bay"] .. " · " .. W.Lf("%d rides", 1234), price = 123456, fav = true,
+	local d = { id = id or "a", kind = "gold", name = NAME, place = L["Booty Bay"] .. " · " .. W.Lf("%d rides", 1234), price = 123456, fav = true,
 		badge = "flame", stars = 4,
 		offer = { label = L["Request"], act = "open", arg = { key = id or "a", price = 123456 } },
 		chips = {
 			{ id = "title", icon = "title:grand_summoner", tip = L["Founder"] },
 			{ id = "glow", icon = "glow:4", tip = "GLOW UP" },
-			{ id = "vig", text = L["VIG"], tone = "vig" },
+			{ id = "new", text = L["New"], tone = "caution" },
 			{ id = "danger", text = L["Danger"], icon = "shield", tone = "danger2", tip = L["Danger at the landing spot"] },
 			{ id = "founder", text = L["Founder"], tone = "founder" },
 			{ id = "hour", text = L["WUBER HOUR"], icon = "ms_clock", tone = "fare" },
@@ -134,7 +134,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
 							local all = {}
 							for _, fs in ipairs(texts) do all[#all + 1] = fs:GetText() end
 							all = table.concat(all, "|")
-							for _, need in ipairs({ NAME, c.W.L["VIG"], c.W.L["Danger"], c.W.L["Founder"], c.W.Money(123456) }) do
+							for _, need in ipairs({ NAME, c.W.L["New"], c.W.L["Danger"], c.W.L["Founder"], c.W.Money(123456) }) do
 								ok(all:find(need, 1, true), "the row says " .. need .. " at " .. width .. ": " .. all)
 							end
 						end
@@ -161,7 +161,7 @@ test("v3 list: every word of a row reads 4.5 to 1 on every kind of card, in ever
 	end
 	local seen = 0
 	local function check(theme, how)
-		for _, kind in ipairs({ "plain", "raised", "vig", "gold", "founder", "alert", "warn" }) do
+		for _, kind in ipairs({ "plain", "raised", "gold", "founder", "alert", "warn" }) do
 			paint(row, driver(c.W, "a", { kind = kind }))
 			row:Fit(340)
 			-- the world at its worst (snow, in a light theme night) through the window's glass and the shade under the words
@@ -719,7 +719,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
 				return Th.ItemRow(p, { left = "avatar", right = { "value", "price", "heart", "button" } })
 			end, paint = function(row, d) row:Set({ title = "Mia", sub = "Ratchet", who = "Mia", offer = d.offer, chips = d.chips, price = d.price, value = d.value, fav = d.fav }) end })
 			l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-			local chip = { { id = "x", text = "VIG", tone = "vig" }, { id = "long", text = say[3], icon = "shield", tone = "danger2" }, { id = "y", text = "GLOW", tone = "fare" } }
+			local chip = { { id = "x", text = "NEW", tone = "caution" }, { id = "long", text = say[3], icon = "shield", tone = "danger2" }, { id = "y", text = "GLOW", tone = "fare" } }
 			local offer = { label = say[1], foot = say[2], act = "go" }
 			local items = {
 				{ id = "button", offer = offer }, { id = "chips", chips = chip, fav = true }, { id = "price", price = say[4], fav = false }, { id = "value", value = say[5] },

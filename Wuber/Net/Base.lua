@@ -160,7 +160,7 @@ W.NetKind("U", { channel = true, whisperToo = true }, function(...)
 	local m = W.Mod("Net.Rides")
 	if m and type(m.heardBaller) == "function" then return m.heardBaller(...) end
 end) -- 2.8.1: BALLER MODE notice & over-head shades (old drivers drop unknown kind U)
-W.NetKind("VG", { channel = true, whisperToo = true }, lateHandler("Net.Vig")) -- 2.9.6: the proof of a VIG mark (older ones drop it)
+-- (VG, a kind of 2.9.6 to 4.2.0, is not one of these: W.Decode drops it. No other kind may have this name)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 -- ("failed", 2.7.0, is no step of the ride: the summon did not go through; an older rider drops it)
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true, failed = true }
@@ -644,6 +644,17 @@ function Mod.turnedAway(name)
 	local n = joinName(name) or ""
 	return not unanswered(n) and (turned[n] == true or markedOff(n))
 end
+-- (4.2.1) Whether the game refused one of these names ({ [lower name] = true }). Only a name that refused a join is looked at, so this costs nothing
+-- where none did. mayTurn: whether a name can be one of those (the list's mark aside: Net.Slots reads that itself).
+function Mod.anyTurned(names)
+	for n in pairs(before) do if names[n] and Mod.turnedAway(n) then return true end end -- (before the next line: this may write into turned)
+	for n in pairs(turned) do if names[n] and Mod.turnedAway(n) then return true end end
+	return false
+end
+function Mod.mayTurn(name)
+	local n = joinName(name) or ""
+	return turned[n] or before[n] or false
+end
 function Mod.joinedAt(name) return joinAt[joinName(name) or ""] end
 -- (2.9.20) When we asked for the join of name that the game has not answered to this moment (nil: it has).
 function Mod.noAnswerSince(name)
@@ -828,9 +839,6 @@ local fb = {
 	joinedAt = nil,     -- when we joined the channel (this time)
 	pingLost = nil,     -- our channel Q went into a refused join (Mod.joinRefused): the next join asks again at once
 	whispered = {},     -- key -> when our last addon whisper to them went out
-	askedAll = nil,     -- when my last question that went to a channel, the guild or the group left (rider)
-	proofOut = {},      -- key -> the same, when that was a question for a VIG proof alone (3.0.0, Net.Vig)
-	proofWas = {},      -- key -> ... and when the last other one went (nil: none lately)
 	qAt = {},           -- key -> when we last whispered them a Q (rider)
 	qAddr = {},         -- key -> the address that Q went to (rider; for B)
 	offlineUntil = {},  -- key -> no Q to them before this: they were offline (rider)
@@ -1590,11 +1598,15 @@ end
 -- nobody. The channel is still to come (after a login the join waits for the game's own channels, up to KEEP_FREE_WAIT s where General or
 -- Trade is missing), or it came less than HEARD s ago: open drivers answer in that time. It ends by itself after MOST s without a channel;
 -- W.ChannelNote has the words for that.
+-- (4.2.1) Where the game refuses Wuber's channel names W.ChannelNote gives no words, only the reason "refused". Wuber goes on looking for drivers in other
+-- ways then, so it has not listened yet: the page says that it is searching, and not that nobody drives.
 local YET = { HEARD = 10, MOST = 90, since = nil } -- (since: when somebody first asked while the channel was missing)
 function W.NotListenedYet()
 	local t = now()
 	if W.OnNetwork() then return not fb.joinedAt or t - fb.joinedAt < YET.HEARD end
-	if W.ChannelNote and W.ChannelNote() then return false end
+	local said, why = nil, nil
+	if W.ChannelNote then said, why = W.ChannelNote() end
+	if said or why == "refused" then return not said end
 	YET.since = YET.since or t
 	return t - YET.since < YET.MOST
 end

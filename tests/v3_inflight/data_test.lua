@@ -1,5 +1,5 @@
--- Version 3, UI.InFlight: Mod.Data, what the Helper's address to copy and the realm question say, as plain data, with no window and no
--- card built. (3.0.0: the offer in the air, the Helper cards and the Mage tip came by themselves and are gone.)
+-- Version 3, UI.InFlight: Mod.Data, what the realm question says, as plain data, with no window and no card built.
+-- (3.0.0: the offer in the air, the Helper cards and the Mage tip came by themselves and are gone. 4.2.1: so is the Helper's address to copy.)
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -21,13 +21,17 @@ local function offers(Mod, d)
 	return #list
 end
 
-test("v3 inflight data: the copy box: one line, one sentence, the address, and no button", function()
+test("v3 inflight data: the copy box is gone: nothing is kept for it, and what is left says no word of the Helper and holds no address", function()
 	local w, _, _, Mod = rider()
+	eq(Mod.Kept.copy, nil, "no argument kept for a copy box")
+	local kept = {}
+	for name in pairs(Mod.Kept) do kept[#kept + 1] = name end
+	eq(table.concat(kept, " "), "realm", "the realm question is all this file shows")
 	local out = {}
-	local d = Mod.Data({ view = "copy" }, out)
+	local d = Mod.Data(Mod.Kept.realm, out)
 	eq(d, out, "the same table is filled again")
-	eq(d.title, "Get Wuber Helper") eq(d.line, "Press Ctrl+C to copy, then paste in your browser.") eq(d.address, "wuber.io/helper")
-	eq(offers(Mod, d), 0)
+	eq(d.view, "realm") eq(d.address, nil, "no address in it")
+	for key, v in pairs(d) do ok(type(v) ~= "string" or not (v:find("Helper", 1, true) or v:find("wuber.io", 1, true)), key .. " names no Helper: " .. tostring(v)) end
 	T.clean(w)
 end)
 

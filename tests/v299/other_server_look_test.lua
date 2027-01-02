@@ -4,7 +4,7 @@
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "299 other server look".
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local Swarm = dofile(T.dir .. "/lib/swarm.lua")(H)
 local ANA, RIDER = "Ana Smith", "Gold Rider"
 local OURS, OTHER = 7000, 9000 -- the fare tells whose row it is
@@ -34,11 +34,11 @@ local function seconds(reason, elsewhere, ours, theirs, rule)
 	local w = T.newWorld({ seed = 17 })
 	Swarm.fastClock(w)
 	local r = T.rider(w, RIDER)
-	V.use(r.W)
+	S.knows(r.W)
 	T.settle(w)
 	r.W.SetRuleset("EU-PvE")
-	if not rule then r.W.Mod("Net.Vig").fit = nil end
-	V.online(w, ANA)
+	if not rule then r.W.Mod("Net.Update").fit = nil end
+	S.online(w, ANA)
 	local odd = { [5] = OTHER }
 	for i, v in pairs(REASONS[reason]) do odd[i] = v end
 	for i, v in pairs(ELSEWHERE[elsewhere]) do odd[i] = v end

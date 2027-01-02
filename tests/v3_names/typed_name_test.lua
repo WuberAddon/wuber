@@ -1,11 +1,11 @@
 -- (3.0.0) A driver's typed service name keeps its letters: with marks, Greek, Cyrillic, Korean, Chinese, as the game's fonts have them. What stays
--- refused: words of gold sellers in letters that look like others, and the name of another driver, a founder or a VIG written so. An older
+-- refused: words of gold sellers in letters that look like others, and the name of another driver or a founder written so. An older
 -- Wuber that hears one does what it does with any text.
 -- Made-up names. Loaded by tests/run.lua with its helper table T.   Run: lua5.1 tests/run.lua --files=v3_names/typed_name_test
 local T = ...
 if not T.HAVE_UI then return end
 local test, ok, eq, H = T.test, T.ok, T.eq, T.H
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 
 local function rider(o)
 	local w = T.newWorld()
@@ -14,7 +14,7 @@ local function rider(o)
 	return r.W, w, r
 end
 local function hear(w, r, name, service)
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	w:inject(name, "D~1~Undercity~~~~10000~" .. service .. "~open~1~4~~3.0.0", "CHANNEL")
 	w:advance(1)
 	return r.W.drivers[r.W.Key(name)]
@@ -93,14 +93,12 @@ test("v3 typed name: a gold seller's word in other letters is refused, honest on
 	T.clean(w)
 end)
 
-test("v3 typed name: not another driver's name, a founder's or a VIG's by letters that look like it", function()
+test("v3 typed name: not another driver's name or a founder's by letters that look like it", function()
 	local W, w, r = rider()
 	hear(w, r, "Björn Halvard", "")
 	hear(w, r, "Mila Stone", "")
 	hear(w, r, "Метелица Гринвальд", "")
-	V.online(w, "Bob Marlow")
-	V.mark(W, "Bob Marlow")
-	ok(W.VigProven("Bob Marlow"), "setup: a VIG")
+	hear(w, r, "Bob Marlow", "")
 	local ruleset = W.IsFounder
 	W.IsFounder = function(k) return W.CREATOR[W.Key(k)] == true end
 	local maker = next(W.CREATOR)

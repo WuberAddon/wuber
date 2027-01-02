@@ -231,58 +231,9 @@ local SIGNAL_TIP = W.LWords(function() return {
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 } end)
 
-local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", elsewhere = "helperAmber", nolist = "helperAmber", ok = "helperGreen" }
-local function helperStatus()
-	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
-end
-
--- "EU-PvP Alliance" (the side in the game's own words).
-local function realmSide(rs, fac)
-	local side = fac == "A" and (S(rawget(_G, "FACTION_ALLIANCE")) or "Alliance") or (S(rawget(_G, "FACTION_HORDE")) or "Horde")
-	return rs .. " " .. side
-end
-
--- 2.8.2: the Helper's list is loaded but is for another realm type or side (W.HelperElsewhere): say which, and what to do.
-local function elsewhereTip()
-	local e = type(W.HelperElsewhere) == "function" and W.HelperElsewhere() or nil
-	if type(e) ~= "table" or type(e.held) ~= "table" then return nil end
-	local lists = {}
-	for i = 1, #e.held do lists[#lists + 1] = realmSide(e.held[i].rs, e.held[i].fac) end
-	local have = table.concat(lists, ", ")
-	if e.rs then
-		return W.Lf("Wuber Helper is running, but its list is for %s; this character is %s.", have, realmSide(e.rs, e.fac))
-			.. "\n" .. W.L["Change it in the Helper, then type /reload."] -- (the signal bars' Tooltip)
-	end
-	return W.Lf("Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's server type yet.", have)
-		.. "\n" .. W.L["Pick your server type in Settings, or change it in the Helper."] -- (the signal bars' Tooltip)
-end
-
 local function signalTip()
-	local helperTip = (W.ChannelNote and W.ChannelNote()) or SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0] -- (2.8: off Wuber's channel)
-	local hs = helperStatus()
-	if hs == "none" then
-		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: not installed."]
-		helperTip = helperTip .. "\n" .. W.L["It finds open drivers on every layer in seconds. Free for Windows."]
-		helperTip = helperTip .. "\n" .. W.L["Get it at wuber.io/helper"]
-		return helperTip
-	elseif hs == "elsewhere" then
-		local why = elsewhereTip()
-		if why then return helperTip .. "\n" .. why end
-	elseif hs == "nolist" then
-		-- (2.9.0) the Helper's file is there but holds no list: never "not installed"
-		helperTip = helperTip .. "\n" .. W.L["Wuber Helper is installed, but no character is ticked in it."]
-		helperTip = helperTip .. "\n" .. W.L["Open the Helper from its icon by your clock, tick this character, then type /reload."]
-		return helperTip
-	elseif hs == "stale" then
-		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]
-		helperTip = helperTip .. "\n" .. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]
-		return helperTip
-	elseif hs == "ok" then
-		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: working. Drivers on every layer are found in seconds."]
-		helperTip = helperTip .. "\n" .. W.L["Few drivers? Click to see how Wuber finds them"]
-		return helperTip
-	end
-	return helperTip .. "\n" .. W.L["Few drivers? Click to see how Wuber finds them"]
+	local netTip = (W.ChannelNote and W.ChannelNote()) or SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0] -- (2.8: off Wuber's channel)
+	return netTip .. "\n" .. W.L["Few drivers? Click to see how Wuber finds them"]
 end
 
 local function gameClock()
@@ -1396,16 +1347,9 @@ local function buildPhone(win)
 		ph.signal.lit:SetPoint("BOTTOMLEFT", ph.signal, "BOTTOMLEFT", 0, 0)
 	end
 	ph.signal.dim:SetVertexColor(1, 1, 1, 0.28)
-	local hs0 = helperStatus()
-	ph.signal.helperStatus = hs0
-	ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[hs0] or "white"))
+	ph.signal.lit:SetVertexColor(T.RGB("white"))
 	T.Tip(ph.signal, W.L["Network"], signalTip, "ANCHOR_BOTTOM")
 	safeScript(ph.signal, "OnMouseUp", function()
-		local hs = helperStatus()
-		if (hs == "none" or hs == "stale") and type(UI.ShowHelperCopy) == "function" then
-			UI.ShowHelperCopy()
-			return
-		end
 		if type(UI.OpenHelp) == "function" then UI.OpenHelp("status") end
 	end)
 	T.Press(ph.signal)
@@ -1457,7 +1401,7 @@ local function buildPhone(win)
 				ph.signal.dim:SetVertexColor(T.RGB("white", 0.28))
 				ph.battery:SetVertexColor(T.RGB("white", 0.5))
 			end
-			ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[ph.signal.helperStatus or helperStatus()] or "white"))
+			ph.signal.lit:SetVertexColor(T.RGB("white"))
 			home.bar.fill:SetColor(homeRest())
 		end)
 	end
@@ -1670,7 +1614,7 @@ end
 -- the lit part of the signal bars
 local function paintBars(ph)
 	local lit, bars = ph.signal.lit, ph.signal.bars or 0
-	lit:SetVertexColor(T.RGB(HELPER_COLOUR[ph.signal.helperStatus] or "white"))
+	lit:SetVertexColor(T.RGB("white"))
 	setShown(lit, bars > 0)
 	if bars <= 0 then return end
 	if ph.glass then
@@ -1729,10 +1673,8 @@ function UI.UpdateStatusBar()
 		ph.clock.last = t
 	end
 	local bars = UI.SignalBars()
-	local hs = helperStatus()
-	if ph.signal.bars ~= bars or ph.signal.helperStatus ~= hs then
+	if ph.signal.bars ~= bars then
 		ph.signal.bars = bars
-		ph.signal.helperStatus = hs
 		paintBars(ph)
 		T.RefreshTip(ph.signal)
 	end

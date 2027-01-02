@@ -1577,8 +1577,6 @@ local function pruneFallback(t)
 	end
 	older(fb.chanHeard, 600)
 	older(fb.whispered, 60)
-	older(fb.proofOut, 60)
-	older(fb.proofWas, 60)
 	older(fb.qAt, 1800)
 	older(fb.answeredAt, 1800)
 	older(fb.lastBeacon, 330)

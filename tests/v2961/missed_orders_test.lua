@@ -7,7 +7,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local MAGE, BUYER = T.ANA, T.BEA
 local ROWS = { { item = "w", stacks = 1 } }
 
@@ -30,7 +30,7 @@ local function setup()
 	w:advance(3)
 	local c = { w = w, m = m, b = b, key = b.W.Key(MAGE), n = 0 }
 	function c.order(name) -- an order of that player reaches her; returns its id
-		if not w:player(name) then V.online(w, name) end
+		if not w:player(name) then S.online(w, name) end
 		c.n = c.n + 1
 		local id = ("ORD%03d"):format(c.n)
 		w:inject(name, "O~1~o~e1~" .. id .. "~1411~wx1", "WHISPER", m)

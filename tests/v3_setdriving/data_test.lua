@@ -41,6 +41,7 @@ local SWITCHES = {
 	{ "drive.guildHouse", false, { "opts", "guildHouse" } },
 	{ "advertOnline", true, { "db", "advertOnline" } },
 	{ "ridersWaiting", true, { "db", "ridersWaiting" } },
+	{ "drive.thanksAlerts", true, { "opts", "thanksAlerts" } },
 	{ "bgAlerts", false, { "db", "bgAlerts" }, true, "none" },
 	{ "drive.autoReply", true, { "opts", "autoReply" } },
 	{ "drive.answerPortals", true, { "opts", "answerPortals" } },

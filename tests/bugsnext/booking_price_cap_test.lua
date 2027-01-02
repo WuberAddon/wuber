@@ -5,6 +5,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL, TESTCHAR = T.ANA, T.BEA, T.CAL, T.TESTCHAR
 local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
+local turns = dofile(T.dir .. "/lib/turns.lua")(T) -- whose turn it is for this rider
 local PLACE = "Booty Bay"
 local CHANGED = "Their price has just changed."
 
@@ -17,13 +18,15 @@ end
 -- the price a driver is heard at from now on; nothing is drawn again by it
 local function heardAt(r, who, copper) r.W.drivers[r.W.Key(who)].price = copper end
 
-local function setup(home)
+-- line: whom this rider asks first, second and third. (4.2.1: their fares are close, so that is each rider's own order)
+local function setup(home, line)
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, { faction = "Horde" })
 	for i, who in ipairs({ ANA, BEA, CAL }) do
 		T.goOnline(T.driver(w, who, { spot = PLACE, netOnly = true }), { price = 9500 + 500 * i }) -- 1g, 1g 5s, 1g 10s
 	end
 	T.settle(w)
+	turns(r, unpack(line or { ANA, BEA, CAL }))
 	local W = r.W
 	local toasts, real = {}, W.UI.Toast
 	W.UI.Toast = function(t, ...) toasts[#toasts + 1] = tostring(t) return real(t, ...) end
@@ -37,8 +40,8 @@ local function setup(home)
 	return w, r, toasts
 end
 
-local function onPlace()
-	local w, r, toasts = setup()
+local function onPlace(line)
+	local w, r, toasts = setup(false, line)
 	local b = P.request(r)
 	return w, r, toasts, b, function() return P.words(r, b) end
 end
@@ -141,6 +144,25 @@ test("booking price cap: three drivers at the prices shown are still asked one a
 	w:advance(20)
 	eq(asked(w, CAL), 1, "third, at the very price the button said")
 	T.clean(w)
+end)
+
+-- (4.2.1) The dearest of the three may be the first whom a rider asks, and every rider has another order. The limit holds in each of them.
+test("booking price cap: whoever comes first for this rider, nobody who asks more than the button said is asked", function()
+	for _, line in ipairs({ { ANA, CAL, BEA }, { BEA, ANA, CAL }, { BEA, CAL, ANA }, { CAL, ANA, BEA }, { CAL, BEA, ANA } }) do
+		local w, r, _, button, says = onPlace(line)
+		local what = table.concat(line, ", ") .. ": "
+		ok(says():find("up to 1g 10s", 1, true), what .. "setup: the button says up to 1g 10s: " .. says())
+		heardAt(r, line[1], 20000)
+		r:clickOn(button)
+		w:advance(1)
+		eq(asked(w, line[1]), 0, what .. "the first one asks 2g since before the click: not asked")
+		eq(asked(w, line[2]), 1, what .. "the second one, within what the button said, is asked")
+		heardAt(r, line[3], 20000)
+		w:advance(20)
+		eq(asked(w, line[3]), 0, what .. "the third one asks 2g by then: not asked")
+		eq(asked(w, line[1]), 0, what .. "nor the first one later on")
+		T.clean(w)
+	end
 end)
 
 test("booking price cap: an armed button that says no price keeps the limit from Settings", function()

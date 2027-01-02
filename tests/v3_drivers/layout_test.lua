@@ -19,7 +19,7 @@ local KINDS = { -- (the first two are what most lists are made of)
 	{ rank = 5400, danger = 2, state = "busy", queue = 3 },
 	{ team = 1, note = "Whisper me when you are ready" },
 	{ state = "paused", creator = true, rank = 60 },
-	{ summoner = "Ivy Moss", vig = true, rank = 700, seats = 0 },
+	{ summoner = "Ivy Moss", wuberHour = true, rank = 700, seats = 0 },
 	{ team = 1, danger = 1, listed = true, note = "Back at eight" },
 	{ note = "Back at eight" }, -- (this one has room in every language)
 }
@@ -181,9 +181,13 @@ test("v3 drivers layout: a short row stays short: a danger the shield shows, a l
 		ok(av.b >= R.b and av.b + av.h <= R.b + R.h, "the picture is inside the row")
 		row = Row(r, { dest = "Feathermoon Stronghold", price = 1234567, state = "busy", queue = 12, service = "Nia's Overnight Portals", rank = 5400 })
 		eq(lines(row), 1, row.subText)
-		-- a VIG's long name: Ride keeps the same distance to the card's two edges as the name does
+		-- a long name on a card: Ride keeps the same distance to the card's two edges as the name does
 		W.GlowOf = function() return 4 end
-		row = Row(r, { dest = "Gadgetzan", price = 1250000, name = "Wolfgangster Shadowmended", service = "Wolfgangster Shadowmended", vig = true, rank = 5400, danger = 2 })
+		local it
+		row, it = Row(r, { dest = "Gadgetzan", price = 1250000, name = "Wolfgangster Shadowmended", service = "Wolfgangster Shadowmended", rank = 5400, danger = 2 })
+		it.kind, it.tag, it.tagTone = "gold", "TOP", "gold" -- (a card and a short word after the name; WUBER HOUR's own words would take another line)
+		W.Mod("UI.Rider.Cards").PaintRow(row, it)
+		row:Fit(324)
 		eq(lines(row), 1, row.subText)
 		R, ride = H.rect(row), H.rect(row.ride)
 		local title = ink(W, row.title)

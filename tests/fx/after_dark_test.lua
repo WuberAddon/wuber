@@ -4,7 +4,6 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
-local V = dofile(T.dir .. "/lib/vig.lua")
 
 -- the maintainer's pick: exactly one variation per moment
 local SLOTS = {
@@ -132,7 +131,7 @@ test("fx.after_dark: the new opening hands off to the old turning loop, which ke
 end)
 
 ---------------------------------------------------------------------------
--- Gold: the driver's VIG or founder look (Net.Portal), and the rider's own for the rider's moments
+-- Gold: the driver's founder look (Net.Portal), and the rider's own for the rider's moments
 ---------------------------------------------------------------------------
 
 local function drawn(c, FX, part)
@@ -146,16 +145,22 @@ local function drawn(c, FX, part)
 	return out
 end
 
+-- stub: the list of founders holds real names, and nobody has their look any more (tests/fx/no_founder_look_test.lua)
+local function founder(W, key)
+	W.OnFounderRuleset = function() return true end
+	W.IsCreator = function(k) return W.Key(k) == key end
+end
+
 -- a whole ride for a rider grouped with the driver: the tints of the portal, the arrival and the thanks (3.0.0: none, it has no picture any more)
-local function rideTints(driverVig, riderVig)
+-- gold: "driver" or "rider" has the founder's look
+local function rideTints(gold)
 	local w = T.newWorld()
-	local d = T.driver(w, "Vig Lock")
+	local d = T.driver(w, "Gold Lock")
 	local r = T.rider(w, "Gold Rider")
 	T.settle(w)
 	local W, FX = r.W, r.W.FX
 	W.db.fx, W.db.reduceMotion = "full", false
-	if driverVig then V.mark(W, d.W.myKey) end
-	if riderVig then V.give(W) W.db.vigSeen = true end
+	if gold then founder(W, gold == "driver" and d.W.myKey or W.myKey) end
 	w:group({ d.player.name, r.player.name })
 	w:advance(1)
 	W.ride = { id = "G1", state = "portal", driver = d.player.name, driverKey = d.W.myKey, payee = d.player.name,
@@ -178,25 +183,24 @@ local function rideTints(driverVig, riderVig)
 	return one(portal) .. " " .. one(arrival) .. " " .. one(thanks)
 end
 
-test("fx.after_dark gold: a VIG driver gives gold, an ordinary driver violet", function()
-	eq(rideTints(true, false), "gold gold none", "portal, arrival, and no thanks")
-	eq(rideTints(false, false), "violet violet none", "an ordinary rider with an ordinary driver: violet everywhere")
+test("fx.after_dark gold: a founder's look gives gold, an ordinary driver violet", function()
+	eq(rideTints("driver"), "gold gold none", "portal, arrival, and no thanks")
+	eq(rideTints(), "violet violet none", "an ordinary rider with an ordinary driver: violet everywhere")
 end)
 
-test("fx.after_dark gold: a VIG rider with an ordinary driver: gold arrival, violet portal", function()
-	eq(rideTints(false, true), "violet gold none", "portal follows the driver")
+test("fx.after_dark gold: a rider with the founder's look and an ordinary driver: gold arrival, violet portal", function()
+	eq(rideTints("rider"), "violet gold none", "portal follows the driver")
 end)
 
 test("fx.after_dark gold: the warlock's portal follows the driver, not the rider", function()
-	for _, case in ipairs({ { driver = true, rider = false, want = "gold" }, { driver = false, rider = true, want = "violet" } }) do
+	for _, case in ipairs({ { driver = true, want = "gold" }, { driver = false, want = "violet" } }) do
 		local w = T.newWorld()
 		local r = T.rider(w, TESTCHAR)
 		w:addBot(CAL, { spot = "Orgrimmar", class = "WARLOCK" })
 		T.settle(w)
 		local W, P = r.W, r.W.Plates
 		W.db.fx, W.db.reduceMotion = "full", false
-		if case.driver then V.mark(W, CAL) end
-		if case.rider then V.give(W) W.db.vigSeen = true end
+		founder(W, case.driver and W.Key(CAL) or W.myKey)
 		w:group({ CAL, r.player.name })
 		r:showPlate(CAL, { force = true })
 		w:advance(2.5)
@@ -211,26 +215,19 @@ test("fx.after_dark gold: the warlock's portal follows the driver, not the rider
 	end
 end)
 
-test("fx.after_dark gold: a ride milestone is gold for a VIG rider", function()
+test("fx.after_dark gold: a ride milestone has the medal of every milestone, no gold one", function()
 	local w, r = rider()
-	local W, UI = r.W, r.W.UI
-	-- (3.0.0) said in the open window, with a small medal: gold, or as every milestone's
+	local UI = r.W.UI
+	-- (3.0.0) said in the open window, with a small medal
 	UI.Toggle(true)
 	w:advance(3)
-	local function gold()
-		UI.Celebrate("first_ride")
-		w:advance(1)
-		local line = UI.state.pop
-		ok(line and line:IsShown(), "it is said")
-		local g = line.data.gold
-		r:clickOn(line.x)
-		w:advance(1)
-		return g == true
-	end
-	eq(gold(), false, "ordinary rider")
-	V.give(W)
-	W.db.vigSeen = true
-	eq(gold(), true, "VIG rider: gold")
+	UI.Celebrate("first_ride")
+	w:advance(1)
+	local line = UI.state.pop
+	ok(line and line:IsShown(), "it is said")
+	eq(line.data.gold, false)
+	r:clickOn(line.x)
+	w:advance(1)
 	T.clean(w)
 end)
 
@@ -293,10 +290,9 @@ test("fx.after_dark thanks: nothing after a fight either", function()
 	eq(cameAfter(5000, function(w, r) w:enterCombat(r) end, function(w, r) w:leaveCombat(r) end), "", "the ride ended in a fight")
 end)
 
-test("fx.after_dark thanks: nothing with Reduce motion, in Calm or for a VIG rider", function()
+test("fx.after_dark thanks: nothing with Reduce motion or in Calm", function()
 	eq(cameAfter(5000, function(_, r) r.W.db.reduceMotion = true end), "", "Reduce motion")
 	eq(cameAfter(5000, function(_, r) r.W.db.fx = "light" end), "", "Calm")
-	eq(cameAfter(5000, function(_, r) V.give(r.W) r.W.db.vigSeen = true end), "", "a VIG")
 end)
 
 ---------------------------------------------------------------------------

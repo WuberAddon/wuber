@@ -188,17 +188,23 @@ test("takeNextRider: mixed old (<2.7.2) and new beacons, DriverList sort, Cards,
 	eq(d1.ahead, 1, "2.7.2 beacon parsed ahead=1")
 	eq(d2.ahead, 2, "2.7.2 beacon parsed ahead=2")
 
-	-- DriverList puts drivers with nobody ahead first
-	local sortedBest = DL.Sorted("best")
-	local orderBest = {}
-	for _, x in ipairs(sortedBest) do
-		if x.key == "olddriver" or x.key == "oneahead" or x.key == "twoahead" then
-			orderBest[#orderBest + 1] = x.key
-		end
+	-- (4.2.1) These three ask the same and take turns, so each of them is first for about a third of the riders. A line of three is behind, for every rider.
+	local first, me = { olddriver = 0, oneahead = 0, twoahead = 0 }, b.W.myKey
+	d1.queue = 3
+	for i = 1, 90 do
+		b.W.myKey = b.W.Key("Rider Number" .. i)
+		ok(DL.Sorted("best")[1].key ~= "oneahead", "best sort: a line of three is not first for rider " .. i)
 	end
-	eq(orderBest[1], "olddriver", "best sort: nobody ahead first")
-	eq(orderBest[2], "oneahead", "best sort: 1 ahead second")
-	eq(orderBest[3], "twoahead", "best sort: 2 ahead third")
+	d1.queue = 0
+	for i = 1, 90 do
+		b.W.myKey = b.W.Key("Rider Number" .. i)
+		local k = DL.Sorted("best")[1].key
+		first[k] = (first[k] or 0) + 1
+	end
+	b.W.myKey = me
+	for k, n in pairs(first) do ok(n >= 15 and n <= 45, "best sort: " .. k .. " is first for about 30 of 90 riders, got " .. n) end
+
+	-- "ready" goes by the riders ahead
 
 	local sortedReady = DL.Sorted("ready")
 	local orderReady = {}

@@ -175,7 +175,7 @@ test("driver pause 8: a whisper request during the pause waits, and is invited b
 	T.clean(w)
 end)
 
-test("driver pause 9: a helper that is away passes nothing to the crew leader", function()
+test("driver pause 9: a clicker who is away still passes on who asks in chat (3.0.4), and the driver who is away pauses", function()
 	local w = T.newWorld()
 	local lead = T.driver(w, T.ANITA, { spot = "Undercity", saved = { Wuber = { chars = {
 		[key(T.ANITA)] = { crew = { { name = T.BOB, role = "lock", app = true } }, captain = "", wizard = true },
@@ -201,12 +201,19 @@ test("driver pause 9: a helper that is away passes nothing to the crew leader", 
 	afk = true
 	helper:fire("PLAYER_FLAGS_CHANGED", "player")
 	heard("lf port uc", "Awaya Relay", "Player-1-0021")
-	eq(invitesTo(w, "Awaya Relay"), 0, "away helper: nobody invited")
-	eq(lead.W.Drive.customers[key("Awaya Relay")], nil, "away helper: nothing relayed")
+	eq(helper.W.Drive.AutoPauseReason(), nil, "a clicker's window does not pause for being away")
+	eq(invitesTo(w, "Awaya Relay"), 1, "away clicker: the relay works")
 	afk = false
 	helper:fire("PLAYER_FLAGS_CHANGED", "player")
 	heard("lf port uc", "Backa Relay", "Player-1-0022")
 	eq(invitesTo(w, "Backa Relay"), 1, "back: the relay works")
+	-- the driver is away, and so is the clicker: paused, as ever
+	afk = true
+	lead.env.UnitIsAFK = function() return true end
+	lead:fire("PLAYER_FLAGS_CHANGED", "player")
+	eq(lead.W.Drive.AutoPauseReason(), "away", "the driver's own pause stays")
+	heard("lf port uc", "Nota Relay", "Player-1-0023")
+	eq(invitesTo(w, "Nota Relay"), 0, "the driver is away: nobody invited")
 	T.clean(w)
 end)
 

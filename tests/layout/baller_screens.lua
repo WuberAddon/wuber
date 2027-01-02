@@ -1,7 +1,7 @@
 -- Layout scenes for 2.8.2 BALLER MODE's Gold Aviator Shades (the maintainer's test of 2.8.1: the shades dropped off a
--- head that already had the gold crown):
---   baller_stack       over your own head, mid-screen: the VIG gold crown, your Pioneer emblem (the preview) and the
---                      Gold Aviator Shades together, one above the other (the scene fails when any two overlap)
+-- head that already had a mark):
+--   baller_stack       over your own head, mid-screen: your Pioneer emblem (the preview) and the Gold Aviator Shades
+--                      together, one above the other (the scene fails when they overlap)
 --   tip_baller_shades  the Trips card with the Silver Badge's tooltip up: "Gold Aviator Shades: 2 days 14 hours left"
 -- Installed by tests/layout/extra_screens.lua.
 local X = {}
@@ -16,7 +16,6 @@ function X.install(L, W)
 		if not saved then return end
 		local s = saved
 		saved = nil
-		w.IsVig = s.isVig
 		if w.db then w.db.ballerShadesUntil, w.db.ballerBadge = s.untilAt, s.badge end
 		if type(w.Emblem) == "table" and type(w.Emblem.Preview) == "function" and s.preview then pcall(w.Emblem.Preview, false) end
 		local me = w.myKey or (w.Me and w.Key(w.Me()))
@@ -32,7 +31,7 @@ function X.install(L, W)
 		end
 	end
 	local function keep(w)
-		saved = saved or { isVig = w.IsVig, untilAt = w.db and w.db.ballerShadesUntil, badge = w.db and w.db.ballerBadge, preview = false }
+		saved = saved or { untilAt = w.db and w.db.ballerShadesUntil, badge = w.db and w.db.ballerBadge, preview = false }
 	end
 	local function top(h, size)
 		local up = h and h:IsShown() and tonumber(h.lastUp)
@@ -44,13 +43,12 @@ function X.install(L, W)
 		side = "rider",
 		noWin = true,
 		wait = 0.6,
-		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown for a VIG",
+		title = "Over your own head: your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, neither covering the other, and no crown",
 		run = function(w)
 			keep(w)
 			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
 			local me = w.myKey or (w.Me and w.Key(w.Me()))
 			if not me then return "no key of my own" end
-			w.IsVig = function(k) return k == me end
 			w.Plates.EnsureSelf()
 			if type(w.Emblem) == "table" and type(w.Emblem.Preview) == "function" then
 				w.Emblem.Preview(true)
@@ -64,7 +62,7 @@ function X.install(L, W)
 			local crown = w.Plates.SelfCrown()
 			local e = type(w.Emblem) == "table" and w.Emblem.SelfHolder and w.Emblem.SelfHolder() or nil
 			local shades = w.Plates.BallerSelf()
-			if crown and crown:IsShown() then return "a VIG has no crown over the head (3.0.0)" end
+			if crown and crown:IsShown() then return "there is a crown over the head" end
 			if not (e and e:IsShown()) then return "the emblem does not show" end
 			if not (shades and shades:IsShown()) then return "the shades do not show" end
 			local eTop = top(e, e and tonumber(e.stackSize) or 0)

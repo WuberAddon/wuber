@@ -9,7 +9,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local L = dofile(T.dir .. "/lib/real_land.lua")
 local ME, ANA, BEA, CAL = T.TESTCHAR, "Ana Smith", "Bea Jones", "Cal Brown"
 -- nine places, each far from every other one
@@ -28,7 +28,7 @@ end
 -- The game hands this client a D of that name. o: price, state, chat ("CHANNEL"), n (its number), map, x, y, f (other fields)
 local function say(w, r, name, dest, o)
 	o = o or {}
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	local f = {}
 	for i = 1, 34 do f[i] = "" end
 	f[1], f[2], f[3], f[4] = dest, tostring(o.map or ""), tostring(o.x or ""), tostring(o.y or "")

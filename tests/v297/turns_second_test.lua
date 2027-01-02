@@ -342,7 +342,7 @@ test("turns: 2.9.5, 2.9.7, 2.9.8 and 2.9.9 windows together: never two answer, a
 		-- (a third of them has a ride on the way: two of each version)
 		rows[k] = { key = k, name = k, state = "open", dest = PLACE, ver = VERS[(i - 1) % 4 + 1], queue = 0, ahead = math.floor((i - 1) / 4) % 3 == 0 and 1 or nil }
 	end
-	local realKey, realDrivers, realSaid = W.myKey, W.drivers, B.LastSaid
+	local realKey, realDrivers, realSaid, realVer = W.myKey, W.drivers, B.LastSaid, W.VERSION
 	local function others(k)
 		local o = {}
 		for i, x in pairs(rows) do if i ~= k then o[i] = x end end
@@ -360,7 +360,7 @@ test("turns: 2.9.5, 2.9.7, 2.9.8 and 2.9.9 windows together: never two answer, a
 			for _, o in ipairs(keys) do if o ~= k then table.insert(rows[o].ver == "2.9.5" and older or newer, o) end end
 			return (DR.ReplyTurnAmong(ask, k, older, newer))
 		end
-		W.myKey, W.drivers = k, others(k)
+		W.myKey, W.drivers, W.VERSION = k, others(k), me.ver -- (4.2.1: a window of 2.9.9, by its own version too)
 		B.LastSaid = function() return me end
 		return (DR.ReplyTurn(ask, PLACE))
 	end
@@ -385,7 +385,7 @@ test("turns: 2.9.5, 2.9.7, 2.9.8 and 2.9.9 windows together: never two answer, a
 			eq(n, 1, ask .. ": no ride on the way")
 		end
 	end
-	W.myKey, W.drivers, B.LastSaid = realKey, realDrivers, realSaid
+	W.myKey, W.drivers, B.LastSaid, W.VERSION = realKey, realDrivers, realSaid, realVer
 	eq(two, 0, "asks two answer")
 	ok(stoodIn > 20 and one > 200, stoodIn .. " asks somebody stood in for, " .. one .. " answered by one")
 	T.clean(w)

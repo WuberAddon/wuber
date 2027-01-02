@@ -437,14 +437,14 @@ local function emptyInto(out, own, mine)
 	local up = not out.searched and not own and onNetwork() and usualPlace() or nil
 	if up and atHere(up) then up = nil end
 	-- (a bounty: never for the place the player stands in, nor beside the own drive. A zone with one town is that town)
-	local refused = out.refused and not own -- (3.0.0: the game lets Wuber into no channel)
+	-- (4.2.1) refused: the game refuses Wuber's channel names. The title of the page used to send the rider to log out, which mends nothing. Now nothing is
+	-- said of it, and the page has its usual words, as Wuber still looks for drivers. A wish would reach nobody there, so none is offered
+	local refused = out.refused and not own
 	local ask = not own and not refused and out.place and UI.BountyPlace(ConfirmMod.OnlyTown(out.place), out.all) or nil
 	if ask and atHere(ask) then ask = nil end
 	out.ask = ask and { place = ask } or nil
 	local asked = mine and out.place and type(W.SamePlace) == "function" and call(W.SamePlace, mine.place, ask or out.place) == true
-	if refused then -- (the one thing that helps is the page's title, and nothing else is offered)
-		e.title, out.note = out.note, nil
-	elseif own then
+	if own then -- (4.2.1: a refusal by the game is no title any more: it goes on with the page's usual ones)
 		e.title = ownYoure(own.state)
 	elseif ask then
 		e.title = asked and W.Lf("Nobody summons to %s right now", W.PlaceLabel(ask)) or W.L["Ask for a summon"] .. " \194\183 " .. W.PlaceLabel(ask) -- (the place: three letters of it are enough in the box)
@@ -463,15 +463,15 @@ local function emptyInto(out, own, mine)
 	e.tipTitle = hours and W.Lf("Usually here %s", hours) or nil
 	local hoursTip = hours and W.Lf("You've mostly seen drivers around %s (local time). They appear here as soon as they open.", hours) or nil
 	e.tip = hoursTip
-	-- (what was seen today says more than that line, unless the line is about trouble)
-	if seen and (onNetwork() or grace) or refused then e.line = nil end
+	-- (what was seen today says more than that line, unless the line is about trouble. 4.2.1: a refusal by the game is none any more)
+	if seen and (onNetwork() or grace) then e.line = nil end
 	e.own = own and offer(e.own, ownSummary(own), "drive", nil, W.L["You're listed as a driver"], ownTip()) or nil
 	-- the bell: for the place searched, else for any driver at all while there is none. (3.0.0) Words that name no place while drivers are
 	-- open: the way to them. Where a price can be offered there is no bell: asking tells the player too.
 	local bell, town = nil, not own and (up or defaultWatchPlace(seen)) or nil
 	if not own then bell = out.place or #out.all == 0 and W.WATCH_ANY or nil end
 	out.bell = nil
-	if ask or refused then
+	if ask then -- (4.2.1: refused by the game, the page keeps its bell)
 		out.main = nil
 	elseif not own and not bell then
 		out.main = offer(nil, W.L["See all drivers"], "clear", nil, asTip(W.L["See all drivers"], W.L["Show every driver online."]))
@@ -569,6 +569,7 @@ function Mod.Data(arg, out)
 	local list, open, there = nil, 0, false -- (there: one who goes to the place searched is open)
 	list, out.byName = CardsMod.found(all, f) -- (byName: some are listed for their name alone, and don't go to the place searched)
 	out.list, out.hidden = inOrder(list)
+	if out.place then out.list = W.DriverList.PlaceFirst(out.list, out.place) end -- (4.2.1: who is in the place itself, then who stands at an entrance near it, as in UI.Rider.ListBar)
 	for _, d in ipairs(out.list) do
 		if d.state == "open" then open, there = open + 1, there or matches(d, f) end
 	end

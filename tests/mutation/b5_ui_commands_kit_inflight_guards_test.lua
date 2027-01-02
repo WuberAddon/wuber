@@ -209,7 +209,7 @@ test("mutation b5 ui kit: Prominence handles non-open, single open, and multi-op
 end)
 
 -- guards Wuber/UI/Kit.lua:259 (cmp <->>=: sortDrivers reverses key tie-breaker)
-test("mutation b5 ui kit: UI.Drivers sorts same-name same-price drivers by key ascending", function()
+test("mutation b5 ui kit: UI.Drivers sorts same-name same-price drivers by the number each has for this player (4.2.1)", function()
 	local w = T.newWorld({ clubs = true })
 	local c = T.rider(w, T.DAN, { spot = "Durotar" })
 	T.settle(w)
@@ -219,8 +219,10 @@ test("mutation b5 ui kit: UI.Drivers sorts same-name same-price drivers by key a
 	c.W.drivers["alpha-a"] = { name = "alpha", key = "alpha-a", dest = "Orgrimmar", price = 5000, state = "open", heard = c.env.GetTime() }
 	local list = c.W.UI.Drivers()
 	eq(#list, 2, "two drivers returned")
-	eq(list[1].key, "alpha-a", "alpha-a sorted before alpha-b")
-	eq(list[2].key, "alpha-b", "alpha-b sorted after alpha-a")
+	local first, second = "alpha-a", "alpha-b"
+	if c.W.TieRank(second) < c.W.TieRank(first) then first, second = second, first end
+	eq(list[1].key, first, "the lower number first")
+	eq(list[2].key, second, "the other one after it")
 
 	c.W.DriversSorted = origDS
 	T.clean(w)

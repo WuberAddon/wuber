@@ -12,6 +12,12 @@ X.same("rings: eight drivers at three places and two riders find each other; one
 	for i, n in ipairs(names) do
 		ds[i] = P.driver(w, n, { spot = spots[(i - 1) % 3 + 1], price = 10000 + i * 100, clickerNames = { n:match("^%a+") .. " One", n:match("^%a+") .. " Two" } })
 	end
+	-- (4.2.1) A driver whom a question leaves silent says its own row at once (tests/v421/own_row_test.lua). Main does not, and every later message moves
+	-- with it. So that one is switched off here, and all the others must be the same bytes.
+	for _, d in ipairs(ds) do
+		local K = d.W.Mod("Net.ChannelSlots").K
+		if K.OWN_FEW then K.OWN_FEW = 0 end
+	end
 	T.settle(w)
 	for _, d in ipairs(ds) do
 		P.open(w, d)

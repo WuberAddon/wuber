@@ -103,10 +103,11 @@ DR.OPT_DEFAULTS = {
 -- (3.0.0) takeNextRider, "Take the next rider while one is on the way", is no choice any more: always so (Drive.Service's DR.TakesNext;
 -- riders book ahead: Drive.Net). A value saved by an older Wuber stays unread. Nor is oneAtATime, "One at a time" (DR.InitDB).
 -- summonCallout: "Call out summons in group chat" (Drive.Cast's DR.SummonCalloutLine; off by default, never in instances/BGs)
+-- (4.2.1) thanksAlerts: "Thank-you alerts" (Drive.Bell's DR.ThanksOnly; on by default, each window's own). Off: no alert for a rider who only says thanks
 -- (2.9.12) summonMarker, "Mark the player being summoned", is gone: the client restricts raid markers. A value saved by 2.9.5 to 2.9.11 stays unread.
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	guildHouse = false, takeTurns = false, chooseCaster = false, summonCallout = false,
+	guildHouse = false, takeTurns = false, chooseCaster = false, summonCallout = false, thanksAlerts = true,
 	-- (2.8.2) who gets the "Already in a group" whisper and the "You can still pay by mail" whisper:
 	-- "all" (every rider, as before), "wuber" (only a rider Wuber knows runs Wuber: DR.HasWuber) or "none".
 	-- Only the whisper is filtered (Drive.Chat's DR.WhisperAllowed); the ride, the payment and the mail list are not.
@@ -1159,7 +1160,8 @@ function DR.FreeSeats()
 	local maxG = DR.MaxGroup and tonumber(DR.MaxGroup()) or tonumber(DR.opts().maxGroup) or 5
 	if maxG < 3 then maxG = 5 end
 	local size = DR.GroupSize and DR.GroupSize() or 1
-	local invited = DR.Count and DR.Count("invited") or 0
+	-- (4.2.1) the seats that my open invites keep
+	local invited = DR.InvitedSeats and DR.InvitedSeats() or DR.Count and DR.Count("invited") or 0
 	local freeable = #DR.FinishedInGroup()
 	return math.max(0, maxG - size - invited + freeable)
 end
@@ -1508,6 +1510,8 @@ end
 local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "tries", "caster", "cashier",
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"paidAt", "gifted", "guildGift",
+	"giftTell", -- (4.2.1) the rider has still to be told of their gift, also after a /reload
+	"wished", "byCrew", -- (4.2.1) they asked for a ride here, or in another window of the crew: never a clicker by one click, also after a /reload (DR.CanBeClicker)
 	"crewRide", -- (2.7.0) one of the crew being summoned
 	"crewOnly", -- (3.0.0) only the crew heard them: after those who asked here
 	"booked", "mate", "spared", -- (3.0.0) booked through Wuber; what the game said of the rider's guild (Drive.Book)
@@ -1683,7 +1687,7 @@ DR.RestoreQueue = restore
 
 W.On("PLAYER_LOGOUT", function()
 	for _, c in pairs(DR.customers or {}) do
-		if c.giftHeld and DR.GiftSettle then W.Safe("gift", DR.GiftSettle, c) end -- (3.0.0) nobody can take it back after this
+		if c.giftHeld and DR.GiftSettle then W.Safe("gift", DR.GiftSettle, c, "later") end -- (3.0.0) nobody can take it back after this (4.2.1, "later": the rider is told after the /reload)
 	end
 	snapshot()
 end)

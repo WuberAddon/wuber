@@ -6,7 +6,7 @@
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "2961 new rider"
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
-local V = dofile(T.dir .. "/lib/vig.lua")
+local S = dofile(T.dir .. "/lib/strangers.lua")
 local RIDER = "Nora Frost"
 
 local function world(seed)
@@ -28,7 +28,7 @@ local function answers(c) return slots(c).status().stats.coldAnswers or 0 end
 -- a D of a player who is not in this world, on the drivers' own channel; o: state, price, faction
 local function says(w, d, name, o)
 	o = o or {}
-	if not w:player(name) then V.online(w, name) end
+	if not w:player(name) then S.online(w, name) end
 	local f = {}
 	for i = 1, 29 do f[i] = "" end
 	f[1], f[2], f[3], f[4], f[5], f[6], f[7] = "Ratchet", "1413", "500", "500", tostring(o.price or 5000), "Svc", o.state or "open"

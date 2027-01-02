@@ -37,26 +37,24 @@ if which == "cards" then
 		local UI = W.UI
 		local out = {}
 		ctx:advance(70)
-		local function look(name, show, hide)
-			show()
-			ctx:advance(0.5)
-			out[#out + 1] = said(ctx, name)
-			hide(true)
-			ctx:advance(0.5)
-		end
-		look("WuberHelperCopyBox", UI.ShowHelperCopy, UI.HideHelperCopy)
+		-- (4.2.1) the click that brought the Helper's address up, for a player without the Helper
+		W.HelperStatus = function() return "none" end
+		UI.Toggle(true)
+		ctx:advance(1)
+		ctx.me:clickOn(UI.state.phone.signal)
+		ctx:advance(0.5)
+		out[#out + 1] = said(ctx, "WuberHelperCopyBox")
+		out[#out + 1] = "Help " .. (UI.HelpShown() and "open" or "shut")
 		ctx:fail(table.concat(out, ", "))
 	end })
 	run("probe.self_cards", { phone = "closed", ride = "none" }, 11)
 elseif which == "reload" then
-	-- the Helper's address to copy is up beside the window; the player opened it, so after the /reload it is gone, as it should be
+	-- (4.2.1) the Helper's address to copy stood beside the window here; there is no such card now, so the /reload is judged without one
 	local build = Hunt.build
 	Hunt.build = function(...)
 		local ctx = build(...)
 		if ctx and ctx.me and ctx.W then
-			ctx.W.UI.ShowHelperCopy()
-			local box = rawget(ctx.me.env, "WuberHelperCopyBox")
-			if not (box and visible(box)) then error("the address to copy is not up") end
+			if ctx.W.UI.ShowHelperCopy ~= nil or rawget(ctx.me.env, "WuberHelperCopyBox") ~= nil then error("the address to copy is still there") end
 		end
 		return ctx
 	end

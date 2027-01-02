@@ -222,6 +222,12 @@ test("price offer: a place request asks a very low driver after the others, and 
 	local function asked()
 		local out = {}
 		for _, e in ipairs(r.W.Booking.Plan("Ratchet").drivers) do out[#out + 1] = e.name end
+		-- (the others' fares are close: which of them comes first is this rider's own turn, W.TieRank. Here by name; the very low one stays where it is)
+		local low = nil
+		for i, n in ipairs(out) do if n == "Low Lock" then low = i end end
+		if low then table.remove(out, low) end
+		table.sort(out)
+		if low then table.insert(out, low, "Low Lock") end
 		return table.concat(out, ",")
 	end
 	hears("Low Lock", 5000)

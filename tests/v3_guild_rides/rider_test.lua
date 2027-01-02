@@ -479,10 +479,9 @@ test("v3 guild rides: the next driver switched it off as they were asked: their 
 	T.clean(s.w)
 end)
 
--- Bea, of no guild, with a proven mark and a low fare: first of all who charge
-local function marked(s)
+-- Bea, of no guild, with a low fare: first of all who charge
+local function charging(s)
 	local b = bea(s, 12000)
-	s.r.W.IsVig = function(k) return k == G.key(G.BEA) end -- stub: a proven mark
 	s.r.W.Fire("DRIVERS")
 	return b
 end
@@ -492,7 +491,7 @@ test("v3 guild rides: a ride on the house is asked for before any that costs som
 	for _, view in ipairs({ "place", "where" }) do for _, no in ipairs({ "no", "silence" }) do
 		local what = view .. ", " .. no
 		local s = G.scene({ wuber = true })
-		local W, b = s.r.W, marked(s)
+		local W, b = s.r.W, charging(s)
 		eq(firstOne(s), G.key(LOCK), what .. ": Ana is first")
 		eq(W.DriverList.Sorted("list")[1].key, G.key(G.BEA), what .. ": the list on the screen keeps its order")
 		eq(W.UI.Drivers()[1].key, G.key(G.BEA), what .. ": and the screen shows that order")
@@ -524,7 +523,7 @@ test("v3 guild rides: only a driver of the guild who is free now, gives the ride
 		o.scene = o.scene or {}
 		o.scene.wuber = true
 		local s = G.scene(o.scene)
-		marked(s)
+		charging(s)
 		local row = s.r.W.drivers[G.key(LOCK)]
 		if o.row then eq(firstOne(s), G.key(LOCK), what .. ", control: first before that") end
 		for k, v in pairs(o.row or {}) do row[k] = v end
@@ -538,7 +537,7 @@ end)
 test("v3 guild rides: the button said \"Free, or up to 1g 20s\": who has no guild ride any more is not taken at more than that", function()
 	local s = G.scene({ wuber = true })
 	local W = s.r.W
-	marked(s)
+	charging(s)
 	press(s, "place", function() -- (the news has not come to Dan when they click)
 		s.d.W.Drive.SetOpt("guildHouse", false)
 	end)

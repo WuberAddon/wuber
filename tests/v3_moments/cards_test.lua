@@ -229,13 +229,12 @@ test("v3 moments cards: only the picture pops, never a word; with Reduce motion 
 	done(w)
 end)
 
-test("v3 moments: every word of GLOW UP, BALLER MODE and the crown stands on its plate, and none takes a click", function()
+test("v3 moments: every word of GLOW UP and BALLER MODE stands on its plate, and none takes a click", function()
 	local w, c, W = settled()
 	local M, FX = W.Mod("FX.Moments"), W.FX
 	local plays = {
 		{ "GLOW UP", M.GlowCard, "panel", function() FX.OnGlow({ side = "rider", tier = 3, wasTier = 2, up = true }, "Mia") end, M.StopGlow },
 		{ "BALLER MODE", M.BallerCard, "plate", function() FX.OnBaller() end, M.StopBaller },
-		{ "the crown", M.VigCard, "plate", function() FX.OnVig(true) end, M.StopVig },
 	}
 	for _, play in ipairs(plays) do
 		local name, get, plate, start, stop = play[1], play[2], play[3], play[4], play[5]

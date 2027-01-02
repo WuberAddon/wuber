@@ -2,7 +2,6 @@
 <header class="page-head"><div class="wrap narrow">{{crumbs}}<div class="dl-head"><div><p class="eyebrow">Install · Version {{version}}</p><h1>Download and install Wuber</h1><p class="lede">Wuber is for World of Warcraft: Forever (client 1.60.1). The simplest way is CurseForge; Wago Addons, WowUp and GitHub Releases work too. It takes a couple of minutes.</p></div>{{download_portal}}</div></div></header>
 <div class="wrap narrow prose">
 {{install}}
-<div class="callout"><p>Want drivers ready when you log in? <a href="{{root}}helper/">Get the Wuber Helper</a> from the Microsoft Store.</p></div>
 <h2 id="curseforge">With the CurseForge app</h2>
 <ol>
 <li>Open <a href="{{curseforge}}" rel="noopener">Wuber on CurseForge</a> and press Install, or search for Wuber in the CurseForge app under World of Warcraft.</li>
@@ -38,7 +37,8 @@
 <p>Want lists that show more rows? Set <strong>Window height</strong> to <strong>Tall</strong> under Settings, Look and size.</p>
 
 <h2 id="update">Updating</h2>
-<p>Replace the <code>Wuber</code> folder with the new one, or let the CurseForge app do it. If the update adds new files, exit the game completely and start it again; a <code>/reload</code> doesn't find new files. The <a href="{{root}}changelog/">changelog</a> says which updates need the restart. <strong>3.0.0 is one of them:</strong> exit the game completely and start it again once. Wuber tells you once when a newer version is out (<code>/wuber updates off</code> turns that note off).</p>
+<p>Replace the <code>Wuber</code> folder with the new one, or let the CurseForge app do it. If the update adds new files, exit the game completely and start it again; a <code>/reload</code> doesn't find new files. The <a href="{{root}}changelog/">changelog</a> says which updates need the restart. Coming from a version older than 3.0.0? <strong>Exit the game completely and start it again once.</strong></p>
+<div class="callout"><p><strong>Seen a message in the game about a newer Wuber?</strong> It can be faked, so ignore it. Check this page instead. It always shows the newest version: {{version}}.</p></div>
 
 <h2 id="commands">Commands</h2>
 <div class="table-wrap"><table>
@@ -52,7 +52,6 @@
 <tr><td><code>/wuber tips</code></td><td>Shows a tip</td><td><button class="copy" type="button" data-copy="/wuber tips">Copy</button></td></tr>
 <tr><td><code>/wuber minimap</code></td><td>Shows or hides the minimap button</td><td><button class="copy" type="button" data-copy="/wuber minimap">Copy</button></td></tr>
 <tr><td><code>/wuber emblem off</code></td><td>Hides the badges over heads (<code>on</code> shows them)</td><td><button class="copy" type="button" data-copy="/wuber emblem off">Copy</button></td></tr>
-<tr><td><code>/wuber updates off</code></td><td>Turns the "newer version" note off (<code>on</code> turns it back on)</td><td><button class="copy" type="button" data-copy="/wuber updates off">Copy</button></td></tr>
 <tr><td><code>/wuber language off</code></td><td>Shows Wuber in English after a <code>/reload</code> (<code>on</code> goes back)</td><td><button class="copy" type="button" data-copy="/wuber language off">Copy</button></td></tr>
 <tr><td><code>/wuber findlog</code></td><td>Shows how and when Wuber found each driver (stays on your PC)</td><td><button class="copy" type="button" data-copy="/wuber findlog">Copy</button></td></tr>
 <tr><td><code>/wuber eats off</code></td><td>Turns Wuber Eats off (<code>on</code> brings it back)</td><td><button class="copy" type="button" data-copy="/wuber eats off">Copy</button></td></tr>
@@ -63,3 +62,4 @@
 <h2 id="works-with">Works with OpenMap</h2>
 <p>If you use the <a href="https://www.curseforge.com/wow/addons/openmap" rel="noopener">OpenMap</a> addon, every open driver shows up as a pin on its world map with their price. Wuber doesn't need it; without it you still see drivers in Wuber and on the game's own world map.</p>
 </div>
+<script src="{{root}}assets/downloads.js" defer></script>

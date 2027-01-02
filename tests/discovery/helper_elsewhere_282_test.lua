@@ -1,7 +1,8 @@
 -- 2.8.2: the Wuber Helper's list is loaded, but not for this character's realm type or side. The game names no realm
 -- on WoW Forever, so a character on a server Wuber has no memory of has no realm type in game, while the player picked
--- one in the Helper: the Helper's one list for this side is used then. When no list fits, the signal bars say why
--- (never "not installed"), and a realm type picked in Settings later loads the list with no /reload.
+-- one in the Helper: the Helper's one list for this side is used then. When no list fits, W.HelperStatus says "elsewhere"
+-- (never "none"), and a realm type picked in Settings later loads the list with no /reload.
+-- (4.2.1) The Helper is retired: the signal bars' tip names it in none of these cases.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -33,6 +34,13 @@ local function tipOf(c)
 	return body or ""
 end
 
+-- the tip every player has: the network's line and what a click does, and no word of the Helper
+local function plainTip(c)
+	local tip = tipOf(c)
+	ok(not tip:find("Helper", 1, true), "the tip names no Helper: " .. tip)
+	ok(tip:find("Few drivers? Click to see how Wuber finds them", 1, true), "it ends with what a click does: " .. tip)
+end
+
 test("helper elsewhere 282: no realm type in game, one Helper list for this side -> that list is used", function()
 	local w = T.newWorld({ realm = "" })
 	local c = client(w, "", "Alliance", { ["EU-PvP"] = { A = TWO } })
@@ -46,48 +54,46 @@ test("helper elsewhere 282: no realm type in game, one Helper list for this side
 	T.clean(w)
 end)
 
-test("helper elsewhere 282: list for another realm type -> the tip says why, not 'not installed'", function()
+test("helper elsewhere 282: list for another realm type -> 'elsewhere', not 'none', and the tip names no Helper", function()
 	local w = T.newWorld({ realm = PVE })
 	local c = client(w, PVE, "Alliance", { ["EU-PvP"] = { A = TWO } })
 	eq(c.W.Ruleset(), "EU-PvE", "the game names EU-PvE")
 	eq(c.W.HelperStatus(), "elsewhere", "a list is loaded, just not for this character")
 	eq(c.W.HelperListInfo(), nil, "no list in use")
-	local tip = tipOf(c)
-	ok(not tip:find("not installed", 1, true), "never says not installed: " .. tip)
-	ok(tip:find("Wuber Helper is running, but its list is for EU-PvP Alliance; this character is EU-PvE Alliance.", 1, true), "names both: " .. tip)
-	ok(tip:find("Change it in the Helper, then type /reload.", 1, true), "says what to do: " .. tip)
+	local e = c.W.HelperElsewhere()
+	eq(e and e.rs, "EU-PvE", "what this character is") eq(e and e.held[1].rs, "EU-PvP", "what the list is for")
+	plainTip(c)
 	T.clean(w)
 end)
 
-test("helper elsewhere 282: list for the other side -> the tip says why", function()
+test("helper elsewhere 282: list for the other side -> 'elsewhere', and the tip names no Helper", function()
 	local w = T.newWorld({ realm = PVP })
 	local c = client(w, PVP, "Horde", { ["EU-PvP"] = { A = TWO } })
 	eq(c.W.HelperStatus(), "elsewhere", "Alliance list, Horde character")
-	local tip = tipOf(c)
-	ok(tip:find("its list is for EU-PvP Alliance; this character is EU-PvP Horde.", 1, true), "names both sides: " .. tip)
+	local e = c.W.HelperElsewhere()
+	eq(e and e.fac, "H", "this character's side") eq(e and e.held[1].fac, "A", "the list's side")
+	plainTip(c)
 	T.clean(w)
 end)
 
-test("helper elsewhere 282: no realm type in game, two Helper lists -> asks to pick; a pick in Settings loads it", function()
+test("helper elsewhere 282: no realm type in game, two Helper lists -> 'elsewhere', the tip names no Helper; a pick in Settings loads it", function()
 	local w = T.newWorld({ realm = "" })
 	local c = client(w, "", "Alliance", { ["EU-PvP"] = { A = TWO }, ["EU-PvE"] = { A = { "Pip Cogwhistle|d|0|0" } } })
 	eq(c.W.HelperStatus(), "elsewhere", "which of the two cannot be told")
-	local tip = tipOf(c)
-	ok(tip:find("Wuber Helper is running, but its list is for EU-PvE Alliance, EU-PvP Alliance, and Wuber doesn't know this character's server type yet.", 1, true), "says the server type is unknown: " .. tip)
-	ok(tip:find("Pick your server type in Settings, or change it in the Helper.", 1, true), "says what to do: " .. tip)
+	local e = c.W.HelperElsewhere()
+	eq(e and e.rs, nil, "no server type known") eq(e and #e.held, 2, "two lists held")
+	plainTip(c)
 	ok(c.W.SetRuleset("EU-PvP"), "the player picks EU-PvP in Settings")
 	eq(c.W.HelperStatus(), "ok", "the list is used at once, no /reload")
 	eq(c.W.HelperListInfo().count, 2, "the EU-PvP list")
 	T.clean(w)
 end)
 
-test("helper elsewhere 282: a stopped Helper's old list for another realm type -> 'stale', never 'is running'", function()
+test("helper elsewhere 282: a stopped Helper's old list for another realm type -> 'stale', and the tip names no Helper", function()
 	local w = T.newWorld({ realm = PVE })
 	local c = client(w, PVE, "Alliance", { ["EU-PvP"] = { A = TWO } }, 3 * 3600)
 	eq(c.W.HelperStatus(), "stale", "last checked 3 hours ago: the Helper is not running")
-	local tip = tipOf(c)
-	ok(not tip:find("Wuber Helper is running", 1, true), "never says the Helper is running: " .. tip)
-	ok(tip:find("Wuber Helper: installed, but not updating.", 1, true), "says it is not updating: " .. tip)
+	plainTip(c)
 	T.clean(w)
 end)
 
